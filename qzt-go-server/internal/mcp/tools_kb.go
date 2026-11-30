@@ -278,12 +278,19 @@ func handleKbDocumentUpdate(ctx context.Context, req mcp.CallToolRequest) (*mcp.
 	if title == "" {
 		return resultError("文档标题(title)不能为空")
 	}
-	if err := svc.Update(ctx, id, &kbsvc.UpdateDocumentRequest{
-		CategoryID: uint(req.GetFloat("category_id", float64(existing.CategoryID))),
-		Title:      title,
-		Content:    req.GetString("content", existing.Content),
-		Status:     req.GetString("status", existing.Status),
-	}, userIDFromContext(ctx)); err != nil {
+	docReq := &kbsvc.UpdateDocumentRequest{
+		Title:  &title,
+		Status: req.GetString("status", existing.Status),
+	}
+	if argPresent(req, "category_id") {
+		cid := uint(req.GetFloat("category_id", float64(existing.CategoryID)))
+		docReq.CategoryID = &cid
+	}
+	if argPresent(req, "content") {
+		c := req.GetString("content", existing.Content)
+		docReq.Content = &c
+	}
+	if err := svc.Update(ctx, id, docReq, userIDFromContext(ctx)); err != nil {
 		return resultError(fmt.Sprintf("更新文档失败: %v", err))
 	}
 	return resultText(map[string]any{"message": "文档已更新", "id": id})

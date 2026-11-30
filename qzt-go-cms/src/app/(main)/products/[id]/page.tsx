@@ -5,6 +5,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { getProducts, getProduct } from "@/lib/api";
 import { SITE } from "@/lib/site";
+import { MarkdownImg } from "@/components/MarkdownImg";
 
 export const revalidate = 300;
 
@@ -97,7 +98,7 @@ export default async function ProductDetailPage({ params }: Props) {
         {product.description && (
           <div className="prose-content max-w-none">
             <h2>产品介绍</h2>
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>{product.description}</ReactMarkdown>
+            <ReactMarkdown remarkPlugins={[remarkGfm]} components={{ img: MarkdownImg }}>{product.description}</ReactMarkdown>
           </div>
         )}
       </article>

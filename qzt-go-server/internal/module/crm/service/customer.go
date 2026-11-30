@@ -213,10 +213,10 @@ func (s *CustomerService) GetByID(ctx context.Context, id uint) (*crmmodel.CrmCu
 // UpdateCustomerRequest 更新客户请求。
 type UpdateCustomerRequest struct {
 	Name     string       `json:"name" binding:"required"`
-	Level    string       `json:"level"`
-	Source   string       `json:"source"`
+	Level    *string      `json:"level"`
+	Source   *string      `json:"source"`
 	Status   *int8        `json:"status"`
-	Industry string       `json:"industry"`
+	Industry *string      `json:"industry"`
 	Fields   []FieldValue `json:"fields"`
 }
 
@@ -244,9 +244,15 @@ func (s *CustomerService) Update(ctx context.Context, id uint, req *UpdateCustom
 	// 复制旧值快照(用于 diff)
 	oldSnapshot := *customer
 	customer.Name = req.Name
-	customer.Level = req.Level
-	customer.Source = req.Source
-	customer.Industry = req.Industry
+	if req.Level != nil {
+		customer.Level = *req.Level
+	}
+	if req.Source != nil {
+		customer.Source = *req.Source
+	}
+	if req.Industry != nil {
+		customer.Industry = *req.Industry
+	}
 	if req.Status != nil {
 		customer.Status = *req.Status
 	}

@@ -192,12 +192,8 @@ func mcpAuthMiddleware() gin.HandlerFunc {
 		for _, r := range user.Roles {
 			roleCodes = append(roleCodes, r.Code)
 		}
-		// 演示账号禁止走 MCP(公开演示环境不开放生产数据读写入口)
-		if slices.Contains(roleCodes, model.DemoRoleCode) {
-			c.JSON(http.StatusForbidden, gin.H{"error": "演示账号不支持 MCP 调用,请使用正式账号"})
-			c.Abort()
-			return
-		}
+		// 演示账号的 Key 同样可走 MCP:WorkBuddy 连接授权码路径已在演示模式
+		// 全量开放(用户拍板),此处不再按角色拦截;demo 角色仅存在于演示环境。
 
 		// 仅在全部认证检查通过后记录使用,过期/禁用/demo 拒绝不计为成功使用。
 		go apiKeyRepo.UpdateLastUsed(context.Background(), apiKey.ID, c.ClientIP())

@@ -19,6 +19,10 @@ export interface EntPageResult<T> {
 export const listJobs = (params?: PageParams) =>
   request.get<unknown, EntPageResult<EntJob>>('/enterprise/jobs', { params })
 
+/** 已注册定时任务处理器选项(label=中文名,value=注册名;GET /enterprise/jobs/handlers) */
+export const listJobHandlers = () =>
+  request.get<unknown, { label: string; value: string }[]>('/enterprise/jobs/handlers')
+
 export const createJob = (data: EntJobPayload) => request.post('/enterprise/jobs', data)
 
 export const updateJob = (id: number, data: EntJobPayload) =>

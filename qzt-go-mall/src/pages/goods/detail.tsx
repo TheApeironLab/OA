@@ -3,8 +3,9 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { Button, Skeleton, Stepper, Toast } from 'antd-mobile'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
-import { listGoods } from '../../services/mall'
+import { addToServerCart, listGoods } from '../../services/mall'
 import { useCartStore } from '../../stores/cart'
+import { useUserStore } from '../../stores/user'
 import { isMultiSpec, type MallGoods } from '../../types/mall'
 import { BoxIcon } from '../../components/icons'
 
@@ -12,6 +13,7 @@ import { BoxIcon } from '../../components/icons'
 export default function GoodsDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const token = useUserStore((s) => s.token)
   const [goods, setGoods] = useState<MallGoods | null>(null)
   const [loading, setLoading] = useState(true)
   const [quantity, setQuantity] = useState(1)
@@ -56,12 +58,27 @@ export default function GoodsDetail() {
   if (!goods) return <div className="empty-tip">商品不存在或已下架</div>
 
   /** 加入购物车/立即购买前置:多规格必须已选规格 */
-  const withSku = (fn: (skuId: number) => void) => {
+  const withSku = (fn: (skuId: number) => void | Promise<void>) => {
     if (!sku) {
       Toast.show('请先选择规格')
       return
     }
     fn(sku.id)
+  }
+
+  /** 购物车桥接:登录买家写服务端购物车(失败拦截器已 Toast,不跳转),匿名写本地 localStorage 购物车 */
+  const persistToCart = async (): Promise<boolean> => {
+    if (!goods || !sku) return false
+    if (token) {
+      try {
+        await addToServerCart({ product_id: goods.id, sku_id: sku.id, quantity })
+        return true
+      } catch {
+        return false
+      }
+    }
+    add(goods, sku, quantity)
+    return true
   }
 
   return (
@@ -168,9 +185,8 @@ export default function GoodsDetail() {
           color="primary"
           style={{ flex: 1, borderRadius: 999 }}
           onClick={() =>
-            withSku(() => {
-              add(goods, sku!, quantity)
-              Toast.show('已加入购物车')
+            withSku(async () => {
+              if (await persistToCart()) Toast.show('已加入购物车')
             })
           }
         >
@@ -186,9 +202,8 @@ export default function GoodsDetail() {
             boxShadow: '0 4px 14px rgba(15,76,129,.35)',
           }}
           onClick={() =>
-            withSku(() => {
-              add(goods, sku!, quantity)
-              navigate('/checkout')
+            withSku(async () => {
+              if (await persistToCart()) navigate('/checkout')
             })
           }
         >

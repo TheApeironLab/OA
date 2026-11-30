@@ -70,6 +70,7 @@ func (s *JobService) Create(ctx context.Context, req *CreateSysJobRequest) (*ent
 	if err := s.repo.Create(ctx, job); err != nil {
 		return nil, err
 	}
+	ReloadGlobalScheduler(ctx) // 页面新建即时生效,无需重启
 	return job, nil
 }
 
@@ -101,7 +102,11 @@ func (s *JobService) Update(ctx context.Context, id uint, req *UpdateSysJobReque
 	job.BeanClass = req.BeanClass
 	job.Status = req.Status
 	job.Remark = req.Remark
-	return s.repo.Update(ctx, job)
+	if err := s.repo.Update(ctx, job); err != nil {
+		return err
+	}
+	ReloadGlobalScheduler(ctx) // 页面启用/停用/改 cron 即时生效,无需重启
+	return nil
 }
 
 // Delete 删除任务。
@@ -109,7 +114,11 @@ func (s *JobService) Delete(ctx context.Context, id uint) error {
 	if _, err := s.repo.GetByID(ctx, id); err != nil {
 		return repository.NotFoundOr(err, "任务不存在")
 	}
-	return s.repo.Delete(ctx, id)
+	if err := s.repo.Delete(ctx, id); err != nil {
+		return err
+	}
+	ReloadGlobalScheduler(ctx) // 页面删除即时生效,无需重启
+	return nil
 }
 
 // List 分页查询任务(支持任务名模糊过滤)。

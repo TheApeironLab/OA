@@ -160,7 +160,7 @@ func handleHrmPerformanceSelfReview(ctx context.Context, req mcp.CallToolRequest
 		SelfScore:   decimal.NewFromFloat(req.GetFloat("self_score", 0)),
 		SelfComment: req.GetString("self_comment", ""),
 	}
-	if err := svc.SelfReview(ctx, id, reviewReq); err != nil {
+	if err := svc.SelfReview(ctx, id, reviewReq, userIDFromContext(ctx)); err != nil {
 		return resultError(fmt.Sprintf("自评失败: %v", err))
 	}
 	return resultText(map[string]any{"message": "自评已提交", "id": id})

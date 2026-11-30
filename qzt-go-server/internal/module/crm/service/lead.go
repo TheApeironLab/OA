@@ -143,17 +143,19 @@ func (s *LeadService) GetByID(ctx context.Context, id uint) (*crmmodel.CrmLead, 
 	return lead, fields, nil
 }
 
-// UpdateLeadRequest 更新线索请求。
+// UpdateLeadRequest 更新线索请求。可空字段用指针:仅传入的字段被覆盖,
+// 未传字段(nil)保留原值,避免 MCP/API 局部更新把整条记录清空。
 type UpdateLeadRequest struct {
 	Name        string       `json:"name" binding:"required"`
-	ContactName string       `json:"contact_name"`
-	Phone       string       `json:"phone"`
-	Email       string       `json:"email"`
-	Company     string       `json:"company"`
-	Level       string       `json:"level"`
-	Source      string       `json:"source"`
+	ContactName *string      `json:"contact_name"`
+	Phone       *string      `json:"phone"`
+	Email       *string      `json:"email"`
+	Company     *string      `json:"company"`
+	Level       *string      `json:"level"`
+	Source      *string      `json:"source"`
 	Status      *int8        `json:"status"`
-	Industry    string       `json:"industry"`
+	Industry    *string      `json:"industry"`
+	Remark      *string      `json:"remark"`
 	Fields      []FieldValue `json:"fields"`
 }
 
@@ -169,13 +171,30 @@ func (s *LeadService) Update(ctx context.Context, id uint, req *UpdateLeadReques
 	// 复制旧值快照(用于 diff)
 	oldSnapshot := *lead
 	lead.Name = req.Name
-	lead.ContactName = req.ContactName
-	lead.Phone = req.Phone
-	lead.Email = req.Email
-	lead.Company = req.Company
-	lead.Level = req.Level
-	lead.Source = req.Source
-	lead.Industry = req.Industry
+	if req.ContactName != nil {
+		lead.ContactName = *req.ContactName
+	}
+	if req.Phone != nil {
+		lead.Phone = *req.Phone
+	}
+	if req.Email != nil {
+		lead.Email = *req.Email
+	}
+	if req.Company != nil {
+		lead.Company = *req.Company
+	}
+	if req.Level != nil {
+		lead.Level = *req.Level
+	}
+	if req.Source != nil {
+		lead.Source = *req.Source
+	}
+	if req.Industry != nil {
+		lead.Industry = *req.Industry
+	}
+	if req.Remark != nil {
+		lead.Remark = *req.Remark
+	}
 	if req.Status != nil {
 		lead.Status = *req.Status
 	}

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { ActionSheet, Button, Card, Dialog, ErrorBlock, List, NavBar, SpinLoading, Tag, Toast } from 'antd-mobile'
 import { useParams, useNavigate } from 'react-router-dom'
 import { deleteCustomer, getCustomer, listCustomerPools, listOpportunities, listContracts, pickCustomer, releaseCustomer, transferCustomer, type CrmPool } from '../../services/crm'
+import { listContactsByCustomer } from '../../services/contact'
 import { listFollowTimeline } from '../../services/follow'
 import { FOLLOW_TYPE_TEXT, type CrmCustomerDetail, type CrmOpportunity, type CrmContract, type CrmContact, type FollowUpRecord } from '../../types/crm'
 import { dialWithDedup } from '../../utils/dial'
@@ -19,6 +20,7 @@ export default function CustomerDetail() {
   const navigate = useNavigate()
   const hasPerm = useAuthStore((s) => s.hasPerm)
   const [detail, setDetail] = useState<CrmCustomerDetail | null>(null)
+  const [contactsState, setContactsState] = useState<CrmContact[]>([])
   const [follows, setFollows] = useState<FollowUpRecord[]>([])
   const [followSheetOpen, setFollowSheetOpen] = useState(false)
   const [contactSheetOpen, setContactSheetOpen] = useState(false)
@@ -45,6 +47,9 @@ export default function CustomerDetail() {
       .then((d) => {
         setDetail(d)
         loadFollows(d.customer.id)
+        listContactsByCustomer(d.customer.id)
+          .then(setContactsState)
+          .catch(() => {})
         listOpportunities({ customer_id: d.customer.id, page: 1, page_size: 50 })
           .then((r) => setOpps(r.list || []))
           .catch(() => {})
@@ -163,8 +168,9 @@ export default function CustomerDetail() {
     return <ErrorBlock status="default" title="加载失败" description="客户详情获取失败" />
   }
 
-  const { customer, contacts } = detail
-
+  const { customer } = detail
+  // 联系人来自独立接口(客户详情接口不聚合 contacts)
+  const contactList = contactsState
   return (
     <div style={{ background: 'var(--bg)', minHeight: '100%' }}>
       <NavBar onBack={() => navigate(-1)}>客户详情</NavBar>
@@ -193,7 +199,7 @@ export default function CustomerDetail() {
       <Card
         title={
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingRight: 4 }}>
-            <span>联系人{contacts && contacts.length > 0 ? `(${contacts.length})` : ''}</span>
+            <span>联系人{contactList.length > 0 ? `(${contactList.length})` : ''}</span>
             <Button size="small" color="primary" onClick={() => setContactSheetOpen(true)}>
               新增
             </Button>
@@ -201,9 +207,9 @@ export default function CustomerDetail() {
         }
         style={{ margin: 8 }}
       >
-        {contacts && contacts.length > 0 ? (
+        {contactList.length > 0 ? (
           <List>
-            {contacts.map((ct) => (
+            {contactList.map((ct) => (
               <List.Item
                 key={ct.id}
                 description={

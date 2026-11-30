@@ -32,7 +32,7 @@ import type {
   UpdateUserRequest,
   UserOption,
 } from '../types'
-import type { StorageConfig, StorageConfigPayload, StorageFile } from '../types/storage'
+import type { BucketInfo, StorageConfig, StorageConfigPayload } from '../types/storage'
 import type { AiCurrentModel, AiModel, AiModelPayload } from '../types/ai'
 
 // ---------- 用户管理 ----------
@@ -246,8 +246,8 @@ export const deleteStorageConfig = (id: number) =>
   request.delete(`/system/storage/configs/${id}`)
 
 /** 存储文件分页列表 */
-export const listStorageFiles = (params?: { page?: number; page_size?: number; keyword?: string }) =>
-  request.get<unknown, PageResult<StorageFile>>('/system/storage/files', { params })
+/** 桶概览(当前生效存储:对象数/用量/地域;OSS 统计为前一日口径) */
+export const getBucketInfo = () => request.get<unknown, BucketInfo>('/system/storage/bucket-info')
 
 // ---------- AI 模型档案(P30) ----------
 

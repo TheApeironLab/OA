@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"sync/atomic"
 
 	"github.com/robfig/cron/v3"
 
@@ -17,18 +18,39 @@ import (
 
 // JobScheduler 定时任务调度器(全局单例)。
 type JobScheduler struct {
-	cron    *cron.Cron
-	jobSvc  *JobService
+	cron     *cron.Cron
+	jobSvc   *JobService
 	entryMap map[uint]cron.EntryID // jobID → cron entryID
 }
 
+// globalScheduler 全局调度器引用(main 启动时创建)。
+// 任务增删改(Create/Update/Delete)成功后通过 ReloadGlobalScheduler 热重载,
+// 页面操作即时生效,无需重启后端。
+var globalScheduler atomic.Pointer[JobScheduler]
+
 // NewJobScheduler 创建调度器。需在 DB 初始化后调用。
 func NewJobScheduler() *JobScheduler {
-	return &JobScheduler{
+	s := &JobScheduler{
 		cron:     cron.New(cron.WithSeconds(), cron.WithChain(cron.Recover(cron.DefaultLogger))),
 		jobSvc:   NewJobService(),
 		entryMap: make(map[uint]cron.EntryID),
 	}
+	globalScheduler.Store(s)
+	return s
+}
+
+// ReloadGlobalScheduler 任务增删改后的热重载入口(nil 安全:调度器未初始化时 no-op,
+// 如单测环境)。重载 = 先清全部 cron entry 再按 DB status=1 重新注册。
+func ReloadGlobalScheduler(ctx context.Context) {
+	s := globalScheduler.Load()
+	if s == nil {
+		return
+	}
+	if err := s.ReloadAll(ctx); err != nil {
+		xlogger.ErrorfCtx(ctx, "定时任务调度器热重载失败: %v", err)
+		return
+	}
+	xlogger.InfofCtx(ctx, "定时任务调度器热重载完成,当前注册 %d 个任务", len(s.cron.Entries()))
 }
 
 // Start 启动调度器:加载全部已启用任务,开始调度。

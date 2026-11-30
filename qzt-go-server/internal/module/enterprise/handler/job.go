@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"sort"
 	"strconv"
 
 	"github.com/gin-gonic/gin"
@@ -36,6 +37,29 @@ func (h *JobHandler) List(c *gin.Context) {
 		return
 	}
 	response.OK(c, gin.H{"list": list, "total": total})
+}
+
+// HandlerOption 处理器下拉选项(label=中文名, value=注册名)。
+type HandlerOption struct {
+	Label string `json:"label"`
+	Value string `json:"value"`
+}
+
+// Handlers 已注册处理器列表
+// @Summary      已注册处理器列表
+// @Description  返回后端 JobHandlerRegistry 全部已注册处理器(字母序,label=中文名,value=注册名),供任务表单「处理器」下拉选择;免分页。
+// @Tags         定时任务
+// @Produce      json
+// @Security     BearerAuth
+// @Success      200  {object}  xresponse.Response
+// @Router       /enterprise/jobs/handlers [get]
+func (h *JobHandler) Handlers(c *gin.Context) {
+	options := make([]HandlerOption, 0, len(service.JobHandlerRegistry))
+	for name := range service.JobHandlerRegistry {
+		options = append(options, HandlerOption{Label: service.JobHandlerLabel(name), Value: name})
+	}
+	sort.Slice(options, func(i, j int) bool { return options[i].Label < options[j].Label })
+	response.OK(c, options)
 }
 
 // GetByID 任务详情

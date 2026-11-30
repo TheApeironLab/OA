@@ -12,6 +12,10 @@ export default function App() {
           <Route path="/cart" element={page('cart')} />
           <Route path="/checkout" element={page('checkout')} />
           <Route path="/order/query" element={page('order/query')} />
+          <Route path="/order/detail" element={page('order/detail')} />
+          <Route path="/orders" element={page('orders')} />
+          <Route path="/address" element={page('address')} />
+          <Route path="/address/edit" element={page('address/edit')} />
           <Route path="/login" element={page('auth/login')} />
           <Route path="/mine" element={page('mine')} />
           <Route path="/coupons" element={page('coupons/center')} />
@@ -28,6 +32,10 @@ import GoodsDetail from './pages/goods/detail'
 import Cart from './pages/cart'
 import Checkout from './pages/checkout'
 import OrderQuery from './pages/order/query'
+import OrderDetail from './pages/order/detail'
+import MyOrders from './pages/order'
+import AddressList from './pages/address'
+import AddressEdit from './pages/address/edit'
 import Login from './pages/auth/login'
 import Mine from './pages/mine'
 import CouponsCenter from './pages/coupons/center'
@@ -44,6 +52,14 @@ function page(name: string) {
       return <Checkout />
     case 'order/query':
       return <OrderQuery />
+    case 'order/detail':
+      return <OrderDetail />
+    case 'orders':
+      return <MyOrders />
+    case 'address':
+      return <AddressList />
+    case 'address/edit':
+      return <AddressEdit />
     case 'auth/login':
       return <Login />
     case 'mine':

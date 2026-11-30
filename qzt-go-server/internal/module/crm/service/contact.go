@@ -53,16 +53,16 @@ func (s *ContactService) GetByID(ctx context.Context, id uint) (*crmmodel.CrmCus
 	return c, repository.NotFoundOr(err, "联系人不存在")
 }
 
-// UpdateContactRequest 更新联系人请求。
+// UpdateContactRequest 更新联系人请求。可空字段用指针:仅传入字段被覆盖。
 type UpdateContactRequest struct {
 	Name               string `json:"name" binding:"required"`
-	Phone              string `json:"phone"`
-	Email              string `json:"email"`
-	Position           string `json:"position"`
-	Department         string `json:"department"`
+	Phone              *string `json:"phone"`
+	Email              *string `json:"email"`
+	Position           *string `json:"position"`
+	Department         *string `json:"department"`
 	IsKeyDecisionMaker *int8  `json:"is_key_decision_maker"`
 	Status             *int8  `json:"status"`
-	Remark             string `json:"remark"`
+	Remark             *string `json:"remark"`
 }
 
 func (s *ContactService) Update(ctx context.Context, id uint, req *UpdateContactRequest) error {
@@ -71,17 +71,27 @@ func (s *ContactService) Update(ctx context.Context, id uint, req *UpdateContact
 		return repository.NotFoundOr(err, "联系人不存在")
 	}
 	contact.Name = req.Name
-	contact.Phone = req.Phone
-	contact.Email = req.Email
-	contact.Position = req.Position
-	contact.Department = req.Department
+	if req.Phone != nil {
+		contact.Phone = *req.Phone
+	}
+	if req.Email != nil {
+		contact.Email = *req.Email
+	}
+	if req.Position != nil {
+		contact.Position = *req.Position
+	}
+	if req.Department != nil {
+		contact.Department = *req.Department
+	}
 	if req.IsKeyDecisionMaker != nil {
 		contact.IsKeyDecisionMaker = *req.IsKeyDecisionMaker
 	}
 	if req.Status != nil {
 		contact.Status = *req.Status
 	}
-	contact.Remark = req.Remark
+	if req.Remark != nil {
+		contact.Remark = *req.Remark
+	}
 	return s.repo.Update(ctx, contact)
 }
 

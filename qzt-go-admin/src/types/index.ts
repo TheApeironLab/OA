@@ -232,6 +232,15 @@ export interface CreateApiKeyResult extends SysApiKey {
   api_key: string
 }
 
+/** MCP 连接授权码(WorkBuddy 等客户端 IDP 一键接入;code 明文仅此一次返回) */
+export interface CreateConnectCodeResult {
+  code: string
+  /** 有效期秒数 */
+  expires_in: number
+  /** 本实例 MCP 端点(激活命令展示用) */
+  mcp_url: string
+}
+
 export interface UpdateProfileRequest {
   nickname?: string
   avatar?: string
@@ -472,7 +481,6 @@ export interface SysSiteConfig {
   modules_badge: string
   modules_title: string
   modules_desc: string
-  testimonials_json: string
   hero_shot_url: string
   cta_title: string
   cta_highlight: string
@@ -510,7 +518,6 @@ export interface UpdateSiteConfigRequest {
   modules_badge?: string
   modules_title?: string
   modules_desc?: string
-  testimonials_json?: string
   hero_shot_url?: string
   cta_title?: string
   cta_highlight?: string

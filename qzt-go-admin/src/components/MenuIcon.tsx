@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react'
 import {
+  AimOutlined,
   ApartmentOutlined,
   ApiOutlined,
   AppstoreOutlined,
@@ -36,6 +37,7 @@ import {
   FolderOutlined,
   FormOutlined,
   FundOutlined,
+  GiftOutlined,
   GlobalOutlined,
   HomeOutlined,
   IdcardOutlined,
@@ -72,6 +74,7 @@ import {
   TableOutlined,
   TagOutlined,
   TeamOutlined,
+  ThunderboltOutlined,
   ToolOutlined,
   TrophyOutlined,
   UnorderedListOutlined,
@@ -84,6 +87,7 @@ type IconComponent = ComponentType<{ className?: string }>
 
 /** 可选图标集合(key 为 antd 图标组件名) */
 const icons: Record<string, IconComponent> = {
+  AimOutlined,
   ApartmentOutlined,
   ApiOutlined,
   AppstoreOutlined,
@@ -120,6 +124,7 @@ const icons: Record<string, IconComponent> = {
   FolderOutlined,
   FormOutlined,
   FundOutlined,
+  GiftOutlined,
   GlobalOutlined,
   HomeOutlined,
   IdcardOutlined,
@@ -156,6 +161,7 @@ const icons: Record<string, IconComponent> = {
   TableOutlined,
   TagOutlined,
   TeamOutlined,
+  ThunderboltOutlined,
   ToolOutlined,
   TrophyOutlined,
   UnorderedListOutlined,

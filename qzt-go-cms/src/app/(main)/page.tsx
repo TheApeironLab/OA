@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { HeroShot } from "@/components/HeroShot";
 import { SITE } from "@/lib/site";
-import type { HomepageSectionItem, ModuleEntry, Partner, Product, StatEntry, TeamMember, TestimonialEntry } from "@/lib/types";
+import type { HomepageSectionItem, ModuleEntry, Partner, Product, StatEntry, TeamMember } from "@/lib/types";
 
 // 首页 ISR: 每 5 分钟重新生成, 兼顾实时数据与性能。
 export const revalidate = 300;
@@ -32,17 +32,6 @@ function parseModules(json?: string): ModuleEntry[] {
   try {
     const arr: unknown = JSON.parse(json);
     return Array.isArray(arr) ? arr.filter((m): m is ModuleEntry => Boolean(m?.name)) : [];
-  } catch {
-    return [];
-  }
-}
-
-/** 安全解析客户评价配置(testimonials_json);解析失败或为空返回 [], 对应区块不渲染。 */
-function parseTestimonials(json?: string): TestimonialEntry[] {
-  if (!json) return [];
-  try {
-    const arr: unknown = JSON.parse(json);
-    return Array.isArray(arr) ? arr.filter((t): t is TestimonialEntry => Boolean(t?.quote && t?.name)) : [];
   } catch {
     return [];
   }
@@ -212,48 +201,7 @@ const ICONS = {
   messageCircle: <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />,
 };
 
-/** 服务范围: 六端承接(公司核心能力, 硬编码——这是公司定位, 不随后台配置变化) */
-const SERVICES: { icon: keyof typeof ICONS; name: string; desc: string }[] = [
-  { icon: "database", name: "后端开发", desc: "Java · Spring 全家桶 · 微服务 · Docker, 2014 年起 12 年后端功底" },
-  { icon: "monitor", name: "Web 前端", desc: "React · Vue · Next.js, 管理后台、官网与数据大屏" },
-  { icon: "smartphone", name: "iOS", desc: "Swift / SwiftUI 原生应用, App Store 上架全流程" },
-  { icon: "tablet", name: "Android", desc: "Kotlin + Compose 原生应用, 主流应用市场发布" },
-  { icon: "layers", name: "鸿蒙 HarmonyOS", desc: "ArkTS 原生应用, 适配纯血鸿蒙生态" },
-  { icon: "messageCircle", name: "微信小程序", desc: "原生 / uni-app / 云开发, 免服务器方案可选" },
-];
-
-/** 年末福利定价(硬编码, 与 FAQ/关于页口径一致: 2026 年底前签约有效) */
-const PRICING = [
-  {
-    name: "软件定制开发",
-    price: "300",
-    unit: "元/人天",
-    tag: "年末福利价",
-    highlight: true,
-    desc: "按人天计价, 小预算也能启动。MVP 几千元起, 从想法到上线。",
-    items: ["需求梳理与技术方案", "原型设计与开发", "测试、部署与上线", "源码完整交付"],
-  },
-  {
-    name: "行简交钥匙部署",
-    price: "1000",
-    unit: "元 · 一次性",
-    tag: "开源平台",
-    highlight: false,
-    desc: "开源一体化管理平台(MIT 协议), 软件授权费为零。",
-    items: ["CRM/进销存/财务/HRM/OA 等 13 模块", "服务器环境搭建与部署上线", "数据初始化与使用培训", "私有化部署, 数据归企业所有"],
-  },
-  {
-    name: "维保服务",
-    price: "1000",
-    unit: "元 / 3 个月",
-    tag: "持续保障",
-    highlight: false,
-    desc: "上线不是终点, 保障持续稳定使用。",
-    items: ["问题第一时间响应与修复", "小调整与配置优化", "运行状态巡检", "续保灵活按需"],
-  },
-];
-
-/** AI 原生卖点: 公司定位级内容, 硬编码(同 SERVICES/PRICING 口径)。 */
+/** AI 原生卖点: 行简产品级内容, 硬编码(站点定位级内容不随后台配置变化)。 */
 const AI_CARDS: { icon: keyof typeof ICONS; name: string; desc: string }[] = [
   { icon: "messageCircle", name: "MCP 全功能开放", desc: "标准 MCP 协议挂载于 /mcp（Streamable HTTP + API Key），Claude 等任意 AI 客户端接入即用：查客户、录线索、开单据、跑审批，数百个业务工具全量可用" },
   { icon: "kanban", name: "自动化工作流 × LLM", desc: "n8n 式可视化工作流引擎内置大模型步骤：线索自动判级、单据智能摘要、内容 AI 起草，业务流程可调用大模型" },
@@ -306,11 +254,11 @@ export default async function HomePage() {
     getSiteConfig().catch(() => null),
   ]);
 
-  // Hero 区域配置(从站点配置读,留空回退到站点名称/描述)
-  const heroBadge = siteCfg?.hero_badge || "企业级业务管理平台";
+  // Hero 区域配置(从站点配置读,留空回退到行简产品介绍)
+  const heroBadge = siteCfg?.hero_badge || "免费开源 · 私有化部署 · AI 原生";
   const heroTitle = siteCfg?.hero_title || siteCfg?.site_name || SITE.name;
   const heroSubtitle = siteCfg?.hero_subtitle || siteCfg?.description
-    || `${SITE.description}。即时的产品、团队与合作客户信息, 数据来源于业务系统实时同步。`;
+    || "CRM 客户管理、HRM 人事、OA 办公、CMS 企业官网、进销存、财务、审批流等 13 个模块一体化, MIT 协议软件授权费为零; PC / 移动 H5 / iOS / Android / 桌面端全覆盖, 支持私有化部署, 数据完全归企业所有。";
 
   // 从首页配置中提取各板块数据(产品最多展示排头 6 项,其余通过「查看全部」进入单页)
   const showProducts = homeCfg?.product?.enabled !== false;
@@ -324,13 +272,12 @@ export default async function HomePage() {
   // 数字带/优势网格/CTA: 站点配置驱动, 留空则不渲染或回退中性文案
   const stats = parseStats(siteCfg?.stats_json);
   const modules = parseModules(siteCfg?.modules_json);
-  const testimonials = parseTestimonials(siteCfg?.testimonials_json);
   const modulesBadge = siteCfg?.modules_badge || "核心优势";
   const modulesTitle = siteCfg?.modules_title || "为什么选择我们";
   const modulesDesc = siteCfg?.modules_desc || "";
-  const ctaTitle = siteCfg?.cta_title || "联系我们, 开启合作";
+  const ctaTitle = siteCfg?.cta_title || "免费试用行简";
   const ctaHighlight = siteCfg?.cta_highlight || "";
-  const ctaSubtitle = siteCfg?.cta_subtitle || "留下您的联系方式, 我们会尽快与您沟通需求。";
+  const ctaSubtitle = siteCfg?.cta_subtitle || "在线演示环境直接体验, 或获取源码自行部署 (MIT 协议零授权费); 需要帮助部署或定制开发, 联系我们。";
 
   return (
     <>
@@ -372,13 +319,11 @@ export default async function HomePage() {
             style={{ justifyContent: "center" }}
           />
           <div className="fade-in-up delay-300 mt-10 flex flex-wrap justify-center gap-4">
-            {showProducts && (
-              <Button asChild>
-                <Link href="/products">看看案例</Link>
-              </Button>
-            )}
+            <Button asChild>
+              <Link href="/p/demo">免费试用行简</Link>
+            </Button>
             <Button asChild variant="secondary">
-              <Link href="/contact">聊聊你的想法</Link>
+              <Link href="/contact">联系我们</Link>
             </Button>
           </div>
 
@@ -437,7 +382,7 @@ export default async function HomePage() {
         </section>
       )}
 
-      {/* AI 原生区块: 定位级卖点 (硬编码, 同 SERVICES/PRICING 口径) */}
+      {/* AI 原生区块: 行简产品级卖点 (硬编码) */}
       <section className="border-y border-line bg-alt py-20 sm:py-24">
         <div className="container">
           <SectionHead badge="AI 原生" title="AI 时代的业务系统，不只是给人用的" desc="标准协议 × 开放接口 × AI 引擎可见" />
@@ -455,78 +400,6 @@ export default async function HomePage() {
           <div className="mt-6 rounded-xl border border-line bg-surface px-5 py-4 text-xs leading-6 text-muted">
             <span className="font-mono">Claude → 设置 → 连接器 → 添加 MCP Server：填入地址与 API Key，数百个业务工具全量可用</span>
             <Link href="/faq" className="ml-2 text-brandtext no-underline hover:underline">AI 能力与 MCP 接入说明 →</Link>
-          </div>
-        </div>
-      </section>
-
-      {/* 服务范围: 六端承接(公司核心能力) */}
-      <section className="container py-20 sm:py-24">
-        <SectionHead
-          badge="我们能做什么"
-          title="全端承接的软件定制开发"
-          desc="一个团队, 覆盖软件落地的全部环节: 需求、原型、开发、部署、上线"
-        />
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
-          {SERVICES.map((s) => (
-            <Card key={s.name} hover className="card-sheen p-5">
-              <span className="inline-grid h-10 w-10 place-items-center rounded-lg border border-line bg-raised text-brandtext transition-colors group-hover:border-brand-400/30 group-hover:bg-brand-500/15">
-                <Icon>{ICONS[s.icon]}</Icon>
-              </span>
-              <h3 className="mt-4 font-display text-sm font-semibold text-strong sm:text-base">{s.name}</h3>
-              <p className="mt-1 text-xs leading-5 text-faint sm:text-[13px] sm:leading-6">{s.desc}</p>
-            </Card>
-          ))}
-        </div>
-        <div className="mt-8 text-center">
-          <Button asChild variant="outline" size="sm">
-            <Link href="/services">查看各服务的做法、价格与周期 →</Link>
-          </Button>
-        </div>
-      </section>
-
-      {/* 年末福利定价: 透明报价, 口径与 FAQ/关于页一致 */}
-      <section className="border-y border-line bg-alt py-20 sm:py-24">
-        <div className="container">
-          <SectionHead
-            badge="年末福利"
-            title="300 元/人天, 把想法做出来"
-            desc="2026 年底前签约有效 · 需求沟通与技术方案评估免费"
-          />
-          <div className="grid gap-5 md:grid-cols-3">
-            {PRICING.map((p) => (
-              <Card
-                key={p.name}
-                hover
-                className={`card-sheen flex flex-col p-6${p.highlight ? " border-brand-400/40 shadow-glow-sm" : ""}`}
-              >
-                <div className="flex items-center justify-between">
-                  <h3 className="font-display text-base font-semibold text-strong">{p.name}</h3>
-                  <span
-                    className={`rounded-full px-2.5 py-1 text-xs font-medium ${
-                      p.highlight ? "bg-brand-500/15 text-brandtext" : "bg-raised text-faint"
-                    }`}
-                  >
-                    {p.tag}
-                  </span>
-                </div>
-                <p className="mt-4 font-display text-3xl font-extrabold tracking-tight">
-                  <span className="text-gradient">¥{p.price}</span>
-                  <span className="ml-1.5 text-sm font-normal text-faint">{p.unit}</span>
-                </p>
-                <p className="mt-2 text-xs leading-5 text-muted sm:text-[13px]">{p.desc}</p>
-                <ul className="mt-4 flex flex-1 flex-col gap-2 text-xs text-muted sm:text-[13px]">
-                  {p.items.map((it) => (
-                    <li key={it} className="flex items-start gap-2">
-                      <span className="mt-1.5 inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-brand-400" aria-hidden="true" />
-                      {it}
-                    </li>
-                  ))}
-                </ul>
-                <Button asChild variant={p.highlight ? "default" : "secondary"} className="mt-6 w-full">
-                  <Link href="/contact">获取报价</Link>
-                </Button>
-              </Card>
-            ))}
           </div>
         </div>
       </section>
@@ -557,30 +430,6 @@ export default async function HomePage() {
             ) : (
               <EmptyState text="暂无合作方数据" />
             )}
-          </div>
-        </section>
-      )}
-
-      {/* 客户评价: 大引号卡(站点配置 testimonials_json 驱动, 空不渲染) */}
-      {testimonials.length > 0 && (
-        <section className="border-y border-line bg-alt py-20 sm:py-24">
-          <div className="container">
-            <SectionHead badge="客户评价" title="他们这样说" desc="来自真实合作客户的反馈" />
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {testimonials.map((t) => (
-                <Card key={t.name} hover className="card-sheen p-6">
-                  <span className="font-display text-5xl leading-none text-brandtext/40" aria-hidden="true">
-                    ❝
-                  </span>
-                  <p className="mt-3 text-sm leading-7 text-normal">{t.quote}</p>
-                  <p className="mt-4 text-xs text-faint">
-                    <span className="font-medium text-strong">{t.name}</span>
-                    {t.title ? ` · ${t.title}` : ""}
-                    {t.company ? ` · ${t.company}` : ""}
-                  </p>
-                </Card>
-              ))}
-            </div>
           </div>
         </section>
       )}
@@ -629,10 +478,10 @@ export default async function HomePage() {
           </p>
           <div className="fade-in-up delay-200 mt-9 flex flex-wrap justify-center gap-4">
             <Button asChild>
-              <Link href="/contact">联系我们</Link>
+              <Link href="/p/demo">免费体验</Link>
             </Button>
             <Button asChild variant="secondary">
-              <Link href="/products">先看看产品</Link>
+              <Link href="/contact">联系我们</Link>
             </Button>
           </div>
         </div>

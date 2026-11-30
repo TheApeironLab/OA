@@ -5,6 +5,12 @@ sidebar_position: 5
 
 # 跨境独立站（storefront）
 
+:::note 已退役（2026-11-27）
+
+本模块已随 commit `873f7c64` 从代码库中**完全删除**：CMS 的 `(cross)` 双主题路由与 `storefront` 后端模块一并移除，独立站域名 storefront.devlovecode.com 已 301 回官网主域（devlovecode.com）。跨境浏览 / 询盘 / 在线支付能力不再提供；以下内容仅作历史设计存档。
+
+:::
+
 storefront 是**跨境独立站**的后端：面向海外买家提供英文/中文双语言商品浏览、询盘与在线支付。前台站点（storefront.devlovecode.com）与官网共用同一套 CMS 前端代码的双主题路由（见 [CMS 内容管理](/modules/cms)），本模块提供其商品、配置、询盘、订单与 Stripe 支付闭环。
 
 ## 设计要点

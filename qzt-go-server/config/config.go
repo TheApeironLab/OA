@@ -56,9 +56,6 @@ type PaypalConfig struct {
 	ClientID string `mapstructure:"client_id"`
 	// Secret 应用 Secret,只进 .env。
 	Secret string `mapstructure:"secret"`
-	// StorefrontSiteURL 独立站站点根地址,拼 PayPal 审批回跳地址
-	// ({site}/{locale}/checkout/success 等)。
-	StorefrontSiteURL string `mapstructure:"storefront_site_url"`
 }
 
 // EmailConfig 事务邮件 SMTP(internal/pkg/emailer,P28-C 独立站订单/询盘通知)配置。
@@ -86,9 +83,6 @@ type StripeConfig struct {
 	SecretKey string `mapstructure:"secret_key"`
 	// WebhookSecret 签名密钥(whsec_...),只进 .env,用于 webhook 验签。
 	WebhookSecret string `mapstructure:"webhook_secret"`
-	// StorefrontSiteURL 独立站站点根地址,拼接 Stripe 成功/取消跳转
-	// ({site}/{locale}/checkout/success 等)。
-	StorefrontSiteURL string `mapstructure:"storefront_site_url"`
 }
 
 // SEOConfig 搜索引擎主动推送(internal/pkg/searchpush + cms 模块)配置。

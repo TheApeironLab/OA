@@ -15,9 +15,11 @@ func repoDB(ctx context.Context) *gorm.DB { return repository.DBFrom(ctx) }
 
 // CountLike 统计 model 表中 column 列 LIKE pattern 且非空的记录数(编号规则
 // 序号推算用)。model 为表对应的 model 实例,column 为服务端常量列名(非客户端输入)。
+// 必须 Unscoped 计软删行:唯一键不豁免软删行,若计数滤掉软删行会导致序号回退,
+// 新生成的单号与软删行撞唯一键,当天同类型单据全部无法创建。
 func CountLike(ctx context.Context, model any, column, pattern string) (int64, error) {
 	var n int64
-	err := repoDB(ctx).Model(model).
+	err := repoDB(ctx).Unscoped().Model(model).
 		Where(column+" LIKE ?", pattern).
 		Where(column + " != ''").
 		Count(&n).Error

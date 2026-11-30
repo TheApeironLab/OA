@@ -1,14 +1,14 @@
 /** 站点级常量, 供 SEO 与导航使用。 */
 
 export const SITE = {
-  name: process.env.NEXT_PUBLIC_SITE_NAME ?? "河南爱编程官网",
+  name: process.env.NEXT_PUBLIC_SITE_NAME ?? "行简官网",
   url: (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, ""),
-  description: "一人软件公司(OPC) · Java 后端 12 年 · Spring 全家桶/微服务/Docker · 全栈定制开发 · 自研开源产品行简",
+  description:
+    "免费开源的一体化企业管理系统: CRM 客户管理 / HRM 人事 / OA 办公 / CMS 企业官网 / 进销存 / 财务 / 审批流等 13 个模块, MIT 协议零授权费, 支持私有化部署与 AI 集成; 另承接软件定制开发(外包)",
 };
 
 export const NAV = [
   { href: "/", label: "首页" },
-  { href: "/services", label: "服务" },
   { href: "/products", label: "产品" },
   { href: "/faq", label: "常见问题" },
   { href: "/partners", label: "合作伙伴" },

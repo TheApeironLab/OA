@@ -113,8 +113,6 @@ seo:
 
 # Stripe 支付网关(internal/pkg/stripe,P28-B 独立站支付闭环,Test Mode 先行)。
 # secret_key / webhook_secret 只走 .env 注入(STRIPE_SECRET_KEY / STRIPE_WEBHOOK_SECRET),
-# 留空=未配置,checkout 返回「支付通道未配置」;storefront_site_url 拼成功/取消跳转地址。
 stripe:
   secret_key: ${STRIPE_SECRET_KEY:-}
   webhook_secret: ${STRIPE_WEBHOOK_SECRET:-}
-  storefront_site_url: ${STOREFRONT_SITE_URL:-http://localhost:5177}

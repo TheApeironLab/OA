@@ -23,17 +23,21 @@ import (
 )
 
 // order.go 商城订单服务。
-// 垂直商城定位:商品=crm_product 上架商品(价格 standard_price);下单自动生成
-// PSI 销售单(复用 psisvc.SalesService.Create,散客客户按手机号在商城域内复用)。
+// 垂直商城定位:商品=crm_product 上架商品(价格 standard_price);订单落库为待支付,
+// 支付成功后由 OrderLifecycleService 生成 PSI 销售单(散客客户按手机号在商城域内复用)。
 // 营销计价顺序(服务端权威,不信任客户端价格):
 //   1) 每行按 SKU 售价;2) 命中限时特价的商品整行覆盖为活动价;
 //   3) 汇总应付合计;4) 传券码则校验并抵扣(discount 上限=应付合计);
 //   5) 事务内插单+明细+条件核销券,取消订单条件回退券。
 
+// 支付超时分钟数(超时未支付自动关闭;worker 定时扫描+查询懒关闭双保险)。
+const payExpireMinutes = 30
+
 // MallService 商城服务。
 type MallService struct {
 	orderRepo      *mallrepo.OrderRepo
 	itemRepo       *mallrepo.ItemRepo
+	trackRepo      *mallrepo.TrackRepo
 	custRepo       *crmrepo.CustomerRepo
 	prodRepo       *crmrepo.ProductRepo
 	skuRepo        *crmrepo.ProductSkuRepo
@@ -45,6 +49,7 @@ type MallService struct {
 	userCouponRepo *mallrepo.UserCouponRepo
 	promoSvc       *PromotionService
 	couponSvc      *CouponService
+	lifecycle      *OrderLifecycleService
 }
 
 // NewMallService 构造。
@@ -52,6 +57,7 @@ func NewMallService() *MallService {
 	return &MallService{
 		orderRepo:      mallrepo.NewOrderRepo(),
 		itemRepo:       mallrepo.NewItemRepo(),
+		trackRepo:      mallrepo.NewTrackRepo(),
 		custRepo:       crmrepo.NewCustomerRepo(),
 		prodRepo:       crmrepo.NewProductRepo(),
 		skuRepo:        crmrepo.NewProductSkuRepo(),
@@ -63,6 +69,7 @@ func NewMallService() *MallService {
 		userCouponRepo: mallrepo.NewUserCouponRepo(),
 		promoSvc:       NewPromotionService(),
 		couponSvc:      NewCouponService(),
+		lifecycle:      NewOrderLifecycleService(),
 	}
 }
 
@@ -205,11 +212,14 @@ type CreateOrderItemRequest struct {
 
 // CreateOrderRequest 公开下单请求。
 type CreateOrderRequest struct {
-	Items        []CreateOrderItemRequest `json:"items" binding:"required,min=1,max=50,dive"`
-	ContactName  string                   `json:"contact_name" binding:"required,max=64"`
-	ContactPhone string                   `json:"contact_phone" binding:"required,max=30"`
-	Address      string                   `json:"address" binding:"required,max=255"`
-	Remark       string                   `json:"remark" binding:"max=500"`
+	Items []CreateOrderItemRequest `json:"items" binding:"required,min=1,max=50,dive"`
+	// 地址簿ID(登录买家可选;传了以地址簿收货三件套为准,忽略手填字段)
+	AddressID uint `json:"address_id"`
+	// 手填收货三件套(匿名必填;登录买家无 address_id 时必填)
+	ContactName  string `json:"contact_name" binding:"max=64"`
+	ContactPhone string `json:"contact_phone" binding:"max=30"`
+	Address      string `json:"address" binding:"max=255"`
+	Remark       string `json:"remark" binding:"max=500"`
 	// 优惠券码(可选)。仅登录买家可用;匿名传券码直接报错。
 	CouponNo string `json:"coupon_no" binding:"max=32"`
 }
@@ -221,21 +231,42 @@ type CreateOrderResult struct {
 	// 优惠券抵扣金额(无券为 0)
 	DiscountAmount decimal.Decimal `json:"discount_amount"`
 	Status         int8            `json:"status"`
-	// 生成的 PSI 销售单号(无默认仓库时为空,后台可手动补生成)
-	SalesOrderNo string `json:"sales_order_no"`
+	// 支付截止时间(超时未支付自动关闭)
+	ExpireAt *time.Time `json:"expire_at"`
 }
 
 var phoneRegexp = regexp.MustCompile(`^1[3-9]\d{9}$`)
 
 // CreateOrder 公开下单:校验 → 计价(SKU 价 → 限时特价覆盖 → 用券抵扣)→
-// 建商城订单(价格快照+核销券)→ 自动生成 PSI 销售单。
+// 建商城订单(待支付,30 分钟支付截止,价格快照+核销券+轨迹)。
+// PSI 销售单在支付成功后由 OrderLifecycleService 生成(P-M1 状态机升级)。
 // buyerID=0 表示匿名下单(此时传券码直接报错)。
 func (s *MallService) CreateOrder(ctx context.Context, req *CreateOrderRequest, buyerID uint) (*CreateOrderResult, error) {
-	req.ContactName = strings.TrimSpace(req.ContactName)
-	req.ContactPhone = strings.TrimSpace(req.ContactPhone)
-	req.Address = strings.TrimSpace(req.Address)
 	req.CouponNo = strings.TrimSpace(req.CouponNo)
-	if !phoneRegexp.MatchString(req.ContactPhone) {
+
+	// 收货三件套:登录买家传 address_id 优先取地址簿;否则手填必填
+	var contactName, contactPhone, address string
+	if req.AddressID > 0 {
+		if buyerID == 0 {
+			return nil, errors.New("请登录后使用地址簿")
+		}
+		addrRepo := mallrepo.NewAddressRepo()
+		addr, err := addrRepo.GetForUser(ctx, req.AddressID, buyerID)
+		if err != nil {
+			return nil, err
+		}
+		contactName = addr.ContactName
+		contactPhone = addr.ContactPhone
+		address = strings.TrimSpace(addr.Region + " " + addr.Detail)
+	} else {
+		contactName = strings.TrimSpace(req.ContactName)
+		contactPhone = strings.TrimSpace(req.ContactPhone)
+		address = strings.TrimSpace(req.Address)
+	}
+	if contactName == "" || contactPhone == "" || address == "" {
+		return nil, errors.New("请填写收货人与地址")
+	}
+	if !phoneRegexp.MatchString(contactPhone) {
 		return nil, errors.New("手机号格式不正确")
 	}
 
@@ -321,22 +352,26 @@ func (s *MallService) CreateOrder(ctx context.Context, req *CreateOrderRequest, 
 	// DiscountAmount 单独记录优惠额(合计 = TotalAmount + DiscountAmount)。
 	payAmt := totalAmt.Sub(discount)
 
+	now := time.Now()
+	expireAt := now.Add(payExpireMinutes * time.Minute)
 	order := &mallmodel.MallOrder{
 		OrderNo:        genOrderNo("MO"),
-		ContactName:    req.ContactName,
-		ContactPhone:   req.ContactPhone,
-		Address:        req.Address,
-		Remark:         req.Remark,
+		UserID:         buyerID,
+		ContactName:    contactName,
+		ContactPhone:   contactPhone,
+		Address:        address,
+		Remark:         strings.TrimSpace(req.Remark),
 		TotalQuantity:  totalQty,
 		TotalAmount:    payAmt,
 		DiscountAmount: discount,
 		CouponNo:       req.CouponNo,
 		Status:         mallmodel.OrderStatusPending,
+		ExpireAt:       &expireAt,
 	}
 
 	err = repository.Transaction(ctx, func(ctx context.Context) error {
 		// 散客客户:按手机号在商城域内复用,无则创建公海客户
-		customerID, err := s.ensureCustomer(ctx, req.ContactPhone, req.ContactName)
+		customerID, err := s.ensureCustomer(ctx, contactPhone, contactName)
 		if err != nil {
 			return err
 		}
@@ -361,23 +396,24 @@ func (s *MallService) CreateOrder(ctx context.Context, req *CreateOrderRequest, 
 				return errors.New("优惠券不可用,请去掉券码后重下")
 			}
 		}
+		// 轨迹:下单
+		if err := s.trackRepo.Append(ctx, order.OrderNo,
+			fmt.Sprintf("订单创建,请在 %d 分钟内支付", payExpireMinutes)); err != nil {
+			return err
+		}
 		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
 
-	// 自动生成 PSI 销售单(默认仓库;失败不阻断下单,后台可手动补生成)
-	result := &CreateOrderResult{
+	return &CreateOrderResult{
 		OrderNo:        order.OrderNo,
 		TotalAmount:    order.TotalAmount,
 		DiscountAmount: order.DiscountAmount,
 		Status:         order.Status,
-	}
-	if salesNo, ok := s.tryGenerateSalesOrder(ctx, order, items, 0); ok {
-		result.SalesOrderNo = salesNo
-	}
-	return result, nil
+		ExpireAt:       order.ExpireAt,
+	}, nil
 }
 
 // ensureCustomer 商城散客:复用同手机号历史订单的客户,否则创建公海客户(source=MALL)。
@@ -404,47 +440,8 @@ func (s *MallService) ensureCustomer(ctx context.Context, phone, name string) (*
 	return &customer.ID, nil
 }
 
-// tryGenerateSalesOrder 生成 PSI 销售单并回写关联。warehouseID=0 时取默认仓库,
-// 无默认仓库返回 false(不阻断)。独立小事务,失败仅记日志。
-func (s *MallService) tryGenerateSalesOrder(ctx context.Context, order *mallmodel.MallOrder, items []mallmodel.MallOrderItem, warehouseID uint) (string, bool) {
-	if warehouseID == 0 {
-		wh, err := s.whRepo.GetOne(ctx, &repository.QueryOptions{
-			Where: map[string]any{"is_default": 1, "status": 1},
-		})
-		if err != nil {
-			return "", false // 无默认仓库,跳过
-		}
-		warehouseID = wh.ID
-	}
-	if order.CustomerID == nil {
-		return "", false
-	}
-
-	salesItems := make([]psisvc.SalesOrderItemRequest, 0, len(items))
-	for _, it := range items {
-		salesItems = append(salesItems, psisvc.SalesOrderItemRequest{
-			ProductID: it.ProductID, SkuID: it.SkuID, Quantity: it.Quantity, UnitPrice: it.UnitPrice,
-		})
-	}
-	salesOrder, err := s.salesSvc.Create(ctx, &psisvc.CreateSalesOrderRequest{
-		CustomerID:     *order.CustomerID,
-		WarehouseID:    warehouseID,
-		OrderDate:      time.Now().Format("2006-01-02"),
-		DiscountAmount: order.DiscountAmount, // 优惠券抵扣同步到 PSI 销售单
-		Remark:         fmt.Sprintf("商城订单 %s(%s %s)", order.OrderNo, order.ContactName, order.ContactPhone),
-		Items:          salesItems,
-	}, nil)
-	if err != nil {
-		return "", false
-	}
-	// 先赋值再 Update:BaseRepo.Update 按 struct 非零值更新,顺序反了会丢列
-	order.PsiOrderID = &salesOrder.ID
-	if err := s.orderRepo.Update(ctx, order, "psi_order_id"); err != nil {
-		order.PsiOrderID = nil
-		return "", false
-	}
-	return salesOrder.OrderNo, true
-}
+// tryGenerateSalesOrder 已迁移至 OrderLifecycleService.ensureSalesOrder
+// (P-M1 状态机升级:PSI 销售单改在支付成功后生成)。
 
 // PublicOrderDTO 公开订单查询视图(凭订单号,只暴露最少信息)。
 type PublicOrderDTO struct {
@@ -466,8 +463,10 @@ type PublicOrderItemDTO struct {
 	Amount      decimal.Decimal `json:"amount"`
 }
 
-// GetByOrderNo 凭订单号查单(公开)。
+// GetByOrderNo 凭订单号查单(公开)。查单路径带查询懒关闭:待支付且已过支付截止的
+// 单即时关闭(与超时关单 worker 双保险),游客与买家看到的即时状态保持准确。
 func (s *MallService) GetByOrderNo(ctx context.Context, orderNo string) (*PublicOrderDTO, error) {
+	s.lifecycle.LazyCloseIfExpired(ctx, orderNo)
 	order, err := s.orderRepo.GetOne(ctx, &repository.QueryOptions{
 		Where: map[string]any{"order_no": orderNo},
 	})
@@ -500,13 +499,17 @@ func (s *MallService) GetByOrderNo(ctx context.Context, orderNo string) (*Public
 func OrderStatusLabel(status int8) string {
 	switch status {
 	case mallmodel.OrderStatusPending:
-		return "待处理"
-	case mallmodel.OrderStatusConfirmed:
-		return "已确认"
+		return "待支付"
+	case mallmodel.OrderStatusPaid:
+		return "已支付"
+	case mallmodel.OrderStatusShipped:
+		return "已发货"
 	case mallmodel.OrderStatusFinished:
 		return "已完成"
 	case mallmodel.OrderStatusCancelled:
 		return "已取消"
+	case mallmodel.OrderStatusClosed:
+		return "已关闭"
 	}
 	return "未知"
 }
@@ -568,79 +571,19 @@ func (s *MallService) GetByID(ctx context.Context, id uint) (*OrderDetailDTO, er
 	return dto, nil
 }
 
-// UpdateStatus 状态流转。取消时若已生成销售单且未出库,同步关闭 PSI 销售单。
+// UpdateStatus 状态流转(P-M1 收窄:仅支持待支付→已取消;支付/发货/收货各自走
+// OrderLifecycleService 专属链路,不允许自由改状态绕过支付/退款联动)。
 func (s *MallService) UpdateStatus(ctx context.Context, id uint, status int8) error {
-	order, err := s.orderRepo.GetByID(ctx, id)
-	if err != nil {
-		return repository.NotFoundOr(err, "订单不存在")
+	if status != mallmodel.OrderStatusCancelled {
+		return errors.New("仅支持取消操作;收款/发货请在对应操作入口处理")
 	}
-	if order.Status == mallmodel.OrderStatusCancelled {
-		return errors.New("订单已取消")
-	}
-	if order.Status == mallmodel.OrderStatusFinished {
-		return errors.New("订单已完成,不能变更")
-	}
-	// 合法流转:待处理→已确认/已取消;已确认→已完成/已取消
-	allowed := false
-	switch status {
-	case mallmodel.OrderStatusConfirmed:
-		allowed = order.Status == mallmodel.OrderStatusPending
-	case mallmodel.OrderStatusFinished:
-		allowed = order.Status == mallmodel.OrderStatusConfirmed
-	case mallmodel.OrderStatusCancelled:
-		allowed = order.Status == mallmodel.OrderStatusPending || order.Status == mallmodel.OrderStatusConfirmed
-	}
-	if !allowed {
-		return fmt.Errorf("不允许从「%s」变更为「%s」", OrderStatusLabel(order.Status), OrderStatusLabel(status))
-	}
-
-	return repository.Transaction(ctx, func(ctx context.Context) error {
-		order.Status = status
-		if err := s.orderRepo.Update(ctx, order, "status"); err != nil {
-			return err
-		}
-		// 取消时同步关闭未出库的 PSI 销售单(已出库的保留,由仓库侧处理退货)
-		if status == mallmodel.OrderStatusCancelled && order.PsiOrderID != nil {
-			if so, err := s.salesRepo.GetByID(ctx, *order.PsiOrderID); err == nil && so.Status == psimodel.SalesStatusDraft {
-				so.Status = psimodel.SalesStatusClosed
-				if err := s.salesRepo.Update(ctx, so); err != nil {
-					return err
-				}
-			}
-		}
-		// 取消时回退核销券(仅「已使用 + 核销单号为该单」命中,幂等安全)
-		if status == mallmodel.OrderStatusCancelled && order.CouponNo != "" {
-			if _, err := s.userCouponRepo.Release(ctx, order.CouponNo, order.OrderNo); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
+	lifecycle := NewOrderLifecycleService()
+	return lifecycle.AdminCancel(ctx, id, "管理员取消")
 }
 
-// GenerateSalesOrder 手动生成 PSI 销售单(下单时无默认仓库的订单,后台选仓库补生成)。
+// GenerateSalesOrder 手动生成 PSI 销售单(支付成功后无默认仓库的订单,后台选仓库补生成)。
 func (s *MallService) GenerateSalesOrder(ctx context.Context, id uint, warehouseID uint) (string, error) {
-	order, err := s.orderRepo.GetByID(ctx, id)
-	if err != nil {
-		return "", repository.NotFoundOr(err, "订单不存在")
-	}
-	if order.PsiOrderID != nil {
-		return "", errors.New("订单已生成销售单")
-	}
-	if order.Status == mallmodel.OrderStatusCancelled {
-		return "", errors.New("订单已取消,不能生成销售单")
-	}
-	items, err := s.itemRepo.ListByOrder(ctx, id)
-	if err != nil {
-		return "", err
-	}
-	if len(items) == 0 {
-		return "", errors.New("订单无明细")
-	}
-	if salesNo, ok := s.tryGenerateSalesOrder(ctx, order, items, warehouseID); ok {
-		return salesNo, nil
-	}
-	return "", errors.New("生成销售单失败(请确认客户关联与仓库有效)")
+	return NewOrderLifecycleService().GenerateSalesOrder(ctx, id, warehouseID)
 }
 
 // RateLimitOK IP 下单限流:每 IP 每分钟 5 单(Redis 固定窗口)。

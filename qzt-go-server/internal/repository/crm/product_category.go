@@ -28,7 +28,7 @@ func (r *ProductCategoryRepo) HasChild(ctx context.Context, parentID uint) (bool
 
 // HardDeleteSoftDeletedByName 硬删同层同名软删旧行。
 // (parent_id,name) 唯一索引 + 软删陷阱:同键软删旧行不硬删,重建同名必撞唯一键,
-// 照 storefront 的处理,创建/改名前先清。
+// 创建/改名前先清。
 func (r *ProductCategoryRepo) HardDeleteSoftDeletedByName(ctx context.Context, parentID uint, name string) error {
 	return repoDB(ctx).Unscoped().
 		Where("deleted_at IS NOT NULL AND parent_id = ? AND name = ?", parentID, name).

@@ -142,10 +142,10 @@ func (s *DocumentService) GetByID(ctx context.Context, id uint) (*kbmodel.KbDocu
 }
 
 type UpdateDocumentRequest struct {
-	CategoryID uint   `json:"category_id"`
-	Title      string `json:"title"`
-	Content    string `json:"content"`
-	Status     string `json:"status"`
+	CategoryID *uint   `json:"category_id"`
+	Title      *string `json:"title"`
+	Content    *string `json:"content"`
+	Status     string  `json:"status"`
 }
 
 func (s *DocumentService) Update(ctx context.Context, id uint, req *UpdateDocumentRequest, editorID uint) error {
@@ -153,9 +153,15 @@ func (s *DocumentService) Update(ctx context.Context, id uint, req *UpdateDocume
 	if err != nil {
 		return errors.New("文档不存在")
 	}
-	doc.CategoryID = req.CategoryID
-	doc.Title = req.Title
-	doc.Content = req.Content
+	if req.CategoryID != nil {
+		doc.CategoryID = *req.CategoryID
+	}
+	if req.Title != nil {
+		doc.Title = *req.Title
+	}
+	if req.Content != nil {
+		doc.Content = *req.Content
+	}
 	doc.LastEditorID = &editorID
 	if req.Status != "" {
 		doc.Status = req.Status
@@ -164,8 +170,8 @@ func (s *DocumentService) Update(ctx context.Context, id uint, req *UpdateDocume
 		return err
 	}
 	// 内容变更则创建版本
-	if req.Content != "" {
-		SaveSnapshot(ctx, id, editorID, req.Content)
+	if req.Content != nil && *req.Content != "" {
+		SaveSnapshot(ctx, id, editorID, *req.Content)
 		// P17：内容变更同步切片（失败不阻断保存）
 		s.syncRAG(ctx, id, editorID)
 	}

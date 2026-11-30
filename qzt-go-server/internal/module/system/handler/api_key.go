@@ -14,11 +14,12 @@ import (
 
 // ApiKeyHandler API Key 管理(用户自助)。
 type ApiKeyHandler struct {
-	svc *service.ApiKeyService
+	svc        *service.ApiKeyService
+	connectSvc *service.ConnectCodeService
 }
 
 func NewApiKeyHandler() *ApiKeyHandler {
-	return &ApiKeyHandler{svc: service.NewApiKeyService()}
+	return &ApiKeyHandler{svc: service.NewApiKeyService(), connectSvc: service.NewConnectCodeService()}
 }
 
 // Create 创建 API Key
@@ -155,6 +156,49 @@ func (h *ApiKeyHandler) Update(c *gin.Context) {
 // @Router       /system/api-keys/toolsets [get]
 func (h *ApiKeyHandler) Toolsets(c *gin.Context) {
 	response.OK(c, mcp.ToolsetCatalog())
+}
+
+// CreateConnectCode 生成 MCP 连接授权码
+// @Summary      生成 MCP 连接授权码
+// @Description  为当前用户生成一次性连接授权码(10 分钟有效),供 WorkBuddy 等客户端
+// @Description  的激活脚本兑换全量 API Key;code 明文仅此一次返回
+// @Tags         API Key
+// @Produce      json
+// @Security     BearerAuth
+// @Success      200  {object}  xresponse.Response
+// @Router       /system/api-keys/connect-codes [post]
+func (h *ApiKeyHandler) CreateConnectCode(c *gin.Context) {
+	userID := middleware.GetUserID(c)
+	result, err := h.connectSvc.Create(c.Request.Context(), userID)
+	if err != nil {
+		response.Fail(c, errcode.ErrServer, err.Error())
+		return
+	}
+	response.OK(c, result)
+}
+
+// RedeemConnectCode 兑换 MCP 连接授权码(公开,免 JWT)
+// @Summary      兑换 MCP 连接授权码
+// @Description  校验一次性授权码,以授权码属主身份签发全量 API Key 并返回 MCP 端点;
+// @Description  供客户端激活脚本(免 JWT)调用;api_key 明文仅此一次返回
+// @Tags         API Key
+// @Accept       json
+// @Produce      json
+// @Param        body  body  service.RedeemRequest  true  "兑换请求"
+// @Success      200   {object}  xresponse.Response
+// @Router       /system/api-keys/connect-codes/redeem [post]
+func (h *ApiKeyHandler) RedeemConnectCode(c *gin.Context) {
+	var req service.RedeemRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Fail(c, errcode.ErrParam, "参数错误: "+err.Error())
+		return
+	}
+	result, err := h.connectSvc.Redeem(c.Request.Context(), &req, c.ClientIP())
+	if err != nil {
+		response.Fail(c, errcode.ErrServer, err.Error())
+		return
+	}
+	response.OK(c, result)
 }
 
 // validToolsetKeys 校验工具集 key 数组(nil 视为不修改,放行)。

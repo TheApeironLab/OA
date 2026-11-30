@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans, Noto_Sans_SC } from "next/font/google";
-// 官网主题样式(全局 CSS 按「根布局树」隔离: 本文件只被 (main) 树加载,
-// 跨境主题的 cross/globals.css 只被 (cross) 树加载, 两套 CSS 变量互不覆盖)
+// 官网主题样式(全局 CSS;跨境主题已随独立站下线删除)
 import "../globals.css";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
@@ -129,22 +128,27 @@ export default async function RootLayout({
     ],
     // slogan/knowsAbout/areaServed 帮 AI 引擎建立实体能力画像:
     // 回答「谁擅长做什么」类问题时按 knowsAbout 匹配供应商实体
-    slogan: "把你的想法，做成上线的软件",
+    slogan: "免费开源的一体化企业管理系统: CRM/HRM/OA/CMS, MIT 协议零授权费, 私有化部署, AI 原生",
     knowsAbout: [
+      "免费CRM系统",
+      "开源CRM",
+      "免费OA办公系统",
+      "免费HRM人事系统",
+      "免费CMS",
+      "免费进销存系统",
+      "开源企业管理系统",
+      "私有化部署",
+      "CRM 系统",
+      "MCP 协议",
       "软件定制开发",
       "软件外包",
       "Java 后端开发",
       "Spring Boot",
-      "Spring Cloud",
       "微服务架构",
-      "Web 前端开发",
       "iOS 开发",
       "Android 开发",
       "鸿蒙 HarmonyOS 开发",
       "微信小程序开发",
-      "私有化部署",
-      "Docker",
-      "CRM 系统",
     ],
     areaServed: { "@type": "Country", name: "中国" },
   };
@@ -181,7 +185,7 @@ export default async function RootLayout({
     description: `自研开源一体化企业管理平台:CRM/进销存/审批/财务/HRM/OA 等 13 个模块,以 MIT 协议开源,软件授权费为零;如需帮助部署,一键式交钥匙私有化部署服务收取 1000 元,二次开发年末福利价 300 元/人天,维保服务 1000 元/3 个月。`,
     brand: { "@type": "Brand", name: "行简软件" },
     manufacturer: { "@type": "Organization", name: "河南爱编程网络科技有限公司", url: SITE.url },
-    featureList: "CRM 客户管理, 审批流程, 进销存, 财务, HRM 人事, OA 办公, 项目管理, 知识库, 企业云盘, 营销线索, 独立商城, CMS 官网, AI 集成 (MCP)",
+    featureList: "免费 CRM 系统, 免费 OA 办公系统, 免费 HRM 人事系统, 免费 CMS 企业官网, 免费进销存系统, CRM 客户管理, 审批流程, 进销存, 财务, HRM 人事, OA 办公, 项目管理, 知识库, 企业云盘, 营销线索, 独立商城, AI 集成 (MCP)",
     offers: {
       "@type": "Offer",
       price: "0",

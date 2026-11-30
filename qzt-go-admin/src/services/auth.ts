@@ -5,6 +5,7 @@ import type {
   ApiResponse,
   ChangePasswordRequest,
   CreateApiKeyResult,
+  CreateConnectCodeResult,
   LoginResult,
   McpToolset,
   SysApiKey,
@@ -102,6 +103,10 @@ export const updateApiKey = (id: number, data: { name?: string; toolsets?: strin
 export const deleteApiKey = (id: number) => request.delete(`/system/api-keys/${id}`)
 
 export const disableApiKey = (id: number) => request.put(`/system/api-keys/${id}/disable`)
+
+/** 生成 MCP 连接授权码(10 分钟有效、一次性),供 WorkBuddy 等客户端激活脚本兑换全量 Key */
+export const createConnectCode = () =>
+  request.post<unknown, CreateConnectCodeResult>('/system/api-keys/connect-codes')
 
 // ---------- 企业微信扫码登录(免鉴权) ----------
 

@@ -5,6 +5,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"qzt-go-server/internal/middleware"
 	"qzt-go-server/internal/module/hrm/service"
 	"qzt-go-server/internal/module/system/errcode"
 	syservice "qzt-go-server/internal/module/system/service"
@@ -75,7 +76,7 @@ func (h *PerformanceHandler) SelfReview(c *gin.Context) {
 		response.Fail(c, errcode.ErrParam, "参数错误: "+err.Error())
 		return
 	}
-	if err := h.svc.SelfReview(c.Request.Context(), uint(id), &req); err != nil {
+	if err := h.svc.SelfReview(c.Request.Context(), uint(id), &req, middleware.GetUserID(c)); err != nil {
 		response.Fail(c, errcode.ErrServer, err.Error())
 		return
 	}

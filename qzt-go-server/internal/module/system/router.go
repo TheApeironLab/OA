@@ -63,6 +63,9 @@ func (m *Module) RegisterRoutes(rg *gin.RouterGroup) {
 	// 系统版本信息(免鉴权,admin「关于系统」弹窗与部署后核验用)
 	rg.GET("/version", versionHandler.Get)
 
+	// MCP 连接授权码兑换(免鉴权,客户端激活脚本用;IP 频控在 service 内)
+	rg.POST("/api-keys/connect-codes/redeem", apiKeyHandler.RedeemConnectCode)
+
 	// 公开路由(免鉴权):官网团队展示
 	rg.GET("/public/team", userHandler.PublicTeam)
 
@@ -96,13 +99,15 @@ func (m *Module) RegisterRoutes(rg *gin.RouterGroup) {
 		authenticated.GET("/apis/all", apiHandler.ListAll)
 		authenticated.GET("/dicts/all", dictHandler.ListAll)
 
-		// API Key 管理(仅 JWT,不允许用 API Key 创建 API Key)
-		authenticated.POST("/api-keys", apiKeyHandler.Create)
-		authenticated.GET("/api-keys", apiKeyHandler.List)
-		authenticated.GET("/api-keys/toolsets", apiKeyHandler.Toolsets)
-		authenticated.PUT("/api-keys/:id", apiKeyHandler.Update)
-		authenticated.DELETE("/api-keys/:id", apiKeyHandler.Delete)
-		authenticated.PUT("/api-keys/:id/disable", apiKeyHandler.Disable)
+	// API Key 管理(仅 JWT,不允许用 API Key 创建 API Key)
+	authenticated.POST("/api-keys", apiKeyHandler.Create)
+	authenticated.GET("/api-keys", apiKeyHandler.List)
+	authenticated.GET("/api-keys/toolsets", apiKeyHandler.Toolsets)
+	authenticated.PUT("/api-keys/:id", apiKeyHandler.Update)
+	authenticated.DELETE("/api-keys/:id", apiKeyHandler.Delete)
+	authenticated.PUT("/api-keys/:id/disable", apiKeyHandler.Disable)
+	// MCP 连接授权码(仅 JWT):个人中心「WorkBuddy 接入」一键生成
+	authenticated.POST("/api-keys/connect-codes", apiKeyHandler.CreateConnectCode)
 	}
 
 	// 受保护路由（JWT + 操作日志 + Casbin RBAC）：CRUD 管理操作。
@@ -153,6 +158,7 @@ func (m *Module) RegisterRoutes(rg *gin.RouterGroup) {
 		// 文件存储（配置列表 + 文件列表,只读;写操作在下方 frozen 组）
 		auth.GET("/storage/configs", storageConfigHandler.List)
 		auth.GET("/storage/files", storageConfigHandler.ListFiles)
+		auth.GET("/storage/bucket-info", storageConfigHandler.BucketInfo)
 
 		// AI 模型（档案列表 + 当前生效,只读;写操作在下方 frozen 组——
 		// 模型切换绝不能被演示访客操作:含业务数据的提示词会被引到外部端点）

@@ -1,4 +1,4 @@
-import { EditOutlined, KeyOutlined, QrcodeOutlined, ReloadOutlined } from '@ant-design/icons'
+import { DownloadOutlined, EditOutlined, KeyOutlined, QrcodeOutlined, ReloadOutlined } from '@ant-design/icons'
 import {
   Alert,
   Avatar,
@@ -16,6 +16,7 @@ import {
   Table,
   Tabs,
   Tag,
+  theme,
   Tooltip,
   Typography,
 } from 'antd'
@@ -29,6 +30,7 @@ import {
   changePassword,
   checkWecomBindStatus,
   createApiKey,
+  createConnectCode,
   deleteApiKey,
   disableApiKey,
   fetchUserInfo,
@@ -41,7 +43,7 @@ import {
   updateProfile,
 } from '../../services/auth'
 import { getSiteConfig } from '../../services/system'
-import type { CreateApiKeyResult, McpToolset, SysApiKey, UpdateProfileRequest } from '../../types'
+import type { CreateApiKeyResult, CreateConnectCodeResult, McpToolset, SysApiKey, UpdateProfileRequest } from '../../types'
 
 interface ProfileCenterProps {
   open: boolean
@@ -364,11 +366,31 @@ function buildMcpConfigs(apiKey: string, mcpUrl: string) {
         2,
       ),
     },
+    {
+      key: 'workbuddy',
+      label: 'WorkBuddy',
+      filename: '~/.workbuddy/mcp.json(可由技能包脚本自动写入)',
+      language: 'json',
+      content: JSON.stringify(
+        {
+          mcpServers: {
+            xingjian: {
+              type: 'http',
+              url: mcpUrl,
+              headers: { Authorization: `Bearer ${apiKey}` },
+            },
+          },
+        },
+        null,
+        2,
+      ),
+    },
   ]
 }
 
 /** MCP 配置展示区:Collapse 折叠,每个客户端一个面板,代码块可一键复制 */
 function McpConfigSection({ apiKey, mcpUrl }: { apiKey: string; mcpUrl: string }) {
+  const { token } = theme.useToken()
   const configs = buildMcpConfigs(apiKey, mcpUrl)
   return (
     <Collapse
@@ -386,7 +408,8 @@ function McpConfigSection({ apiKey, mcpUrl }: { apiKey: string; mcpUrl: string }
         children: (
           <pre
             style={{
-              background: '#f5f5f5',
+              background: token.colorFillQuaternary,
+              color: token.colorText,
               padding: 12,
               borderRadius: 6,
               fontSize: 12,
@@ -450,10 +473,15 @@ function ToolsetCheckboxGroup({
 
 /** API Key 管理 */
 export function ApiKeyTab() {
+  const { token } = theme.useToken()
   const [keys, setKeys] = useState<SysApiKey[]>([])
   const [catalog, setCatalog] = useState<McpToolset[]>([])
   const [loading, setLoading] = useState(false)
   const [created, setCreated] = useState<CreateApiKeyResult | null>(null)
+  // WorkBuddy 接入:技能包下载 + 连接授权码(IDP 一键签 Key)
+  const [wbOpen, setWbOpen] = useState(false)
+  const [wbCode, setWbCode] = useState<CreateConnectCodeResult | null>(null)
+  const [wbGenerating, setWbGenerating] = useState(false)
   // MCP 服务地址:优先取站点配置,留空兜底当前站点 origin + /mcp(私有化部署同域场景开箱即用)
   const [mcpUrl, setMcpUrl] = useState(`${window.location.origin}/mcp`)
 
@@ -511,35 +539,61 @@ export function ApiKeyTab() {
     )
   }
 
+  // WorkBuddy:生成一次性连接授权码;激活命令的 base_url 从站点 MCP 地址剥离 /mcp 动态拼装
+  const onGenerateConnectCode = async () => {
+    setWbGenerating(true)
+    try {
+      const res = await createConnectCode()
+      setWbCode(res)
+    } catch {
+      // 错误已由拦截器提示(演示模式/演示账号护栏文案)
+    } finally {
+      setWbGenerating(false)
+    }
+  }
+  const connectBaseUrl = mcpUrl.replace(/\/mcp\/?$/, '')
+  const activateCmd = wbCode
+    ? `python3 scripts/xingjian_client.py activate --base-url ${connectBaseUrl} --code ${wbCode.code}`
+    : ''
+  const closeWbModal = () => {
+    setWbOpen(false)
+    setWbCode(null)
+  }
+
   return (
     <div>
       <div style={{ marginBottom: 16 }}>
-        <ModalForm<{ name: string; toolsets?: string[] }>
-          title="创建 API Key"
-          trigger={
-            <Button type="primary" icon={<KeyOutlined />}>
-              创建 Key
-            </Button>
-          }
-          modalProps={{ destroyOnHidden: true }}
-          onFinish={async (values) => {
-            const res = await createApiKey(values.name, values.toolsets ?? [])
-            setCreated(res)
-            load()
-            return true
-          }}
-        >
-          <ProFormText
-            name="name"
-            label="名称"
-            placeholder="给这个 Key 起个名字,便于识别用途"
-            rules={[{ required: true, message: '请输入名称' }]}
-          />
-          <ToolsetCheckboxGroup
-            options={toolsetOptions}
-            extra="勾选后该 Key 只能使用所选模块的 MCP 工具;不勾选 = 不限制(暴露全部工具,会显著增加 AI 的上下文占用)"
-          />
-        </ModalForm>
+        <Space>
+          <ModalForm<{ name: string; toolsets?: string[] }>
+            title="创建 API Key"
+            trigger={
+              <Button type="primary" icon={<KeyOutlined />}>
+                创建 Key
+              </Button>
+            }
+            modalProps={{ destroyOnHidden: true }}
+            onFinish={async (values) => {
+              const res = await createApiKey(values.name, values.toolsets ?? [])
+              setCreated(res)
+              load()
+              return true
+            }}
+          >
+            <ProFormText
+              name="name"
+              label="名称"
+              placeholder="给这个 Key 起个名字,便于识别用途"
+              rules={[{ required: true, message: '请输入名称' }]}
+            />
+            <ToolsetCheckboxGroup
+              options={toolsetOptions}
+              extra="勾选后该 Key 只能使用所选模块的 MCP 工具;不勾选 = 不限制(暴露全部工具,会显著增加 AI 的上下文占用)"
+            />
+          </ModalForm>
+          <Button icon={<DownloadOutlined />} onClick={() => setWbOpen(true)}>
+            WorkBuddy 接入
+          </Button>
+        </Space>
       </div>
       <Table<SysApiKey>
         rowKey="id"
@@ -637,7 +691,7 @@ export function ApiKeyTab() {
               <span>
                 🔗 MCP 配置说明
                 <Typography.Text type="secondary" style={{ fontSize: 12, marginLeft: 8 }}>
-                  Claude Code / Codex / Cursor 等
+                  Claude Code / Codex / Cursor / WorkBuddy 等
                 </Typography.Text>
               </span>
             ),
@@ -689,6 +743,77 @@ export function ApiKeyTab() {
           下方已自动填入本次生成的 Key。
         </Typography.Paragraph>
         {created?.api_key && <McpConfigSection apiKey={created.api_key} mcpUrl={mcpUrl} />}
+      </Modal>
+      <Modal
+        title="WorkBuddy 接入"
+        open={wbOpen}
+        width={560}
+        footer={
+          <Button type="primary" onClick={closeWbModal}>
+            完成
+          </Button>
+        }
+        onCancel={closeWbModal}
+      >
+        <Typography.Paragraph type="secondary" style={{ fontSize: 12 }}>
+          WorkBuddy 是支持 MCP 与技能(Skill)的 AI 助手。通过「技能包 + 连接授权码」三步完成接入,
+          无需手动创建或搬运 API Key;已登录本系统即可一键授权。
+        </Typography.Paragraph>
+        <ol style={{ paddingLeft: 20, fontSize: 13, lineHeight: 2, margin: '8px 0 12px' }}>
+          <li>下载技能包并安装到 WorkBuddy(解压到其技能目录,或按其技能导入方式安装)</li>
+          <li>点击「生成授权码」,复制激活命令</li>
+          <li>
+            在 WorkBuddy 中执行该命令:自动兑换并创建名为 WorkBuddy 的
+            <b>全量 API Key</b>、保存配置并验证;重启 WorkBuddy 即自动加载,
+            直接对话使用
+          </li>
+        </ol>
+        <Space style={{ marginBottom: 12 }}>
+          <Button icon={<DownloadOutlined />} href="/xingjian-connect.zip" download>
+            下载技能包 (xingjian-connect.zip)
+          </Button>
+          <Button type="primary" icon={<KeyOutlined />} loading={wbGenerating} onClick={onGenerateConnectCode}>
+            生成授权码
+          </Button>
+        </Space>
+        {wbCode && (
+          <>
+            <Divider style={{ margin: '8px 0' }} />
+            <Alert
+              type="info"
+              showIcon
+              message="授权码 10 分钟内有效,且仅可使用一次"
+              style={{ marginBottom: 12 }}
+            />
+            <Typography.Paragraph style={{ marginBottom: 4 }}>
+              授权码:<Typography.Text copyable code>{wbCode.code}</Typography.Text>
+            </Typography.Paragraph>
+            <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginBottom: 4 }}>
+              激活命令(在 WorkBuddy 技能包目录下执行):
+            </Typography.Paragraph>
+            <pre
+              style={{
+                background: token.colorFillQuaternary,
+                color: token.colorText,
+                padding: 12,
+                borderRadius: 6,
+                fontSize: 12,
+                margin: 0,
+                overflowX: 'auto',
+                position: 'relative',
+                whiteSpace: 'pre-wrap',
+                wordBreak: 'break-all',
+              }}
+            >
+              <Typography.Text copyable style={{ position: 'absolute', top: 4, right: 8 }} />
+              {activateCmd}
+            </pre>
+          </>
+        )}
+        <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginTop: 12, marginBottom: 0 }}>
+          演示环境同样开放该接入方式,所有登录用户均可生成授权码试用。
+          也可走手动路径:上方「创建 Key」后按各客户端配置接入。
+        </Typography.Paragraph>
       </Modal>
     </div>
   )

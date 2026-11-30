@@ -178,3 +178,20 @@ func (h *StorageConfigHandler) ListFiles(c *gin.Context) {
 	}
 	response.OK(c, gin.H{"list": list, "total": total, "page": p.Page, "page_size": p.PageSize})
 }
+
+// BucketInfo 当前生效存储的桶概览
+// @Summary      桶概览(对象数/用量/地域)
+// @Description  查询当前生效存储配置的桶详情:OSS 走官方 GetBucketInfo+GetBucketStat(对象数/用量为前一日口径),Local 为目录实时统计;S3 驱动不支持返回错误。免鉴权外的 Casbin 拦截,需登录。
+// @Tags         文件存储
+// @Produce      json
+// @Security     BearerAuth
+// @Success      200  {object}  xresponse.Response
+// @Router       /system/storage/bucket-info [get]
+func (h *StorageConfigHandler) BucketInfo(c *gin.Context) {
+	info, err := h.svc.BucketInfo(c.Request.Context())
+	if err != nil {
+		response.Fail(c, errcode.ErrServer, err.Error())
+		return
+	}
+	response.OK(c, info)
+}

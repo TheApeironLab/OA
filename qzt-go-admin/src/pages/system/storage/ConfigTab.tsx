@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { Alert, App, Button, Popconfirm, Tag, Tooltip } from 'antd'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Alert, App, Button, Descriptions, Popconfirm, Tag, Tooltip } from 'antd'
 import type { ActionType, ProColumns } from '@ant-design/pro-components'
 import {
   ModalForm,
@@ -16,11 +16,12 @@ import {
   activateStorageConfig,
   createStorageConfig,
   deleteStorageConfig,
+  getBucketInfo,
   listStorageConfigs,
   testStorageConfig,
   updateStorageConfig,
 } from '../../../services/system'
-import type { StorageConfig, StorageConfigPayload, StorageDriver } from '../../../types/storage'
+import type { BucketInfo, StorageConfig, StorageConfigPayload, StorageDriver } from '../../../types/storage'
 
 /** 驱动展示元信息 */
 const DRIVER_META: Record<StorageDriver, { label: string; color: string }> = {
@@ -83,6 +84,10 @@ export default function ConfigTab() {
   const [loading, setLoading] = useState(false)
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState<StorageConfig | null>(null)
+  // Bucket 概览(当前生效存储):加载失败不阻断页面,卡内显示原因(如 S3 驱动不支持)
+  const [bucket, setBucket] = useState<BucketInfo | null>(null)
+  const [bucketErr, setBucketErr] = useState('')
+  const [bucketLoading, setBucketLoading] = useState(false)
 
   const load = async () => {
     setLoading(true)
@@ -93,9 +98,23 @@ export default function ConfigTab() {
     }
   }
 
+  const loadBucket = useCallback(async () => {
+    setBucketLoading(true)
+    setBucketErr('')
+    try {
+      setBucket(await getBucketInfo())
+    } catch (e) {
+      setBucket(null)
+      setBucketErr(e instanceof Error ? e.message : '查询失败')
+    } finally {
+      setBucketLoading(false)
+    }
+  }, [])
+
   useEffect(() => {
     load()
-  }, [])
+    loadBucket()
+  }, [loadBucket])
 
   const handleActivate = async (record: StorageConfig) => {
     try {
@@ -250,6 +269,67 @@ export default function ConfigTab() {
         ]}
       />
 
+      <ProTable<BucketInfo>
+        headerTitle={
+          <span>
+            Bucket 概览
+            <span style={{ marginLeft: 8, fontSize: 12, fontWeight: 400, color: '#999' }}>
+              当前生效存储的桶详情(对象数/用量;OSS 官方统计为前一日口径)
+            </span>
+          </span>
+        }
+        search={false}
+        pagination={false}
+        options={false}
+        loading={bucketLoading}
+        dataSource={bucket ? [bucket] : []}
+        style={{ marginTop: 16 }}
+        columns={[
+          {
+            title: '桶详情',
+            dataIndex: 'bucket_name',
+            render: (_, b) => {
+              if (bucketErr && !b) {
+                return <Alert type="warning" showIcon message={`桶概览不可用:${bucketErr}`} />
+              }
+              const gb = b.storage_bytes / 1024 ** 3
+              const sizeText = gb >= 1 ? `${gb.toFixed(2)} GB` : `${(b.storage_bytes / 1024 ** 2).toFixed(2)} MB`
+              return (
+                <Descriptions size="small" column={3} style={{ paddingBlock: 4 }}>
+                  <Descriptions.Item label="存储类型">
+                    {DRIVER_META[b.driver as StorageDriver]?.label ?? b.driver}
+                  </Descriptions.Item>
+                  <Descriptions.Item label="公共桶">{b.bucket_name}</Descriptions.Item>
+                  <Descriptions.Item label="私有桶">
+                    {b.private_enabled ? <Tag color="green">已启用</Tag> : <Tag>未启用</Tag>}
+                  </Descriptions.Item>
+                  <Descriptions.Item label="Endpoint">{b.endpoint || '-'}</Descriptions.Item>
+                  <Descriptions.Item label="外网 Endpoint">{b.extranet_endpoint || '-'}</Descriptions.Item>
+                  <Descriptions.Item label="内网 Endpoint">{b.intranet_endpoint || '-'}</Descriptions.Item>
+                  <Descriptions.Item label="地域">{b.location || '-'}</Descriptions.Item>
+                  <Descriptions.Item label="创建时间">
+                    {b.creation_date ? new Date(b.creation_date).toLocaleString() : '-'}
+                  </Descriptions.Item>
+                  <Descriptions.Item label="对象数">{b.object_count.toLocaleString()}</Descriptions.Item>
+                  <Descriptions.Item label="存储用量">
+                    {sizeText}
+                    {b.stat_date ? <span style={{ color: '#999' }}>（{b.stat_date} 统计）</span> : null}
+                  </Descriptions.Item>
+                  <Descriptions.Item label="说明" span={2}>
+                    {b.note || '-'}
+                  </Descriptions.Item>
+                </Descriptions>
+              )
+            },
+          },
+        ]}
+        toolBarRender={() => [
+          <Button key="refresh" onClick={loadBucket} loading={bucketLoading}>
+            刷新
+          </Button>,
+        ]}
+      />
+
       <ModalForm<StorageFormValues>
         key={editing?.id ?? 'create'}
         title={editing ? `编辑配置:${editing.name}` : '新建存储配置'}
@@ -312,8 +392,7 @@ export default function ConfigTab() {
             s3_domain_private: values.s3_domain_private,
             s3_access_key: normalizeSecret(values.s3_access_key),
             s3_secret_key: normalizeSecret(values.s3_secret_key),
-            // 后端按 tinyint 0/1 落库,保存时发数字而非布尔
-            s3_path_style: values.s3_path_style ? 1 : 0,
+            s3_path_style: values.s3_path_style ? 1 : 0, // 后端 int8, 布尔会 unmarshal 失败
           }
           if (editing) {
             await updateStorageConfig(editing.id, payload)
@@ -416,7 +495,8 @@ export default function ConfigTab() {
                     name="oss_custom_domain"
                     label="公共桶 CDN 域名"
                     placeholder="https://cdn.example.com"
-                    tooltip="留空则使用桶默认域名"
+                    tooltip="配置后保存即生效:公共文件直链自动改走该 CDN 域名;留空则直链 OSS 桶默认域名(外网 Endpoint)"
+                    extra="走 CDN:边缘缓存命中不回源,CDN 流量按量约 0.24 元/GB 起(0-10TB 中国内地,流量包更低),回源仅 OSS 侧 0.15 元/GB;缓存时长在 CDN 控制台「缓存配置」设规则,默认遵循源站 Cache-Control,最长可设 3 年,图片类建议 ≥30 天。不走 CDN:每次下载都计 OSS 外网流出流量(忙时 0.50 元/GB/闲时 0.25),无缓存加速。价格以阿里云定价页实时为准。"
                     colProps={{ span: 12 }}
                   />
                   <ProFormText

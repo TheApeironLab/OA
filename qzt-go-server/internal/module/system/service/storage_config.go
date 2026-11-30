@@ -362,6 +362,18 @@ func (s *StorageConfigService) ListFiles(ctx context.Context, keyword string, pa
 	return out, total, nil
 }
 
+// BucketInfo 当前生效存储的桶概览(对象数/用量/地域等)。
+// 通过 BucketStater 可选能力接口探测:OSS 走官方统计(T-1 口径),Local 走目录实时统计,
+// S3 驱动未实现该能力 → 返回明确的不支持错误。
+func (s *StorageConfigService) BucketInfo(ctx context.Context) (*storage.BucketStatInfo, error) {
+	uploader := app.GetUploader()
+	st, ok := uploader.(storage.BucketStater)
+	if !ok {
+		return nil, fmt.Errorf("当前存储驱动(%T)不支持桶概览查询", uploader)
+	}
+	return st.BucketStat()
+}
+
 // ── 校验与脱敏纯函数(单测覆盖) ──
 
 // validateStorageConfigRequest 按驱动校验必填参数。

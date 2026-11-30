@@ -1,8 +1,20 @@
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Button, Form, Input, Tabs, Toast } from 'antd-mobile'
-import { loginMallUser, registerMallUser } from '../../services/mall'
+import { loginMallUser, mergeServerCart, registerMallUser } from '../../services/mall'
+import { useCartStore } from '../../stores/cart'
 import { useUserStore } from '../../stores/user'
+
+/** 登录成功后合并本地匿名购物车到服务端;合并成功才清本地,失败保留待下次再试 */
+const syncLocalCartToServer = () => {
+  const localItems = useCartStore.getState().items
+  if (localItems.length === 0) return
+  mergeServerCart(
+    localItems.map((it) => ({ product_id: it.productId, sku_id: it.skuId, quantity: it.quantity })),
+  )
+    .then(() => useCartStore.getState().clear())
+    .catch(() => undefined) // 网络/后端异常不清本地(拦截器已 Toast),下次登录再合并
+}
 
 /** 登录/注册(手机号+密码)。成功后回跳来源页(location.state.from,默认商品列表) */
 export default function Login() {
@@ -54,6 +66,7 @@ export default function Login() {
                       password: String(values.password || ''),
                     })
                     setAuth(res.token, res.user)
+                    syncLocalCartToServer()
                     Toast.show({ content: `欢迎回来,${res.user.nickname || res.user.phone}` })
                     back()
                   } catch {
@@ -109,6 +122,7 @@ export default function Login() {
                     const res = await loginMallUser({ phone, password })
                     if (!res.token || !res.user) throw new Error('Invalid login response')
                     setAuth(res.token, res.user)
+                    syncLocalCartToServer()
                     Toast.show({ content: '注册成功,已自动登录' })
                     back()
                   } catch {

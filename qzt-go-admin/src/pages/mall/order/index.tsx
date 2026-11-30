@@ -1,34 +1,49 @@
 import { useRef, useState } from 'react'
-import { App, Button, Descriptions, Drawer, Popconfirm, Space, Table, Tag } from 'antd'
-import { ProTable, type ActionType, type ProColumns, ModalForm, ProFormSelect } from '@ant-design/pro-components'
+import { App, Button, Descriptions, Drawer, Popconfirm, Space, Table, Tag, Timeline } from 'antd'
+import { ProTable, type ActionType, type ProColumns, ModalForm, ProFormSelect, ProFormText, ProFormTextArea } from '@ant-design/pro-components'
 import Auth from '../../../components/Auth'
-import { listMallOrders, getMallOrder, updateMallOrderStatus, generateMallSalesOrder } from '../../../services/mall'
+import { listMallOrders, getMallOrder, markPaidMallOrder, shipMallOrder, cancelMallOrder, listMallOrderTracks, generateMallSalesOrder } from '../../../services/mall'
 import { listEnabledWarehouses } from '../../../services/psi'
-import { MALL_STATUS_TEXT, type MallOrder, type MallOrderDetail, type MallOrderStatus } from '../../../types/mall'
+import { MALL_STATUS_TEXT, PAY_CHANNEL_TEXT, type MallOrder, type MallOrderDetail, type MallOrderStatus, type MallOrderTrack } from '../../../types/mall'
 import { pageIndexColumn } from '../../../components/IndexTag'
 
-const statusColor: Record<MallOrderStatus, string> = { 1: 'warning', 2: 'processing', 3: 'success', 4: 'default' }
+const statusColor: Record<MallOrderStatus, string> = { 1: 'warning', 2: 'processing', 3: 'cyan', 4: 'success', 5: 'default', 6: 'default' }
 
-/** 商城订单管理:列表 + 详情抽屉(状态流转/生成销售单)。商品维护走现有 CRM 产品管理页。 */
+interface ShipFormValues { shipping_company: string; tracking_no: string }
+interface CancelFormValues { reason?: string }
+
+/** 商城订单管理:列表 + 详情抽屉(确认收款/发货/取消/轨迹/生成销售单)。商品维护走现有 CRM 产品管理页。 */
 export default function MallOrderPage() {
   const { message } = App.useApp()
   const actionRef = useRef<ActionType>(null)
   const [detail, setDetail] = useState<MallOrderDetail | null>(null)
+  const [tracks, setTracks] = useState<MallOrderTrack[]>([])
   const [detailOpen, setDetailOpen] = useState(false)
   const [genOpen, setGenOpen] = useState(false)
+  const [shipTarget, setShipTarget] = useState<MallOrder | null>(null)
+  const [cancelTarget, setCancelTarget] = useState<MallOrder | null>(null)
   const [warehouses, setWarehouses] = useState<{ label: string; value: number }[]>([])
 
   const loadDetail = async (id: number) => {
-    const d = await getMallOrder(id)
+    const [d, t] = await Promise.all([
+      getMallOrder(id),
+      listMallOrderTracks(id).catch(() => [] as MallOrderTrack[]),
+    ])
     setDetail(d)
+    setTracks(t)
     setDetailOpen(true)
   }
 
-  const handleStatus = async (record: MallOrder, status: MallOrderStatus, tip: string) => {
-    await updateMallOrderStatus(record.id, status)
-    message.success(`订单已${tip}`)
+  /** 操作成功后刷新列表;详情抽屉开着则同步刷新 */
+  const refreshAfterAction = (record: MallOrder) => {
     actionRef.current?.reload()
     if (detail?.id === record.id) loadDetail(record.id)
+  }
+
+  const handleMarkPaid = async (record: MallOrder) => {
+    await markPaidMallOrder(record.id)
+    message.success('已确认收款,销售单已自动生成')
+    refreshAfterAction(record)
   }
 
   const openGenerate = async () => {
@@ -60,26 +75,26 @@ export default function MallOrderPage() {
     },
     { title: '下单时间', dataIndex: 'created_at', valueType: 'dateTime', width: 160, search: false },
     {
-      title: '操作', valueType: 'option', width: 240,
+      title: '操作', valueType: 'option', width: 220,
       render: (_, record) => (
         <Space>
           <Button type="link" size="small" onClick={() => loadDetail(record.id)}>详情</Button>
           {record.status === 1 && (
-            <Auth perm="mall:order:confirm">
-              <Button type="link" size="small" onClick={() => handleStatus(record, 2, '确认')}>确认</Button>
+            <Auth perm="mall:order:mark-paid">
+              <Popconfirm title="确认已收到线下付款?" description="确认后订单变为已支付,并自动生成 PSI 销售单" okText="确认收款" cancelText="再想想"
+                onConfirm={() => handleMarkPaid(record)}>
+                <Button type="link" size="small">确认收款</Button>
+              </Popconfirm>
             </Auth>
           )}
           {record.status === 2 && (
-            <Auth perm="mall:order:finish">
-              <Button type="link" size="small" onClick={() => handleStatus(record, 3, '完成')}>完成</Button>
+            <Auth perm="mall:order:ship">
+              <Button type="link" size="small" onClick={() => setShipTarget(record)}>发货</Button>
             </Auth>
           )}
-          {(record.status === 1 || record.status === 2) && (
+          {record.status === 1 && (
             <Auth perm="mall:order:cancel">
-              <Popconfirm title="确认取消该订单?" description="取消后未出库的关联销售单将同步关闭" okText="取消订单" okButtonProps={{ danger: true }} cancelText="再想想"
-                onConfirm={() => handleStatus(record, 4, '取消')}>
-                <Button type="link" size="small" danger>取消</Button>
-              </Popconfirm>
+              <Button type="link" size="small" danger onClick={() => setCancelTarget(record)}>取消订单</Button>
             </Auth>
           )}
         </Space>
@@ -110,6 +125,17 @@ export default function MallOrderPage() {
                 <Tag color={statusColor[detail.status]}>{detail.status_label}</Tag>
               </Descriptions.Item>
               <Descriptions.Item label="下单时间">{detail.created_at}</Descriptions.Item>
+              <Descriptions.Item label="买家">
+                {detail.user_id > 0 ? `买家ID ${detail.user_id}` : '匿名下单'}
+              </Descriptions.Item>
+              <Descriptions.Item label="支付信息">
+                {detail.pay_channel > 0
+                  ? `${PAY_CHANNEL_TEXT[detail.pay_channel] ?? '未知'}${detail.pay_at ? ` · ${detail.pay_at}` : ''}`
+                  : '未支付'}
+              </Descriptions.Item>
+              {detail.status === 1 && detail.expire_at && (
+                <Descriptions.Item label="支付截止" span={2}>{detail.expire_at}</Descriptions.Item>
+              )}
               <Descriptions.Item label="收货人">{detail.contact_name}</Descriptions.Item>
               <Descriptions.Item label="联系电话">{detail.contact_phone}</Descriptions.Item>
               <Descriptions.Item label="收货地址" span={2}>{detail.address}</Descriptions.Item>
@@ -117,6 +143,17 @@ export default function MallOrderPage() {
               <Descriptions.Item label="关联销售单">{detail.sales_order_no || '未生成'}</Descriptions.Item>
               <Descriptions.Item label="总金额"><b>¥{Number(detail.total_amount).toFixed(2)}</b></Descriptions.Item>
               <Descriptions.Item label="总数量">{Number(detail.total_quantity)}</Descriptions.Item>
+              {detail.ship_at && (
+                <Descriptions.Item label="物流信息" span={2}>
+                  {detail.shipping_company || '—'} · {detail.tracking_no || '—'}(发货于 {detail.ship_at})
+                </Descriptions.Item>
+              )}
+              {detail.complete_at && (
+                <Descriptions.Item label="完成时间" span={2}>{detail.complete_at}</Descriptions.Item>
+              )}
+              {detail.close_reason && (
+                <Descriptions.Item label="关闭原因" span={2}>{detail.close_reason}</Descriptions.Item>
+              )}
               {detail.remark && <Descriptions.Item label="备注" span={2}>{detail.remark}</Descriptions.Item>}
             </Descriptions>
 
@@ -131,22 +168,74 @@ export default function MallOrderPage() {
                 { title: '金额', dataIndex: 'amount', width: 110, render: (v) => `¥${Number(v).toFixed(2)}` },
               ]} />
 
-            <Space style={{ marginTop: 16 }}>
-              {!detail.psi_order_id && detail.status !== 4 && (
+            {tracks.length > 0 && (
+              <>
+                <div style={{ margin: '16px 0 8px', fontWeight: 600 }}>订单轨迹</div>
+                <Timeline
+                  items={tracks.map((t) => ({
+                    children: (
+                      <>
+                        <div>{t.content}</div>
+                        <div style={{ color: 'var(--ant-color-text-tertiary, #999)', fontSize: 12 }}>{t.created_at}</div>
+                      </>
+                    ),
+                  }))}
+                />
+              </>
+            )}
+
+            {[2, 3, 4].includes(detail.status) && !detail.psi_order_id && (
+              <Space style={{ marginTop: 16 }}>
                 <Auth perm="mall:order:generate">
                   <Button type="primary" onClick={openGenerate}>生成销售单</Button>
                 </Auth>
-              )}
-              {detail.status === 1 && (
-                <Auth perm="mall:order:confirm"><Button onClick={() => handleStatus(detail, 2, '确认')}>确认订单</Button></Auth>
-              )}
-              {detail.status === 2 && (
-                <Auth perm="mall:order:finish"><Button onClick={() => handleStatus(detail, 3, '完成')}>完成订单</Button></Auth>
-              )}
-            </Space>
+              </Space>
+            )}
           </>
         )}
       </Drawer>
+
+      <ModalForm<ShipFormValues>
+        key={`ship-${shipTarget?.id ?? 0}`}
+        title={`订单发货:${shipTarget?.order_no ?? ''}`}
+        open={!!shipTarget}
+        onOpenChange={(open) => { if (!open) setShipTarget(null) }}
+        modalProps={{ destroyOnHidden: true }}
+        onFinish={async (values) => {
+          if (!shipTarget) return false
+          await shipMallOrder(shipTarget.id, {
+            shipping_company: values.shipping_company.trim(),
+            tracking_no: values.tracking_no.trim(),
+          })
+          message.success('已发货')
+          const target = shipTarget
+          setShipTarget(null)
+          refreshAfterAction(target)
+          return true
+        }}
+      >
+        <ProFormText name="shipping_company" label="物流公司" rules={[{ required: true, message: '请填写物流公司' }]} />
+        <ProFormText name="tracking_no" label="物流单号" rules={[{ required: true, message: '请填写物流单号' }]} />
+      </ModalForm>
+
+      <ModalForm<CancelFormValues>
+        key={`cancel-${cancelTarget?.id ?? 0}`}
+        title={`取消订单:${cancelTarget?.order_no ?? ''}`}
+        open={!!cancelTarget}
+        onOpenChange={(open) => { if (!open) setCancelTarget(null) }}
+        modalProps={{ destroyOnHidden: true }}
+        onFinish={async (values) => {
+          if (!cancelTarget) return false
+          await cancelMallOrder(cancelTarget.id, values.reason?.trim() || undefined)
+          message.success('订单已取消,优惠券已回退')
+          const target = cancelTarget
+          setCancelTarget(null)
+          refreshAfterAction(target)
+          return true
+        }}
+      >
+        <ProFormTextArea name="reason" label="取消原因" placeholder="选填,将记录到订单" fieldProps={{ rows: 3, maxLength: 200, showCount: true }} />
+      </ModalForm>
 
       <ModalForm<{ warehouse_id: number }>
         title="生成 PSI 销售单"

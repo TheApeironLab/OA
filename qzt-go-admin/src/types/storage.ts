@@ -90,19 +90,34 @@ export interface StorageConfigPayload {
   s3_domain_private?: string
   s3_access_key?: string
   s3_secret_key?: string
-  /** 保存时发 tinyint 0/1 */
+  /** 后端 int8, 保存时发 1/0 */
   s3_path_style?: boolean | number
 }
 
-/** 存储文件列表项(GET /system/storage/files) */
-export interface StorageFile {
-  id: number
-  name: string
-  /** 字节 */
-  size: number
-  /** 上传人姓名 */
-  uploader_name?: string
-  created_at: string
-  /** 下载地址(公共=直链,私有=带签名的短期 URL) */
-  download_url: string
+/** 桶概览(GET /system/storage/bucket-info) */
+export interface BucketInfo {
+  /** oss / local */
+  driver: string
+  /** 公共桶名(local 为存储目录路径) */
+  bucket_name: string
+  /** 配置的 endpoint(local 为空) */
+  endpoint?: string
+  /** OSS 桶外网 endpoint(实时查询) */
+  extranet_endpoint?: string
+  /** OSS 桶内网 endpoint(实时查询) */
+  intranet_endpoint?: string
+  /** OSS 地域(如 oss-cn-guangzhou) */
+  location?: string
+  /** 桶创建时间(RFC3339;local 为空) */
+  creation_date?: string
+  /** 公共桶对象数 */
+  object_count: number
+  /** 公共桶存储字节 */
+  storage_bytes: number
+  /** 统计口径日期(空=实时) */
+  stat_date?: string
+  /** 私有桶是否启用 */
+  private_enabled: boolean
+  /** 附加说明(降级口径等) */
+  note?: string
 }

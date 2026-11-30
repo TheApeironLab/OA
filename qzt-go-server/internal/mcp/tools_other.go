@@ -398,13 +398,23 @@ func handleContactUpdate(ctx context.Context, req mcp.CallToolRequest) (*mcp.Cal
 	if id == 0 || name == "" {
 		return resultError("联系人ID(id)和姓名(name)必填")
 	}
-	updateReq := &crmsvc.UpdateContactRequest{
-		Name:       name,
-		Phone:      req.GetString("phone", ""),
-		Email:      req.GetString("email", ""),
-		Position:   req.GetString("position", ""),
-		Department: req.GetString("department", ""),
-		Remark:     req.GetString("remark", ""),
+	updateReq := &crmsvc.UpdateContactRequest{Name: name}
+	for _, f := range []string{"phone", "email", "position", "department", "remark"} {
+		if v, ok := req.GetArguments()[f].(string); ok {
+			s := v
+			switch f {
+			case "phone":
+				updateReq.Phone = &s
+			case "email":
+				updateReq.Email = &s
+			case "position":
+				updateReq.Position = &s
+			case "department":
+				updateReq.Department = &s
+			case "remark":
+				updateReq.Remark = &s
+			}
+		}
 	}
 	if args := req.GetArguments(); args != nil {
 		if _, ok := args["is_key_decision_maker"]; ok {

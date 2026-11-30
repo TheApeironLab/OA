@@ -108,23 +108,23 @@ func (s *ContractService) GetByID(ctx context.Context, id uint) (*crmmodel.CrmCo
 
 // UpdateContractRequest 更新合同请求(received_amount 不接受客户端传入,由回款维护)。
 type UpdateContractRequest struct {
-	Name          string             `json:"name" binding:"required"`
-	CustomerID    uint               `json:"customer_id" binding:"required"`
-	OpportunityID *uint              `json:"opportunity_id"`
-	TitleID       *uint              `json:"title_id"`
-	TotalAmount   decimal.Decimal    `json:"total_amount" binding:"required"`
-	SignedDate    xtime.NullDateTime `json:"signed_date"`
-	StartDate     xtime.NullDateTime `json:"start_date"`
-	EndDate       xtime.NullDateTime `json:"end_date"`
-	Category      string             `json:"category"`
-	Stage         string             `json:"stage"`
-	OwnerID       *uint              `json:"owner_id"`
-	Content       string             `json:"content"`
+	Name          string              `json:"name" binding:"required"`
+	CustomerID    uint                `json:"customer_id" binding:"required"`
+	OpportunityID *uint               `json:"opportunity_id"`
+	TitleID       *uint               `json:"title_id"`
+	TotalAmount   *decimal.Decimal    `json:"total_amount" binding:"required"`
+	SignedDate    *xtime.NullDateTime `json:"signed_date"`
+	StartDate     *xtime.NullDateTime `json:"start_date"`
+	EndDate       *xtime.NullDateTime `json:"end_date"`
+	Category      *string             `json:"category"`
+	Stage         string              `json:"stage"`
+	OwnerID       *uint               `json:"owner_id"`
+	Content       *string             `json:"content"`
 }
 
-// Update 更新合同。
+// Update 更新合同。可空字段指针化:仅传入字段被覆盖,未传保留原值。
 func (s *ContractService) Update(ctx context.Context, id uint, req *UpdateContractRequest, operatorID uint) error {
-	if req.TotalAmount.LessThanOrEqual(decimal.Zero) {
+	if req.TotalAmount != nil && req.TotalAmount.LessThanOrEqual(decimal.Zero) {
 		return errors.New("合同金额必须大于 0")
 	}
 	c, err := s.repo.GetByID(ctx, id)
@@ -140,17 +140,29 @@ func (s *ContractService) Update(ctx context.Context, id uint, req *UpdateContra
 	c.CustomerID = req.CustomerID
 	c.OpportunityID = req.OpportunityID
 	c.TitleID = req.TitleID
-	c.TotalAmount = req.TotalAmount
-	c.SignedDate = req.SignedDate
-	c.StartDate = req.StartDate
-	c.EndDate = req.EndDate
-	c.Category = req.Category
+	if req.TotalAmount != nil {
+		c.TotalAmount = *req.TotalAmount
+	}
+	if req.SignedDate != nil {
+		c.SignedDate = *req.SignedDate
+	}
+	if req.StartDate != nil {
+		c.StartDate = *req.StartDate
+	}
+	if req.EndDate != nil {
+		c.EndDate = *req.EndDate
+	}
+	if req.Category != nil {
+		c.Category = *req.Category
+	}
 
 	if req.Stage != "" {
 		c.Stage = req.Stage
 	}
 	c.OwnerID = req.OwnerID
-	c.Content = req.Content
+	if req.Content != nil {
+		c.Content = *req.Content
+	}
 	// diff 字段变更
 	changes := diff.DiffStructs(&oldSnapshot, c, contractFieldDefs)
 

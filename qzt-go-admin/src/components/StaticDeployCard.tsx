@@ -8,7 +8,7 @@ import type { DeployStatus, DeployTarget } from '../types/deploy'
 const DEPLOY_TARGET_LABEL: Record<DeployTarget, string> = { cms: '官网' }
 
 /** 静态站发布卡片:超管专用(perm 码仅约定,后端 Casbin 超管短路;普通角色无策略不可达)。
- *  targets 决定本卡展示哪些发布按钮与状态(官网设置页=['cms'],独立站站点配置页=['storefront']);
+ *  targets 决定本卡展示哪些发布按钮与状态(官网设置页=['cms']);
  *  构建全局单飞:任一目标在跑时所有按钮禁用。触发服务器异步重建,点击后 5 秒轮询状态/日志尾。 */
 export default function StaticDeployCard({ targets }: { targets: DeployTarget[] }) {
   const { message } = App.useApp()

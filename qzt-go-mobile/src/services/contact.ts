@@ -26,3 +26,7 @@ export const listContacts = (params: { page: number; page_size: number; keyword?
 
 /** 删除联系人 */
 export const deleteContact = (id: number) => request.delete(`/crm/contacts/${id}`)
+
+/** 客户下的联系人列表(GET /crm/customers/:id/contacts,客户详情页用) */
+export const listContactsByCustomer = (customerId: number) =>
+  request.get<unknown, CrmContact[]>(`/crm/customers/${customerId}/contacts`)

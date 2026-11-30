@@ -31,6 +31,7 @@ func (m *Module) RegisterRoutes(rg *gin.RouterGroup) {
 	{
 		// 定时任务
 		auth.GET("/jobs", jobHandler.List)
+		auth.GET("/jobs/handlers", jobHandler.Handlers)
 		auth.POST("/jobs", jobHandler.Create)
 		auth.GET("/jobs/:id", jobHandler.GetByID)
 		auth.PUT("/jobs/:id", jobHandler.Update)

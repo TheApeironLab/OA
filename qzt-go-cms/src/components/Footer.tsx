@@ -52,7 +52,7 @@ export async function Footer() {
           <div className="flex items-center gap-2.5">
             {logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={logoUrl} alt={siteName} className="h-9 w-auto max-w-[180px] object-contain" />
+              <img src={logoUrl} alt={siteName} loading="lazy" decoding="async" className="h-9 w-auto max-w-[180px] object-contain" />
             ) : (
               <>
                 <span className="grid h-9 w-9 place-items-center rounded-lg bg-gradient-to-br from-brand-500 to-brand-700 font-display text-sm font-bold text-white shadow-glow-sm">

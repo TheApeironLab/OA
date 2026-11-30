@@ -111,18 +111,20 @@ func handleOpportunityUpdate(ctx context.Context, req mcp.CallToolRequest) (*mcp
 		return resultError("客户ID不能为空")
 	}
 	updateReq := &crmsvc.UpdateOpportunityRequest{
-		Name:              name,
-		CustomerID:        customerID,
-		ExpectedAmount:    existing.ExpectedAmount,
-		ExpectedCloseDate: existing.ExpectedCloseDate,
-		Stage:             existing.Stage,
-		Probability:       existing.Probability,
-		OwnerID:           existing.OwnerID,
-		Description:       req.GetString("description", existing.Description),
+		Name:        name,
+		CustomerID:  customerID,
+		Stage:       existing.Stage,
+		Probability: existing.Probability,
+		OwnerID:     existing.OwnerID,
+	}
+	if argPresent(req, "description") {
+		d := req.GetString("description", existing.Description)
+		updateReq.Description = &d
 	}
 	if args := req.GetArguments(); args != nil {
 		if _, ok := args["expected_amount"]; ok {
-			updateReq.ExpectedAmount = decimal.NewFromFloat(req.GetFloat("expected_amount", 0))
+			ea := decimal.NewFromFloat(req.GetFloat("expected_amount", 0))
+			updateReq.ExpectedAmount = &ea
 		}
 		if _, ok := args["probability"]; ok {
 			p := int(req.GetFloat("probability", 0))
@@ -133,7 +135,7 @@ func handleOpportunityUpdate(ctx context.Context, req mcp.CallToolRequest) (*mcp
 			if err != nil {
 				return resultError(err.Error())
 			}
-			updateReq.ExpectedCloseDate = d
+			updateReq.ExpectedCloseDate = &d
 		}
 	}
 	if err := svc.Update(ctx, id, updateReq, userIDFromContext(ctx)); err != nil {

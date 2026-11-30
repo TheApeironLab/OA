@@ -6,8 +6,15 @@ import remarkGfm from "remark-gfm";
 import { allowTelUrlTransform } from "@/lib/markdown-url";
 import { getArticleBySlug, getArticles } from "@/lib/api";
 import { SITE } from "@/lib/site";
+import { MarkdownImg } from "@/components/MarkdownImg";
 
 export const revalidate = 300;
+
+/** 富文本 HTML 分支的正文图片懒加载:构建期一次性注入 loading 属性
+ *  (img 若自带 loading 属性,HTML 解析取首个,注入值优先生效)。 */
+function withLazyImages(html: string): string {
+  return html.replace(/<img(?=[\s/>])/gi, '<img loading="lazy"');
+}
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -93,8 +100,14 @@ export default async function ArticlePage({ params }: Props) {
 
         {article.content && (
           <div className="prose-content max-w-none">
-            {/* 文章正文为 Markdown(admin 后台 MD 编辑器维护), 服务端渲染为 HTML */}
-            <ReactMarkdown remarkPlugins={[remarkGfm]} urlTransform={allowTelUrlTransform}>{article.content}</ReactMarkdown>
+            {/* 文章正文兼容两种来源:admin 富文本编辑器产出 HTML(<p> 等标签直接渲染),
+                MD 编辑器产出 Markdown(ReactMarkdown 渲染)。按首字符嗅探分流。
+                两支正文图统一懒加载:HTML 分支构建期注入 loading 属性,MD 分支走 MarkdownImg 覆盖。 */}
+            {article.content.trimStart().startsWith("<") ? (
+              <div dangerouslySetInnerHTML={{ __html: withLazyImages(article.content) }} />
+            ) : (
+              <ReactMarkdown remarkPlugins={[remarkGfm]} urlTransform={allowTelUrlTransform} components={{ img: MarkdownImg }}>{article.content}</ReactMarkdown>
+            )}
           </div>
         )}
       </article>

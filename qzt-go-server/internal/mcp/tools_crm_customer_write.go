@@ -72,11 +72,18 @@ func handleCustomerUpdate(ctx context.Context, req mcp.CallToolRequest) (*mcp.Ca
 	if name == "" {
 		return resultError("客户名称不能为空")
 	}
-	updateReq := &crmsvc.UpdateCustomerRequest{
-		Name:     name,
-		Level:    req.GetString("level", existing.Level),
-		Source:   req.GetString("source", existing.Source),
-		Industry: req.GetString("industry", existing.Industry),
+	updateReq := &crmsvc.UpdateCustomerRequest{Name: name}
+	if argPresent(req, "level") {
+		v := req.GetString("level", existing.Level)
+		updateReq.Level = &v
+	}
+	if argPresent(req, "source") {
+		v := req.GetString("source", existing.Source)
+		updateReq.Source = &v
+	}
+	if argPresent(req, "industry") {
+		v := req.GetString("industry", existing.Industry)
+		updateReq.Industry = &v
 	}
 	if argPresent(req, "status") {
 		st := int8(req.GetFloat("status", float64(existing.Status)))

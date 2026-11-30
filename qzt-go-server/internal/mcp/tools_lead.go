@@ -60,9 +60,9 @@ func registerLeadTools(s *server.MCPServer) {
 	// crm_lead_update — 更新线索
 	s.AddTool(
 		mcp.NewTool("crm_lead_update",
-			mcp.WithDescription("更新CRM线索信息"),
+			mcp.WithDescription("更新CRM线索信息(仅传入的字段被修改,未传字段保留原值)"),
 			mcp.WithNumber("id", mcp.Required(), mcp.Description("线索ID")),
-			mcp.WithString("name", mcp.Required(), mcp.Description("线索名称")),
+			mcp.WithString("name", mcp.Description("线索名称")),
 			mcp.WithString("contact_name", mcp.Description("联系人姓名")),
 			mcp.WithString("phone", mcp.Description("电话")),
 			mcp.WithString("email", mcp.Description("邮箱")),
@@ -71,6 +71,7 @@ func registerLeadTools(s *server.MCPServer) {
 			mcp.WithString("source", mcp.Description("来源")),
 			mcp.WithString("industry", mcp.Description("行业")),
 			mcp.WithString("status", mcp.Description("状态(1新建/2跟进中/3已转化/4无效)")),
+			mcp.WithString("remark", mcp.Description("备注")),
 		),
 		handleLeadUpdate,
 	)
@@ -168,16 +169,50 @@ func handleLeadUpdate(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallTo
 		fmt.Sscanf(statusStr, "%d", &s)
 		statusPtr = &s
 	}
+	// name 未传时回填现有线索名,避免局部更新把名称清空
+	name := req.GetString("name", "")
+	if name == "" {
+		existing, _, err := svc.GetByID(ctx, id)
+		if err != nil {
+			return resultError(fmt.Sprintf("线索不存在: %v", err))
+		}
+		name = existing.Name
+	}
 	leadReq := &crmsvc.UpdateLeadRequest{
-		Name:        req.GetString("name", ""),
-		ContactName: req.GetString("contact_name", ""),
-		Phone:       req.GetString("phone", ""),
-		Email:       req.GetString("email", ""),
-		Company:     req.GetString("company", ""),
-		Level:       req.GetString("level", ""),
-		Source:      req.GetString("source", ""),
-		Industry:    req.GetString("industry", ""),
-		Status:      statusPtr,
+		Name:     name,
+		Status:   statusPtr,
+	}
+	if argPresent(req, "contact_name") {
+		v := req.GetString("contact_name", "")
+		leadReq.ContactName = &v
+	}
+	if argPresent(req, "phone") {
+		v := req.GetString("phone", "")
+		leadReq.Phone = &v
+	}
+	if argPresent(req, "email") {
+		v := req.GetString("email", "")
+		leadReq.Email = &v
+	}
+	if argPresent(req, "company") {
+		v := req.GetString("company", "")
+		leadReq.Company = &v
+	}
+	if argPresent(req, "level") {
+		v := req.GetString("level", "")
+		leadReq.Level = &v
+	}
+	if argPresent(req, "source") {
+		v := req.GetString("source", "")
+		leadReq.Source = &v
+	}
+	if argPresent(req, "industry") {
+		v := req.GetString("industry", "")
+		leadReq.Industry = &v
+	}
+	if argPresent(req, "remark") {
+		v := req.GetString("remark", "")
+		leadReq.Remark = &v
 	}
 	userID := getUserIDFromCtx(ctx)
 	if err := svc.Update(ctx, id, leadReq, userID); err != nil {

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button, Empty, Skeleton, Tag, Toast } from 'antd-mobile'
+import { RightOutline } from 'antd-mobile-icons'
 import { getMallMe, listMyCoupons } from '../../services/mall'
 import { useUserStore } from '../../stores/user'
 import type { UserCouponItem } from '../../types/mall'
@@ -120,6 +121,32 @@ export default function Mine() {
         >
           退出登录
         </Button>
+      </div>
+
+      {/* 常用入口:我的订单 / 地址管理 */}
+      <div style={{ padding: '14px 12px 0' }}>
+        <div className="card" style={{ padding: '4px 14px' }}>
+          {[
+            { label: '我的订单', path: '/orders' },
+            { label: '地址管理', path: '/address' },
+          ].map((row, i) => (
+            <div
+              key={row.path}
+              onClick={() => navigate(row.path)}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                padding: '13px 0',
+                cursor: 'pointer',
+                borderTop: i > 0 ? '1px solid var(--line)' : undefined,
+              }}
+            >
+              <span style={{ fontSize: 14.5, color: 'var(--ink)', fontWeight: 500 }}>{row.label}</span>
+              <div style={{ flex: 1 }} />
+              <RightOutline fontSize={12} color="#93a0b8" />
+            </div>
+          ))}
+        </div>
       </div>
 
       {/* 券包 */}

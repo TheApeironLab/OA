@@ -36,7 +36,6 @@ import (
 	openmod "qzt-go-server/internal/module/open"
 	projmod "qzt-go-server/internal/module/project"
 	psimod "qzt-go-server/internal/module/psi"
-	sfmod "qzt-go-server/internal/module/storefront"
 	"qzt-go-server/internal/module/system"
 	mpmod "qzt-go-server/internal/module/mp"
 	wfmod "qzt-go-server/internal/module/workflow"
@@ -98,7 +97,7 @@ func main() {
 		app.Log.Warnf("IP 归属地库加载失败(登录日志将不显示地址): %v", err)
 	}
 
-	// 4. 组装路由（注册 21 个业务模块:system/api/cms/crm/enterprise/approval/hrm/psi/finance/oa/im/kb/cloud/project/marketing/mall/geo/open/workflow/storefront/deploy）
+	// 4. 组装路由（注册 20 个业务模块:system/api/cms/crm/enterprise/approval/hrm/psi/finance/oa/im/kb/cloud/project/marketing/mall/geo/open/workflow/deploy）
 	router := server.NewRouter(
 		system.New(),
 		apimod.New(),
@@ -119,7 +118,6 @@ func main() {
 		geomod.New(),
 		openmod.New(),
 		wfmod.New(),
-		sfmod.New(),
 		mpmod.New(),
 		deploymod.New(),
 	)

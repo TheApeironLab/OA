@@ -1,20 +1,32 @@
 package mall
 
 import (
+	"time"
+
 	"github.com/shopspring/decimal"
 
 	"qzt-go-server/internal/model/base"
 )
 
 // order.go 商城订单。垂直商城:商品完全复用 crm_product(上架即商城露出),
-// 下单时价格/品名落快照,并自动生成 PSI 销售单(散客客户自动创建/复用)。
+// 支付成功后自动生成 PSI 销售单(散客客户自动创建/复用)。
 
-// 商城订单状态。
+// 商城订单状态(P-M1 重定义,2026-11-27)。
 const (
-	OrderStatusPending   int8 = 1 // 待处理
-	OrderStatusConfirmed int8 = 2 // 已确认
-	OrderStatusFinished  int8 = 3 // 已完成
-	OrderStatusCancelled int8 = 4 // 已取消
+	OrderStatusPending   int8 = 1 // 待支付
+	OrderStatusPaid      int8 = 2 // 已支付
+	OrderStatusShipped   int8 = 3 // 已发货
+	OrderStatusFinished  int8 = 4 // 已完成
+	OrderStatusCancelled int8 = 5 // 已取消
+	OrderStatusClosed    int8 = 6 // 已关闭(超时未支付)
+)
+
+// 支付通道。
+const (
+	PayChannelNone    int8 = 0 // 未支付
+	PayChannelMock    int8 = 1 // 模拟支付
+	PayChannelWechat  int8 = 2 // 微信 JSAPI(P-M2)
+	PayChannelBalance int8 = 3 // 余额(P-M2)
 )
 
 // MallOrder 商城订单。
@@ -22,6 +34,8 @@ type MallOrder struct {
 	ID uint `json:"id" gorm:"primaryKey"`
 	// 订单号(MO+日期+序号)
 	OrderNo string `json:"order_no" gorm:"size:64;uniqueIndex:uk_order_no;comment:订单号"`
+	// 买家ID(mall_user;0=匿名下单)
+	UserID uint `json:"user_id" gorm:"index;not null;default:0;comment:买家ID"`
 	// 关联客户(下单时按手机号复用历史客户,无则自动创建公海客户)
 	CustomerID *uint `json:"customer_id" gorm:"index;comment:关联客户ID"`
 	// 收货人姓名
@@ -40,14 +54,33 @@ type MallOrder struct {
 	DiscountAmount decimal.Decimal `json:"discount_amount" gorm:"type:decimal(14,2);not null;default:0;comment:优惠券抵扣金额"`
 	// 使用的唯一券码(无券为空串)
 	CouponNo string `json:"coupon_no" gorm:"size:32;not null;default:'';comment:使用的优惠券码"`
-	// 1待处理 2已确认 3已完成 4已取消
-	Status int8 `json:"status" gorm:"default:1;index;comment:1待处理 2已确认 3已完成 4已取消"`
-	// 自动生成的 PSI 销售单ID(无默认仓库时为空,后台可手动补生成)
+	// 支付通道 0未支付 1模拟 2微信JSAPI 3余额
+	PayChannel int8 `json:"pay_channel" gorm:"not null;default:0;comment:支付通道"`
+	// 支付时间
+	PayAt *time.Time `json:"pay_at" gorm:"comment:支付时间"`
+	// 1待支付 2已支付 3已发货 4已完成 5已取消 6已关闭(超时)
+	Status int8 `json:"status" gorm:"default:1;index;comment:1待支付 2已支付 3已发货 4已完成 5已取消 6已关闭"`
+	// 物流公司
+	ShippingCompany string `json:"shipping_company" gorm:"size:64;not null;default:'';comment:物流公司"`
+	// 物流单号
+	TrackingNo string `json:"tracking_no" gorm:"size:64;not null;default:'';comment:物流单号"`
+	// 发货时间
+	ShipAt *time.Time `json:"ship_at" gorm:"comment:发货时间"`
+	// 完成时间
+	CompleteAt *time.Time `json:"complete_at" gorm:"comment:完成时间"`
+	// 取消/关闭原因
+	CloseReason string `json:"close_reason" gorm:"size:255;not null;default:'';comment:取消/关闭原因"`
+	// 支付截止(超时关单锚点;NULL=不限时,如管理员登记的历史单)
+	ExpireAt *time.Time `json:"expire_at" gorm:"comment:支付截止"`
+	// 自动生成的 PSI 销售单ID(支付成功后生成,后台可手动补生成)
 	PsiOrderID *uint `json:"psi_order_id" gorm:"comment:关联PSI销售单ID"`
 	base.BaseModel
 }
 
 func (MallOrder) TableName() string { return "mall_order" }
+
+// Payable 是否待支付。
+func (o *MallOrder) Payable() bool { return o.Status == OrderStatusPending }
 
 // MallOrderItem 商城订单明细(下单时品名/规格/价格快照)。
 type MallOrderItem struct {
@@ -72,3 +105,15 @@ type MallOrderItem struct {
 }
 
 func (MallOrderItem) TableName() string { return "mall_order_item" }
+
+// MallOrderTrack 订单轨迹(追加写:下单/支付/发货/收货/取消/关闭各写一条)。
+type MallOrderTrack struct {
+	ID uint `json:"id" gorm:"primaryKey"`
+	// 商城订单号
+	OrderNo string `json:"order_no" gorm:"size:64;index:idx_order_no;not null;comment:商城订单号"`
+	// 轨迹内容
+	Content string `json:"content" gorm:"size:255;not null;comment:轨迹内容"`
+	base.BaseModel
+}
+
+func (MallOrderTrack) TableName() string { return "mall_order_track" }

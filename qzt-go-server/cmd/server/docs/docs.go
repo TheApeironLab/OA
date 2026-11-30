@@ -7728,6 +7728,31 @@ const docTemplate = `{
                 }
             }
         },
+        "/enterprise/jobs/handlers": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "返回后端 JobHandlerRegistry 全部已注册处理器(字母序,label=中文名,value=注册名),供任务表单「处理器」下拉选择;免分页。",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "定时任务"
+                ],
+                "summary": "已注册处理器列表",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/xresponse.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/enterprise/jobs/{id}": {
             "get": {
                 "security": [
@@ -12680,6 +12705,327 @@ const docTemplate = `{
                 }
             }
         },
+        "/mall/auth/addresses": {
+            "get": {
+                "description": "当前买家全部收货地址(默认地址置顶,新地址靠前);需买家 token",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "商城买家"
+                ],
+                "summary": "商城买家地址簿列表",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/xresponse.Response"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "收货人/手机号/详细地址必填,每人至多 20 条;is_default=1 或首个地址自动设为默认;需买家 token",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "商城买家"
+                ],
+                "summary": "商城用户新增收货地址",
+                "parameters": [
+                    {
+                        "description": "地址请求(新增必填 contact_name/contact_phone/detail)",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/service.AddressSaveRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/xresponse.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/mall/auth/addresses/{id}": {
+            "put": {
+                "description": "只更新传入字段(nil 不改),设 is_default=1 时自动清旧默认;需买家 token,非本人地址按不存在处理",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "商城买家"
+                ],
+                "summary": "商城买家更新收货地址(半增量)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "地址ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "地址请求(半增量)",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/service.AddressSaveRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/xresponse.Response"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "description": "软删本人地址;需买家 token,非本人地址按不存在处理",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "商城买家"
+                ],
+                "summary": "商城买家删除收货地址",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "地址ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/xresponse.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/mall/auth/addresses/{id}/default": {
+            "put": {
+                "description": "事务内先清旧默认再置新,每买家至多一条默认;需买家 token",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "商城买家"
+                ],
+                "summary": "商城买家设默认收货地址",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "地址ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/xresponse.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/mall/auth/cart": {
+            "get": {
+                "description": "实时查商品/SKU/库存(价格以结算为准);已下架商品或失效规格的项标记 active=false 并附 inactive_reason;需买家 token",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "商城买家"
+                ],
+                "summary": "商城买家购物车列表",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/xresponse.Response"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "同 SKU 幂等累加(上限 999),单规格商品 sku_id 传 0 自动取默认规格;需买家 token",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "商城买家"
+                ],
+                "summary": "商城买家加入购物车",
+                "parameters": [
+                    {
+                        "description": "加购请求",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/service.CartAddRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/xresponse.Response"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "description": "清空当前买家全部购物车项;需买家 token",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "商城买家"
+                ],
+                "summary": "商城买家清空购物车",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/xresponse.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/mall/auth/cart/merge": {
+            "post": {
+                "description": "登录后把前端本地购物车迁入服务端:逐项校验加购,失败项(下架/规格失效/超限)跳过不报错,返回合并后全量;需买家 token",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "商城买家"
+                ],
+                "summary": "商城买家合并(匿名)购物车",
+                "parameters": [
+                    {
+                        "description": "合并请求(至多 50 项)",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/service.MergeCartRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/xresponse.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/mall/auth/cart/{id}": {
+            "put": {
+                "description": "直接覆盖该项数量(非累加),上限 999;需买家 token,非本人项按不存在处理",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "商城买家"
+                ],
+                "summary": "商城买家修改购物车数量",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "购物车项ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "数量",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handler.UpdateCartBody"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/xresponse.Response"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "description": "硬删本人购物车项(临时态不留软删);需买家 token",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "商城买家"
+                ],
+                "summary": "商城买家移除购物车单项",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "购物车项ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/xresponse.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/mall/auth/coupons": {
             "get": {
                 "description": "当前买家的全部券实例(含状态/券码/面额/门槛/使用订单号);需买家 token",
@@ -12739,6 +13085,75 @@ const docTemplate = `{
                     "商城买家"
                 ],
                 "summary": "商城买家资料",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/xresponse.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/mall/auth/orders": {
+            "get": {
+                "description": "当前买家的订单分页(含明细快照),支持状态筛选,新单靠前;需买家 token",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "商城买家"
+                ],
+                "summary": "商城买家订单分页",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "页码",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页条数",
+                        "name": "page_size",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "状态(1待支付 2已支付 3已发货 4已完成 5已取消 6已关闭,0全部)",
+                        "name": "status",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/xresponse.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/mall/auth/orders/{orderNo}": {
+            "get": {
+                "description": "按订单号查本人订单(含明细/轨迹/支付单历史);需买家 token",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "商城买家"
+                ],
+                "summary": "商城买家订单详情",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "订单号",
+                        "name": "orderNo",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -12824,6 +13239,47 @@ const docTemplate = `{
                 }
             }
         },
+        "/mall/orders/{id}/cancel": {
+            "put": {
+                "description": "管理员取消待支付订单(回退优惠券并记录轨迹);已支付订单不可在此取消",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "商城管理"
+                ],
+                "summary": "订单取消(管理)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "订单ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "取消请求",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handler.CancelBody"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/xresponse.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/mall/orders/{id}/generate-sales-order": {
             "post": {
                 "description": "对未自动生成销售单的订单(下单时无默认仓库),选择仓库补生成 PSI 销售单",
@@ -12852,6 +13308,76 @@ const docTemplate = `{
                         "required": true,
                         "schema": {
                             "$ref": "#/definitions/handler.GenerateSalesOrderBody"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/xresponse.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/mall/orders/{id}/mark-paid": {
+            "put": {
+                "description": "管理员登记线下收款成功:创建线下通道支付单并统一落账(订单转已支付,幂等);仅待支付订单可操作",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "商城管理"
+                ],
+                "summary": "订单线下收款登记",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "订单ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/xresponse.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/mall/orders/{id}/ship": {
+            "put": {
+                "description": "已支付订单发货:落物流公司与单号/发货时间,订单转已发货并记录轨迹",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "商城管理"
+                ],
+                "summary": "订单发货",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "订单ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "发货请求",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handler.ShipBody"
                         }
                     }
                 ],
@@ -12894,6 +13420,35 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/handler.UpdateStatusBody"
                         }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/xresponse.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/mall/orders/{id}/tracks": {
+            "get": {
+                "description": "按订单 ID 查询订单轨迹(下单/支付/发货/收货/取消/关闭,按发生先后);需员工权限",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "商城管理"
+                ],
+                "summary": "订单轨迹列表",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "订单ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
                     }
                 ],
                 "responses": {
@@ -13058,6 +13613,105 @@ const docTemplate = `{
                     "商城公开"
                 ],
                 "summary": "商城订单查询(公开)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "订单号",
+                        "name": "orderNo",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/xresponse.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/mall/public/orders/{orderNo}/cancel": {
+            "post": {
+                "description": "仅待支付订单可取消(回退优惠券并记录轨迹);匿名单凭单号可取消,登录买家的订单仅本人可取消;已支付订单请走售后",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "商城公开"
+                ],
+                "summary": "商城买家取消待支付订单(公开)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "订单号",
+                        "name": "orderNo",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "取消请求",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handler.CancelBody"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/xresponse.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/mall/public/orders/{orderNo}/confirm": {
+            "post": {
+                "description": "仅已发货订单可确认收货,完成后订单进入已完成并记录轨迹;匿名单凭单号可操作,登录买家的订单仅本人可操作",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "商城公开"
+                ],
+                "summary": "商城买家确认收货(公开)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "订单号",
+                        "name": "orderNo",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/xresponse.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/mall/public/orders/{orderNo}/pay": {
+            "post": {
+                "description": "凭订单号模拟支付成功(P-M1 演示通道):匿名单(user_id=0)凭单号可支付,登录买家的订单仅本人可支付;重复调用幂等。P-M2 微信支付将同路径扩展",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "商城公开"
+                ],
+                "summary": "商城订单模拟支付(公开)",
                 "parameters": [
                     {
                         "type": "string",
@@ -20024,602 +20678,6 @@ const docTemplate = `{
                 }
             }
         },
-        "/storefront/config": {
-            "get": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "管理端读配置(与公开同构)",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "独立站管理"
-                ],
-                "summary": "独立站站点配置(管理)",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/xresponse.Response"
-                        }
-                    }
-                }
-            },
-            "put": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "全量覆盖保存;locales 至少 1 个;rates 前端固定 USD/EUR/GBP 三键(CNY per unit)",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "独立站管理"
-                ],
-                "summary": "独立站站点配置保存(管理)",
-                "parameters": [
-                    {
-                        "description": "配置",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/service.ConfigUpdateRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/xresponse.Response"
-                        }
-                    }
-                }
-            }
-        },
-        "/storefront/orders": {
-            "get": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "分页查询独立站订单,主单+明细嵌套返回;status 筛选(1待支付/2已支付/3已取消/4已过期),keyword 匹配订单号/买家邮箱/姓名/Session ID",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "独立站管理"
-                ],
-                "summary": "独立站订单列表(管理)",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "页码(默认 1)",
-                        "name": "page",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "description": "每页条数(默认 20,上限 100)",
-                        "name": "page_size",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "description": "状态筛选(1待支付 2已支付 3已取消 4已过期)",
-                        "name": "status",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "订单号/买家邮箱/姓名/Session ID 关键字",
-                        "name": "keyword",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/xresponse.Response"
-                        }
-                    }
-                }
-            }
-        },
-        "/storefront/orders/{id}": {
-            "get": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "主单 + 明细嵌套返回,含支付通道回填的买家信息与 PSI 销售单号",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "独立站管理"
-                ],
-                "summary": "独立站订单详情(管理)",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "订单ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/xresponse.Response"
-                        }
-                    }
-                }
-            }
-        },
-        "/storefront/products": {
-            "get": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "分页查询上架位(含 CRM 名称/标价/状态与翻译完整度 locales_done)",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "独立站管理"
-                ],
-                "summary": "独立站商品列表(管理)",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "页码(默认 1)",
-                        "name": "page",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "description": "每页条数(默认 20,上限 100)",
-                        "name": "page_size",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "slug 关键字",
-                        "name": "keyword",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "语言代码(默认 en,决定 name/description 取哪语言)",
-                        "name": "locale",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/xresponse.Response"
-                        }
-                    }
-                }
-            },
-            "post": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "部分字段更新语义;创建走 POST /storefront/products 或 PUT /storefront/products/0(id=0);价格 null=清除改按汇率折算",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "独立站管理"
-                ],
-                "summary": "独立站商品新增/更新(管理)",
-                "parameters": [
-                    {
-                        "description": "上架位与翻译",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/service.AdminUpsertRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/xresponse.Response"
-                        }
-                    }
-                }
-            }
-        },
-        "/storefront/products/{id}": {
-            "get": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "含全语言翻译 translations(供编辑表单回填)与请求语言的 description",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "独立站管理"
-                ],
-                "summary": "独立站商品详情(管理)",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "上架位ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "语言代码(默认 en)",
-                        "name": "locale",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/xresponse.Response"
-                        }
-                    }
-                }
-            },
-            "put": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "部分字段更新语义;创建走 POST /storefront/products 或 PUT /storefront/products/0(id=0);价格 null=清除改按汇率折算",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "独立站管理"
-                ],
-                "summary": "独立站商品新增/更新(管理)",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "上架位ID(仅 PUT;0=新增)",
-                        "name": "id",
-                        "in": "path"
-                    },
-                    {
-                        "description": "上架位与翻译",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/service.AdminUpsertRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/xresponse.Response"
-                        }
-                    }
-                }
-            }
-        },
-        "/storefront/public/checkout": {
-            "post": {
-                "description": "免登录下单:每 IP 每分钟限 5 次;校验商品可购并按上架位价格规则快照,创建 Stripe Checkout Session(Test Mode);密钥未配置时返回「支付通道未配置」",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "独立站公开"
-                ],
-                "summary": "独立站下单(公开)",
-                "parameters": [
-                    {
-                        "description": "下单内容(items + locale)",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/service.CheckoutRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/xresponse.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/service.CheckoutResult"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/storefront/public/config": {
-            "get": {
-                "description": "站点语言/汇率/paypal_enabled,免鉴权;不含 notify_email 等管理端字段;汇率用于前端本地试算,权威折算以后端为准",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "独立站公开"
-                ],
-                "summary": "独立站站点配置(公开)",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/xresponse.Response"
-                        }
-                    }
-                }
-            }
-        },
-        "/storefront/public/inquiries": {
-            "post": {
-                "description": "免登录提交询盘:每 IP 每分钟限 3 次;校验邮箱/内容后自动创建 CRM 公海线索(来源=独立站询盘)并异步通知管理员,返回线索编号",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "独立站公开"
-                ],
-                "summary": "独立站询盘提交(公开)",
-                "parameters": [
-                    {
-                        "description": "询盘内容",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/service.InquiryRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/xresponse.Response"
-                        }
-                    }
-                }
-            }
-        },
-        "/storefront/public/paypal/capture": {
-            "post": {
-                "description": "免登录服务端捕获:按 paypal_order_id 定位待支付订单并调 PayPal Capture 确认扣款;COMPLETED 幂等置已支付(回填买家/捕获交易 ID/paid_at,通知+邮件+best-effort PSI 销售单)。订单非待支付返回错误提示,捕获失败订单保持待支付可重试",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "独立站公开"
-                ],
-                "summary": "独立站 PayPal 支付确认(公开)",
-                "parameters": [
-                    {
-                        "description": "PayPal 订单 ID(审批回跳 query 的 token 参数)",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/service.PayPalCaptureRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/xresponse.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/service.PayPalCaptureResult"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/storefront/public/paypal/create": {
-            "post": {
-                "description": "免登录下单:每 IP 每分钟限 5 次;校验商品可购并统一折算到结算币种后创建订单快照,再调 PayPal Orders API 创建支付订单,返回买家审批页地址(approve_url)。PayPal 凭据未配置时返回「PayPal 支付未配置」;买家在 PayPal 审批完成后跳回站点 success 页(query 带 token=\u003cPayPal 订单 ID\u003e),前端再调 /storefront/public/paypal/capture 确认扣款",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "独立站公开"
-                ],
-                "summary": "独立站 PayPal 下单(公开)",
-                "parameters": [
-                    {
-                        "description": "下单内容(items + locale + currency)",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/service.PayPalCheckoutRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/xresponse.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/service.PayPalCreateResult"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            }
-        },
-        "/storefront/public/products": {
-            "get": {
-                "description": "上架商品按 sort 升序;已按 locale 填充翻译(缺失回落主语言 en);价格直标价优先,否则 CRM 标价(CNY)× 汇率折算;不含成本价,免鉴权",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "独立站公开"
-                ],
-                "summary": "独立站商品列表(公开)",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "语言代码(默认 en)",
-                        "name": "locale",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/xresponse.Response"
-                        }
-                    }
-                }
-            }
-        },
-        "/storefront/public/products/{slug}": {
-            "get": {
-                "description": "按 URL 别名查商品,附规格列表与全仓库存汇总(\"有货/无货\"参考),免鉴权",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "独立站公开"
-                ],
-                "summary": "独立站商品详情(公开)",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "URL 别名",
-                        "name": "slug",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "语言代码(默认 en)",
-                        "name": "locale",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/xresponse.Response"
-                        }
-                    }
-                }
-            }
-        },
-        "/storefront/public/webhooks/stripe": {
-            "post": {
-                "description": "免登录接收 Stripe 事件:Stripe-Signature 验签失败返回 400;checkout.session.completed 幂等置已支付(回填买家信息并通知+生成 PSI 销售单),checkout.session.expired 置已过期",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "独立站公开"
-                ],
-                "summary": "Stripe webhook 回调(公开)",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/xresponse.Response"
-                        }
-                    }
-                }
-            }
-        },
         "/system/ai/models": {
             "get": {
                 "security": [
@@ -20906,6 +20964,65 @@ const docTemplate = `{
                         "required": true,
                         "schema": {
                             "$ref": "#/definitions/service.CreateKeyRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/xresponse.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/system/api-keys/connect-codes": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "为当前用户生成一次性连接授权码(10 分钟有效),供 WorkBuddy 等客户端\n的激活脚本兑换全量 API Key;code 明文仅此一次返回",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "API Key"
+                ],
+                "summary": "生成 MCP 连接授权码",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/xresponse.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/system/api-keys/connect-codes/redeem": {
+            "post": {
+                "description": "校验一次性授权码,以授权码属主身份签发全量 API Key 并返回 MCP 端点;\n供客户端激活脚本(免 JWT)调用;api_key 明文仅此一次返回",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "API Key"
+                ],
+                "summary": "兑换 MCP 连接授权码",
+                "parameters": [
+                    {
+                        "description": "兑换请求",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/service.RedeemRequest"
                         }
                     }
                 ],
@@ -23857,6 +23974,31 @@ const docTemplate = `{
                 }
             }
         },
+        "/system/storage/bucket-info": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "查询当前生效存储配置的桶详情:OSS 走官方 GetBucketInfo+GetBucketStat(对象数/用量为前一日口径),Local 为目录实时统计;S3 驱动不支持返回错误。免鉴权外的 Casbin 拦截,需登录。",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "文件存储"
+                ],
+                "summary": "桶概览(对象数/用量/地域)",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/xresponse.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/system/storage/configs": {
             "get": {
                 "security": [
@@ -24782,6 +24924,16 @@ const docTemplate = `{
                 }
             }
         },
+        "handler.CancelBody": {
+            "type": "object",
+            "properties": {
+                "reason": {
+                    "description": "取消原因(可空,服务端有默认话术)",
+                    "type": "string",
+                    "maxLength": 255
+                }
+            }
+        },
         "handler.GenerateSalesOrderBody": {
             "type": "object",
             "required": [
@@ -24831,12 +24983,42 @@ const docTemplate = `{
                 }
             }
         },
+        "handler.ShipBody": {
+            "type": "object",
+            "required": [
+                "shipping_company",
+                "tracking_no"
+            ],
+            "properties": {
+                "shipping_company": {
+                    "description": "物流公司",
+                    "type": "string",
+                    "maxLength": 64
+                },
+                "tracking_no": {
+                    "description": "物流单号",
+                    "type": "string",
+                    "maxLength": 64
+                }
+            }
+        },
         "handler.SignResult": {
             "type": "object",
             "properties": {
                 "url": {
                     "description": "短期有效的私有文件下载 URL",
                     "type": "string"
+                }
+            }
+        },
+        "handler.UpdateCartBody": {
+            "type": "object",
+            "required": [
+                "quantity"
+            ],
+            "properties": {
+                "quantity": {
+                    "type": "number"
                 }
             }
         },
@@ -25605,8 +25787,25 @@ const docTemplate = `{
                 }
             }
         },
-        "service.AdminUpsertRequest": {
-            "type": "object"
+        "service.AddressSaveRequest": {
+            "type": "object",
+            "properties": {
+                "contact_name": {
+                    "type": "string"
+                },
+                "contact_phone": {
+                    "type": "string"
+                },
+                "detail": {
+                    "type": "string"
+                },
+                "is_default": {
+                    "type": "integer"
+                },
+                "region": {
+                    "type": "string"
+                }
+            }
         },
         "service.ApproveRequest": {
             "type": "object",
@@ -25687,6 +25886,39 @@ const docTemplate = `{
                 }
             }
         },
+        "service.CartAddRequest": {
+            "type": "object",
+            "required": [
+                "product_id",
+                "quantity"
+            ],
+            "properties": {
+                "product_id": {
+                    "type": "integer"
+                },
+                "quantity": {
+                    "type": "number"
+                },
+                "sku_id": {
+                    "description": "规格SKU ID(0=单规格商品自动取默认规格;多规格商品必须指定)",
+                    "type": "integer"
+                }
+            }
+        },
+        "service.CartMergeItem": {
+            "type": "object",
+            "properties": {
+                "product_id": {
+                    "type": "integer"
+                },
+                "quantity": {
+                    "type": "number"
+                },
+                "sku_id": {
+                    "type": "integer"
+                }
+            }
+        },
         "service.ChangePasswordRequest": {
             "type": "object",
             "required": [
@@ -25726,63 +25958,6 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "role": {
-                    "type": "string"
-                }
-            }
-        },
-        "service.CheckoutItemRequest": {
-            "type": "object",
-            "required": [
-                "product_id",
-                "quantity"
-            ],
-            "properties": {
-                "product_id": {
-                    "description": "CRM 商品ID",
-                    "type": "integer"
-                },
-                "quantity": {
-                    "description": "数量(1-999)",
-                    "type": "integer",
-                    "maximum": 999,
-                    "minimum": 1
-                }
-            }
-        },
-        "service.CheckoutRequest": {
-            "type": "object",
-            "required": [
-                "items"
-            ],
-            "properties": {
-                "currency": {
-                    "description": "结算币种(ISO 4217,空默认 USD;必须存在于汇率表,P28-C 多币种结算)",
-                    "type": "string",
-                    "maxLength": 8
-                },
-                "items": {
-                    "description": "Items 明细(1-20 行)",
-                    "type": "array",
-                    "maxItems": 20,
-                    "minItems": 1,
-                    "items": {
-                        "$ref": "#/definitions/service.CheckoutItemRequest"
-                    }
-                },
-                "locale": {
-                    "description": "站点语言(en/zh,空默认 en)",
-                    "type": "string",
-                    "maxLength": 8
-                }
-            }
-        },
-        "service.CheckoutResult": {
-            "type": "object",
-            "properties": {
-                "checkout_url": {
-                    "type": "string"
-                },
-                "order_no": {
                     "type": "string"
                 }
             }
@@ -25836,34 +26011,6 @@ const docTemplate = `{
                 },
                 "value": {
                     "type": "string"
-                }
-            }
-        },
-        "service.ConfigUpdateRequest": {
-            "type": "object",
-            "required": [
-                "locales"
-            ],
-            "properties": {
-                "locales": {
-                    "type": "array",
-                    "maxItems": 8,
-                    "minItems": 1,
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "notify_email": {
-                    "description": "通知邮箱(逗号/分号分隔;空串=清除,邮件通道关闭)",
-                    "type": "string",
-                    "maxLength": 500
-                },
-                "rates": {
-                    "type": "object",
-                    "additionalProperties": {
-                        "type": "number",
-                        "format": "float64"
-                    }
                 }
             }
         },
@@ -26928,9 +27075,6 @@ const docTemplate = `{
         "service.CreateOrderRequest": {
             "type": "object",
             "required": [
-                "address",
-                "contact_name",
-                "contact_phone",
                 "items"
             ],
             "properties": {
@@ -26938,7 +27082,12 @@ const docTemplate = `{
                     "type": "string",
                     "maxLength": 255
                 },
+                "address_id": {
+                    "description": "地址簿ID(登录买家可选;传了以地址簿收货三件套为准,忽略手填字段)",
+                    "type": "integer"
+                },
                 "contact_name": {
+                    "description": "手填收货三件套(匿名必填;登录买家无 address_id 时必填)",
                     "type": "string",
                     "maxLength": 64
                 },
@@ -28271,50 +28420,6 @@ const docTemplate = `{
                 }
             }
         },
-        "service.InquiryRequest": {
-            "type": "object",
-            "required": [
-                "email",
-                "message",
-                "name"
-            ],
-            "properties": {
-                "company": {
-                    "description": "公司名",
-                    "type": "string",
-                    "maxLength": 128
-                },
-                "country": {
-                    "description": "国家/地区",
-                    "type": "string",
-                    "maxLength": 64
-                },
-                "email": {
-                    "description": "邮箱(主联系渠道)",
-                    "type": "string",
-                    "maxLength": 100
-                },
-                "locale": {
-                    "description": "提交语言(en/zh,空默认 en)",
-                    "type": "string",
-                    "maxLength": 8
-                },
-                "message": {
-                    "description": "询盘内容",
-                    "type": "string",
-                    "maxLength": 2000
-                },
-                "name": {
-                    "description": "询盘人姓名",
-                    "type": "string",
-                    "maxLength": 64
-                },
-                "product_id": {
-                    "description": "关联上架位ID(0=通用询盘)",
-                    "type": "integer"
-                }
-            }
-        },
         "service.InsurancePlanRequest": {
             "type": "object",
             "required": [
@@ -28474,6 +28579,22 @@ const docTemplate = `{
                 }
             }
         },
+        "service.MergeCartRequest": {
+            "type": "object",
+            "required": [
+                "items"
+            ],
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "maxItems": 50,
+                    "minItems": 1,
+                    "items": {
+                        "$ref": "#/definitions/service.CartMergeItem"
+                    }
+                }
+            }
+        },
         "service.NodeDesign": {
             "type": "object",
             "properties": {
@@ -28595,75 +28716,6 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "start_date": {
-                    "type": "string"
-                }
-            }
-        },
-        "service.PayPalCaptureRequest": {
-            "type": "object",
-            "required": [
-                "paypal_order_id"
-            ],
-            "properties": {
-                "paypal_order_id": {
-                    "description": "PayPal 订单 ID(审批回跳 query 的 token 参数)",
-                    "type": "string"
-                }
-            }
-        },
-        "service.PayPalCaptureResult": {
-            "type": "object",
-            "properties": {
-                "order_no": {
-                    "description": "平台订单号",
-                    "type": "string"
-                },
-                "status": {
-                    "description": "推进后的订单状态(paid)",
-                    "type": "string"
-                }
-            }
-        },
-        "service.PayPalCheckoutRequest": {
-            "type": "object",
-            "required": [
-                "items"
-            ],
-            "properties": {
-                "currency": {
-                    "description": "结算币种(ISO 4217,空默认 USD;必须存在于汇率表)",
-                    "type": "string",
-                    "maxLength": 8
-                },
-                "items": {
-                    "description": "Items 明细(1-20 行)",
-                    "type": "array",
-                    "maxItems": 20,
-                    "minItems": 1,
-                    "items": {
-                        "$ref": "#/definitions/service.CheckoutItemRequest"
-                    }
-                },
-                "locale": {
-                    "description": "站点语言(en/zh,空默认 en)",
-                    "type": "string",
-                    "maxLength": 8
-                }
-            }
-        },
-        "service.PayPalCreateResult": {
-            "type": "object",
-            "properties": {
-                "approve_url": {
-                    "description": "买家审批支付页地址(前端跳转/弹窗)",
-                    "type": "string"
-                },
-                "order_no": {
-                    "description": "平台订单号(storefront_order.order_no)",
-                    "type": "string"
-                },
-                "paypal_order_id": {
-                    "description": "PayPal 订单 ID(回调 capture 用)",
                     "type": "string"
                 }
             }
@@ -28843,6 +28895,17 @@ const docTemplate = `{
                 },
                 "resource_id": {
                     "type": "integer"
+                }
+            }
+        },
+        "service.RedeemRequest": {
+            "type": "object",
+            "required": [
+                "code"
+            ],
+            "properties": {
+                "code": {
+                    "type": "string"
                 }
             }
         },

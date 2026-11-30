@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState, Suspense } from 'react'
-import { Avatar, Button, Descriptions, Divider, Dropdown, Modal, Result, Spin, Tooltip, theme as antdTheme, Watermark } from 'antd'
+import { Avatar, Button, Descriptions, Divider, Drawer, Dropdown, Modal, Result, Spin, Tag, Timeline, Tooltip, theme as antdTheme, Watermark } from 'antd'
 import {
   LogoutOutlined,
   SettingOutlined,
   UserOutlined,
   AppstoreOutlined,
   DownOutlined,
+  HistoryOutlined,
   InfoCircleOutlined,
   PhoneOutlined,
   MailOutlined,
@@ -19,6 +20,7 @@ import { useAuthStore } from '../stores/auth'
 import { fetchUserInfo, logout } from '../services/auth'
 import { getSiteConfig, getVersion } from '../services/system'
 import type { SysMenu, SysSiteConfig, SystemVersionInfo } from '../types'
+import { CHANGELOG } from '../config/changelog'
 import MenuIcon from '../components/MenuIcon'
 import ErrorBoundary from '../components/ErrorBoundary'
 import MessageBox from '../components/layout/MessageBox'
@@ -91,6 +93,8 @@ export default function BasicLayout() {
   const [siteCfg, setSiteCfg] = useState<SiteCfgLite | null>(siteCfgCache)
   /** 「关于系统」弹窗:每次打开重新拉取版本信息 */
   const [aboutOpen, setAboutOpen] = useState(false)
+  /** 「版本说明」抽屉:时间轴展示各版本新增功能与修复 */
+  const [changelogOpen, setChangelogOpen] = useState(false)
   const [verInfo, setVerInfo] = useState<SystemVersionInfo | null>(null)
   const [verErr, setVerErr] = useState(false)
 
@@ -204,6 +208,16 @@ export default function BasicLayout() {
     getVersion()
       .then(setVerInfo)
       .catch(() => setVerErr(true))
+  }
+
+  /** 打开「版本说明」抽屉(时间轴);顺带刷新运行版本用于「当前运行」标记 */
+  const openChangelog = () => {
+    setChangelogOpen(true)
+    if (!verInfo) {
+      getVersion()
+        .then(setVerInfo)
+        .catch(() => {})
+    }
   }
 
   const onPrimaryClick = (item: SysMenu) => {
@@ -339,6 +353,7 @@ export default function BasicLayout() {
                       { type: 'divider' as const },
                     ]
                   : [{ type: 'divider' as const }]),
+                { key: 'changelog', icon: <HistoryOutlined />, label: '版本说明' },
                 { key: 'about', icon: <InfoCircleOutlined />, label: '关于系统' },
                 { key: 'logout', icon: <LogoutOutlined />, label: '退出登录', danger: true },
               ],
@@ -347,6 +362,8 @@ export default function BasicLayout() {
                   navigate('/profile')
                 } else if (key === 'settings' && systemModule) {
                   goModule(systemModule)
+                } else if (key === 'changelog') {
+                  openChangelog()
                 } else if (key === 'about') {
                   openAbout()
                 } else if (key === 'logout') {
@@ -459,6 +476,56 @@ export default function BasicLayout() {
         </main>
         </Watermark>
       </div>
+
+      {/* 版本说明:时间轴展示各版本新增功能与修复(CHANGELOG 最新在前;运行版本绿色高亮) */}
+      <Drawer
+        title="版本说明"
+        open={changelogOpen}
+        width={520}
+        onClose={() => setChangelogOpen(false)}
+        styles={{ body: { paddingInline: 20 } }}
+      >
+        <Timeline
+          items={CHANGELOG.map((e) => {
+            const running = verInfo?.version === e.version
+            return {
+              color: running ? 'green' : 'blue',
+              children: (
+                <div style={{ paddingBottom: 8 }}>
+                  <div>
+                    <Tag color={running ? 'success' : 'processing'} style={{ fontFamily: 'monospace' }}>
+                      {e.version}
+                    </Tag>
+                    <span style={{ color: token.colorTextTertiary, fontSize: 12 }}>{e.date}</span>
+                    {running && <Tag color="green" style={{ marginLeft: 4 }}>当前运行</Tag>}
+                  </div>
+                  <div style={{ margin: '4px 0 6px', fontWeight: 600 }}>{e.title}</div>
+                  {e.features.length > 0 && (
+                    <div style={{ marginBottom: 4 }}>
+                      <Tag color="success">新增</Tag>
+                      {e.features.map((f, i) => (
+                        <div key={i} style={{ fontSize: 13, lineHeight: '20px' }}>· {f}</div>
+                      ))}
+                    </div>
+                  )}
+                  {e.fixes.length > 0 && (
+                    <div>
+                      <Tag color="warning">修复</Tag>
+                      {e.fixes.map((f, i) => (
+                        <div key={i} style={{ color: token.colorTextSecondary, fontSize: 13, lineHeight: '20px' }}>· {f}</div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ),
+            }
+          })}
+        />
+        <Divider plain style={{ margin: '4px 0 12px' }} />
+        <div style={{ color: token.colorTextTertiary, fontSize: 12 }}>
+          仅收录主要变更;运行版本以后端构建为准,「关于系统」可查看完整构建信息。
+        </div>
+      </Drawer>
 
       {/* 关于系统:展示后端构建版本信息(来自免鉴权接口 /system/version) */}
       <Modal

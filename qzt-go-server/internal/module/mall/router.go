@@ -30,6 +30,8 @@ func (m *Module) RegisterRoutes(rg *gin.RouterGroup) {
 	authHandler := handler.NewAuthHandler()
 	couponHandler := handler.NewCouponHandler()
 	promoHandler := handler.NewPromotionHandler()
+	buyerHandler := handler.NewBuyerHandler()
+	lifecycleHandler := handler.NewOrderLifecycleHandler()
 
 	// ── 第一层:公开路由(免登录,商城站专用) ──
 	public := rg.Group("/public")
@@ -37,6 +39,10 @@ func (m *Module) RegisterRoutes(rg *gin.RouterGroup) {
 		public.GET("/goods", orderHandler.PublicGoods)
 		public.POST("/orders", buyerauth.MallBuyerOptional(), orderHandler.PublicCreateOrder)
 		public.GET("/orders/:orderNo", orderHandler.PublicGetOrder)
+		// 订单自助操作(匿名凭单号;携带买家 token 校验归属)——P-M1 交易闭环
+		public.POST("/orders/:orderNo/pay", buyerauth.MallBuyerOptional(), lifecycleHandler.PayMock)
+		public.POST("/orders/:orderNo/cancel", buyerauth.MallBuyerOptional(), lifecycleHandler.BuyerCancel)
+		public.POST("/orders/:orderNo/confirm", buyerauth.MallBuyerOptional(), lifecycleHandler.ConfirmReceive)
 		// 买家账号:注册/登录(免登录)
 		public.POST("/auth/register", authHandler.Register)
 		public.POST("/auth/login", authHandler.Login)
@@ -50,6 +56,20 @@ func (m *Module) RegisterRoutes(rg *gin.RouterGroup) {
 		buyer.GET("/me", authHandler.Me)
 		buyer.GET("/coupons", couponHandler.MyCoupons)
 		buyer.POST("/coupons/:id/claim", couponHandler.Claim)
+		// 地址簿 + 服务端购物车 + 我的订单(P-M1)
+		buyer.GET("/addresses", buyerHandler.ListAddresses)
+		buyer.POST("/addresses", buyerHandler.CreateAddress)
+		buyer.PUT("/addresses/:id", buyerHandler.UpdateAddress)
+		buyer.DELETE("/addresses/:id", buyerHandler.DeleteAddress)
+		buyer.PUT("/addresses/:id/default", buyerHandler.SetDefaultAddress)
+		buyer.GET("/cart", buyerHandler.GetCart)
+		buyer.POST("/cart", buyerHandler.AddToCart)
+		buyer.POST("/cart/merge", buyerHandler.MergeCart)
+		buyer.PUT("/cart/:id", buyerHandler.UpdateCartItem)
+		buyer.DELETE("/cart/:id", buyerHandler.RemoveCartItem)
+		buyer.DELETE("/cart", buyerHandler.ClearCart)
+		buyer.GET("/orders", lifecycleHandler.MyOrders)
+		buyer.GET("/orders/:orderNo", lifecycleHandler.MyOrderDetail)
 	}
 
 	// ── 第三层:管理路由(员工 JWT + 操作日志 + Casbin RBAC) ──
@@ -59,6 +79,11 @@ func (m *Module) RegisterRoutes(rg *gin.RouterGroup) {
 		auth.GET("/orders/:id", orderHandler.GetByID)
 		auth.PUT("/orders/:id/status", orderHandler.UpdateStatus)
 		auth.POST("/orders/:id/generate-sales-order", orderHandler.GenerateSalesOrder)
+		// 交易闭环管理操作(P-M1:确认收款/发货/取消/轨迹)
+		auth.PUT("/orders/:id/mark-paid", lifecycleHandler.AdminMarkPaid)
+		auth.PUT("/orders/:id/ship", lifecycleHandler.Ship)
+		auth.PUT("/orders/:id/cancel", lifecycleHandler.AdminCancel)
+		auth.GET("/orders/:id/tracks", lifecycleHandler.ListTracks)
 		// 优惠券管理
 		auth.GET("/admin/coupons", couponHandler.AdminList)
 		auth.POST("/admin/coupons", couponHandler.AdminCreate)

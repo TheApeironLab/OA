@@ -112,10 +112,15 @@ type SelfReviewRequest struct {
 	SelfComment string          `json:"self_comment"`
 }
 
-func (s *PerformanceService) SelfReview(ctx context.Context, id uint, req *SelfReviewRequest) error {
+func (s *PerformanceService) SelfReview(ctx context.Context, id uint, req *SelfReviewRequest, userID uint) error {
 	p, err := s.repo.GetByID(ctx, id)
 	if err != nil {
 		return errors.New("考核不存在")
+	}
+	// 自评必须本人:按登录用户反查员工档案比对归属
+	emp, err := hrmrepo.NewEmployeeRepo().GetByUserID(ctx, userID)
+	if err != nil || emp == nil || emp.ID != p.EmployeeID {
+		return errors.New("仅被考核员工本人可提交自评")
 	}
 	if p.Status != hrmmodel.PerfStatusActive {
 		return errors.New("仅进行中的考核可自评")

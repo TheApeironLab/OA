@@ -134,13 +134,13 @@ func (s *OpportunityService) GetByID(ctx context.Context, id uint) (*crmmodel.Cr
 type UpdateOpportunityRequest struct {
 	Name              string             `json:"name" binding:"required"`
 	CustomerID        uint               `json:"customer_id" binding:"required"`
-	ExpectedAmount    decimal.Decimal    `json:"expected_amount"`
-	ExpectedCloseDate xtime.NullDateTime `json:"expected_close_date"`
+	ExpectedAmount    *decimal.Decimal   `json:"expected_amount"`
+	ExpectedCloseDate *xtime.NullDateTime `json:"expected_close_date"`
 	Stage             string             `json:"stage"`
-	LostReason        string             `json:"lost_reason"`
+	LostReason        *string            `json:"lost_reason"`
 	Probability       *int               `json:"probability"`
 	OwnerID           *uint              `json:"owner_id"`
-	Description       string             `json:"description"`
+	Description       *string            `json:"description"`
 }
 
 // Update 更新商机。旧客户端若同时修改 stage,内部仍走统一阶段流转并记录历史。
@@ -156,18 +156,28 @@ func (s *OpportunityService) Update(ctx context.Context, id uint, req *UpdateOpp
 	targetStage := req.Stage
 	opp.Name = req.Name
 	opp.CustomerID = req.CustomerID
-	opp.ExpectedAmount = req.ExpectedAmount
-	opp.ExpectedCloseDate = req.ExpectedCloseDate
+	if req.ExpectedAmount != nil {
+		opp.ExpectedAmount = *req.ExpectedAmount
+	}
+	if req.ExpectedCloseDate != nil {
+		opp.ExpectedCloseDate = *req.ExpectedCloseDate
+	}
 	opp.Probability = req.Probability
 	opp.OwnerID = req.OwnerID
-	opp.Description = req.Description
+	if req.Description != nil {
+		opp.Description = *req.Description
+	}
 
 	return repository.Transaction(ctx, func(ctx context.Context) error {
 		if err := s.repo.Update(ctx, opp); err != nil {
 			return err
 		}
 		if targetStage != "" && targetStage != oldSnapshot.Stage {
-			if err := s.changeStage(ctx, opp, targetStage, operatorID, "普通编辑同步流转", strings.TrimSpace(req.LostReason)); err != nil {
+			lostReason := ""
+			if req.LostReason != nil {
+				lostReason = strings.TrimSpace(*req.LostReason)
+			}
+			if err := s.changeStage(ctx, opp, targetStage, operatorID, "普通编辑同步流转", lostReason); err != nil {
 				return err
 			}
 		}

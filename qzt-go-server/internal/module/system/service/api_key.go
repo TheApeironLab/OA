@@ -64,10 +64,12 @@ type CreateKeyResult struct {
 	Toolsets  []string `json:"toolsets"`
 }
 
-// Create 为用户创建 API Key。演示账号(demo 角色)禁止签发。
+// Create 为用户创建 API Key。演示模式/演示账号禁止签发。
 func (s *ApiKeyService) Create(ctx context.Context, userID uint, req *CreateKeyRequest) (*CreateKeyResult, error) {
 	// 演示模式护栏:公开演示期间冻结 API Key 管理,防访客以超管身份签发
 	// MCP Key 批量读写生产数据。已签发 Key 的 /mcp 调用能力不受影响。
+	// (WorkBuddy 连接授权码路径不受此护栏约束——兑换签 Key 走 CreateInternal,
+	// 用户拍板演示模式下也向所有登录用户开放该接入方式。)
 	if demoguard.Enabled(ctx) {
 		return nil, errors.New("演示模式不可管理 API Key")
 	}
@@ -80,7 +82,11 @@ func (s *ApiKeyService) Create(ctx context.Context, userID uint, req *CreateKeyR
 			return nil, errors.New("演示账号不支持创建 API Key，请使用正式账号")
 		}
 	}
+	return s.CreateInternal(ctx, userID, req)
+}
 
+// CreateInternal 签发核心(无护栏):仅供连接授权码兑换路径复用。
+func (s *ApiKeyService) CreateInternal(ctx context.Context, userID uint, req *CreateKeyRequest) (*CreateKeyResult, error) {
 	// 生成明文 Key: qzt_<32位hex>
 	raw := make([]byte, 16)
 	if _, err := rand.Read(raw); err != nil {

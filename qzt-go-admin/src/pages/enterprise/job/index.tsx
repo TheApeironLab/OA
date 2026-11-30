@@ -1,10 +1,11 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { App, Button, Form, Popconfirm, Space } from 'antd'
 import { PlusOutlined } from '@ant-design/icons'
 import {
   ModalForm,
   ProFormRadio,
+  ProFormSelect,
   ProFormText,
   ProFormTextArea,
   ProTable,
@@ -12,7 +13,7 @@ import {
   type ProColumns,
 } from '@ant-design/pro-components'
 import Auth from '../../../components/Auth'
-import { createJob, deleteJob, listJobs, runJob, updateJob } from '../../../services/enterprise'
+import { createJob, deleteJob, listJobs, listJobHandlers, runJob, updateJob } from '../../../services/enterprise'
 import type { EntJob } from '../../../types/enterprise'
 import { pageIndexColumn } from '../../../components/IndexTag'
 
@@ -32,6 +33,14 @@ export default function JobPage() {
   const [form] = Form.useForm<JobFormValues>()
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState<EntJob | null>(null)
+  // 处理器下拉选项: 后端 JobHandlerRegistry 已注册名(字母序)
+  const [handlerOptions, setHandlerOptions] = useState<{ label: string; value: string }[]>([])
+
+  useEffect(() => {
+    listJobHandlers()
+      .then((options) => setHandlerOptions(options))
+      .catch(() => setHandlerOptions([]))
+  }, [])
 
   const openCreate = () => {
     setEditing(null)
@@ -88,7 +97,17 @@ export default function JobPage() {
   const columns: ProColumns<EntJob>[] = [
     pageIndexColumn(actionRef),
     { title: '任务名', dataIndex: 'job_name', width: 180 },
-    { title: '处理器', dataIndex: 'bean_class', width: 200, search: false },
+    {
+      title: '处理器',
+      dataIndex: 'bean_class',
+      width: 200,
+      search: false,
+      // 中文(注册名): label 查自 handlers 下拉选项,未登记回退注册名
+      render: (_, r) => {
+        const hit = handlerOptions.find((o) => o.value === r.bean_class)
+        return hit ? `${hit.label}（${r.bean_class}）` : r.bean_class
+      },
+    },
     { title: 'Cron 表达式', dataIndex: 'cron_expression', width: 140, search: false },
     { title: '分组', dataIndex: 'job_group', width: 120, search: false },
     {
@@ -196,11 +215,14 @@ export default function JobPage() {
           placeholder="如 每日数据同步"
           colProps={{ span: 12 }}
         />
-        <ProFormText
+        <ProFormSelect
           name="bean_class"
           label="处理器"
-          rules={[{ required: true, message: '请输入处理器 Bean 名' }]}
-          placeholder="后端注册的处理器 Bean 名"
+          rules={[{ required: true, message: '请选择后端已注册的处理器' }]}
+          placeholder="选择后端注册的处理器"
+          options={handlerOptions}
+          showSearch
+          extra="下拉为后端已注册处理器;同一处理器可建多条任务,但会重复执行相同逻辑,一般单条即可"
           colProps={{ span: 12 }}
         />
         <ProFormText

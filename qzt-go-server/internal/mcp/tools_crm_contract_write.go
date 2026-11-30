@@ -115,13 +115,12 @@ func handleContractUpdate(ctx context.Context, req mcp.CallToolRequest) (*mcp.Ca
 		CustomerID:    customerID,
 		OpportunityID: existing.OpportunityID,
 		TitleID:       existing.TitleID,
-		TotalAmount:   existing.TotalAmount,
-		SignedDate:    existing.SignedDate,
-		StartDate:     existing.StartDate,
-		EndDate:       existing.EndDate,
 		Stage:         req.GetString("stage", existing.Stage),
 		OwnerID:       existing.OwnerID,
-		Content:       req.GetString("content", existing.Content),
+	}
+	if argPresent(req, "content") {
+		c := req.GetString("content", existing.Content)
+		updateReq.Content = &c
 	}
 	if args := req.GetArguments(); args != nil {
 		if _, ok := args["total_amount"]; ok {
@@ -129,7 +128,8 @@ func handleContractUpdate(ctx context.Context, req mcp.CallToolRequest) (*mcp.Ca
 			if amount <= 0 {
 				return resultError("合同金额(total_amount)必须大于 0")
 			}
-			updateReq.TotalAmount = decimal.NewFromFloat(amount)
+			ta := decimal.NewFromFloat(amount)
+			updateReq.TotalAmount = &ta
 		}
 		if v, ok := args["opportunity_id"]; ok {
 			oppID := uint(0)
@@ -150,11 +150,11 @@ func handleContractUpdate(ctx context.Context, req mcp.CallToolRequest) (*mcp.Ca
 				}
 				switch field {
 				case "signed_date":
-					updateReq.SignedDate = d
+					updateReq.SignedDate = &d
 				case "start_date":
-					updateReq.StartDate = d
+					updateReq.StartDate = &d
 				case "end_date":
-					updateReq.EndDate = d
+					updateReq.EndDate = &d
 				}
 			}
 		}

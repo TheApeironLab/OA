@@ -6,6 +6,7 @@ import type {
   MallOrder,
   MallOrderDetail,
   MallOrderStatus,
+  MallOrderTrack,
   MallPromotion,
   MallPromotionPayload,
 } from '../types/mall'
@@ -23,9 +24,25 @@ export const listMallOrders = (params?: MallOrderQuery) =>
 export const getMallOrder = (id: number) =>
   request.get<unknown, MallOrderDetail>(`/mall/orders/${id}`)
 
-/** 状态流转:2已确认 3已完成 4已取消 */
+/** 状态流转(P-M1 已收窄:仅接受 status=5 取消;常规操作走下方专用接口) */
 export const updateMallOrderStatus = (id: number, status: MallOrderStatus) =>
   request.put(`/mall/orders/${id}/status`, { status })
+
+/** 确认收款(线下收款登记;仅待支付单,成功后订单变已支付并自动生成 PSI 销售单) */
+export const markPaidMallOrder = (id: number) =>
+  request.put(`/mall/orders/${id}/mark-paid`)
+
+/** 发货(仅已支付单) */
+export const shipMallOrder = (id: number, data: { shipping_company: string; tracking_no: string }) =>
+  request.put(`/mall/orders/${id}/ship`, data)
+
+/** 管理员取消(仅待支付单;自动回退优惠券) */
+export const cancelMallOrder = (id: number, reason?: string) =>
+  request.put(`/mall/orders/${id}/cancel`, { reason })
+
+/** 订单轨迹列表(追加写:下单/支付/发货/收货/取消/关闭各写一条) */
+export const listMallOrderTracks = (id: number) =>
+  request.get<unknown, MallOrderTrack[]>(`/mall/orders/${id}/tracks`)
 
 /** 手动生成 PSI 销售单(下单时无默认仓库的订单) */
 export const generateMallSalesOrder = (id: number, warehouseId: number) =>

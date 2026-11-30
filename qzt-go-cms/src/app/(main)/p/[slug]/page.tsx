@@ -6,6 +6,7 @@ import { allowTelUrlTransform } from "@/lib/markdown-url";
 import { getPage, getPages } from "@/lib/api";
 import { SITE } from "@/lib/site";
 import { PageHeader } from "@/components/PageHeader";
+import { MarkdownImg } from "@/components/MarkdownImg";
 
 export const revalidate = 300;
 
@@ -66,7 +67,7 @@ export default async function DynamicPage({ params }: Props) {
       </div>
       <section className="container py-16">
         <article className="prose-content mx-auto max-w-3xl">
-          <ReactMarkdown remarkPlugins={[remarkGfm]} urlTransform={allowTelUrlTransform}>{content}</ReactMarkdown>
+          <ReactMarkdown remarkPlugins={[remarkGfm]} urlTransform={allowTelUrlTransform} components={{ img: MarkdownImg }}>{content}</ReactMarkdown>
         </article>
       </section>
     </>

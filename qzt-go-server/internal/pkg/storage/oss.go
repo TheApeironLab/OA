@@ -32,6 +32,9 @@ type OSSConfig struct {
 
 // OSS 阿里云 OSS 存储实现（双桶）。
 type OSS struct {
+	client              *oss.Client // 桶级管理操作(BucketStat/GetBucketInfo)需要 client
+	bucketName          string      // 公共桶名(管理操作按名调用)
+	endpoint            string      // 配置的 API endpoint(桶概览回显用)
 	bucket              *oss.Bucket // 公共桶
 	privateBucket       *oss.Bucket // 私有桶(为 nil 表示未配置)
 	customDomain        string
@@ -83,6 +86,9 @@ func NewOSS(cfg OSSConfig) (*OSS, error) {
 	}
 
 	return &OSS{
+		client:              client,
+		bucketName:          cfg.BucketName,
+		endpoint:            cfg.Endpoint,
 		bucket:              bucket,
 		privateBucket:       privateBucket,
 		customDomain:        strings.TrimSuffix(cfg.CustomDomain, "/"),

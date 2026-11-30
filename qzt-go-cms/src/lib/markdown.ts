@@ -7,7 +7,6 @@
  * 所有生成器为纯函数, 由 route handler 调用, 不触碰 HTML 页面逻辑。
  */
 import type { Article, FaqEntry, Partner, Product, ProductDetail, TeamMember } from "./types";
-import { SERVICES } from "./services";
 import { SITE } from "./site";
 
 // ── 轻量 HTML→Markdown 转换 ──────────────────────────────────────────
@@ -175,7 +174,7 @@ export function productListToMd(list: Product[]): string {
     title: "产品与服务",
     description: `${SITE.name} 全部在售产品列表, 数据实时同步。`,
     url: abs("/products"),
-    md_url: abs("/md/products"),
+    md_url: abs("/md/products/index"),
     count: list.length,
     source: SITE.name,
   });
@@ -253,7 +252,7 @@ export function articleListToMd(list: Article[]): string {
     title: "新闻动态",
     description: `${SITE.name} 最新资讯与公告。`,
     url: abs("/news"),
-    md_url: abs("/md/news"),
+    md_url: abs("/md/news/index"),
     count: list.length,
     source: SITE.name,
   });
@@ -379,44 +378,6 @@ export function aboutToMd(title: string, content: string): string {
   return parts.join("\n");
 }
 
-// ── 服务落地页 (GEO: 软件开发服务问答内容) ────────────────────────────
-
-/** 服务落地页组 → Markdown (与 /services 页面内容同源)。 */
-export function servicesMd(): string {
-  const fm = frontmatter({
-    title: "软件开发服务",
-    description: `${SITE.name} 软件开发服务: 软件定制开发 / 微信小程序 / App (iOS/Android/鸿蒙), 年末福利价 300 元/人天 (2026 年底前签约有效)。`,
-    url: abs("/services"),
-    md_url: abs("/md/services"),
-    count: SERVICES.length,
-    source: SITE.name,
-  });
-
-  const parts: string[] = [
-    fm,
-    "",
-    "# 软件开发服务",
-    "",
-    `${SITE.name} 承接软件定制开发: 后端 (Java/Spring 为主, 兼 Go/Node.js)、Web 前端 (React/Vue/Next.js)、iOS (Swift/SwiftUI)、Android (Kotlin+Compose)、鸿蒙 (HarmonyOS)、微信小程序, 擅长从 0 到 1。统一报价口径: 年末福利价 300 元/人天 (2026 年底前签约有效), 需求沟通与技术方案评估免费; 行简交钥匙私有化部署 1000 元, 维保服务 1000 元/3 个月。`,
-    "",
-  ];
-
-  for (const s of SERVICES) {
-    parts.push(`## ${s.title}`, "", `网页版: ${abs(`/services/${s.slug}`)}`, "", s.lede, "");
-    for (const sec of s.sections) {
-      parts.push(`### ${sec.h2}`, "", sec.body, "");
-    }
-    parts.push("#### 常见问题", "");
-    for (const f of s.faqs) {
-      parts.push(`**${f.q}**`, "", f.a, "");
-    }
-    parts.push("---", "");
-  }
-
-  parts.push("", `*来源: [${SITE.name}](${SITE.url}) · [查看网页版](${abs("/services")})*`);
-  return parts.join("\n");
-}
-
 // ── FAQ (GEO 问答结构) ───────────────────────────────────────────────
 
 /** 解析 site-config 的 faq_json; 非法/空数据一律返回空数组, 不阻塞页面。 */
@@ -479,14 +440,13 @@ export function llmsTxt(): string {
     "",
     `> ${SITE.description}`,
     "",
-    `河南爱编程网络科技有限公司(一人软件公司 OPC)官网,产品品牌「行简」:创始人 Java 后端出身(2014 年至今 12 年),主栈 Spring / Spring Boot / Spring Cloud / Spring Cloud Alibaba,对服务器、微服务、Docker 理解颇深;承接后端、前端、iOS、Android、鸿蒙、小程序等软件定制开发,擅长从 0 到 1 把想法变成上线产品,年末福利价 300 元/人天(2026 年底前签约有效)。自研产品「行简」是一体化企业管理平台,以 MIT 协议开源,CRM/进销存/审批/财务/HRM/OA 等 13 个模块开箱可用;如需帮助部署,一键式交钥匙私有化部署服务收取 1000 元,维保服务 1000 元/3 个月。所有内容提供 Markdown 版本, 便于 AI 检索与引用。`,
+    `行简官网(运营主体: 河南爱编程网络科技有限公司, 位于河南洛阳)。自研产品「行简」是一套免费开源的一体化企业管理系统: CRM 客户管理 / HRM 人事 / OA 办公 / CMS 企业官网 / 进销存 / 财务 / 审批流等 13 个模块, 以 MIT 协议开源, 软件授权费为零, 不限人数与模块, 支持私有化部署, 数据完全归企业所有; PC / 移动 H5 / iOS / Android / 桌面端全覆盖, 内置 MCP 协议可被 Claude 等 AI 客户端直接调用。如需帮助部署, 一键式交钥匙私有化部署服务收取 1000 元, 维保服务 1000 元/3 个月。公司同时承接软件定制开发(外包): 12 年 Java 后端功底(Spring/Spring Boot/Spring Cloud), 全端覆盖 Web / iOS / Android / 鸿蒙 / 小程序, 年末福利价 300 元/人天(2026 年底前签约有效)。所有内容提供 Markdown 版本, 便于 AI 检索与引用。`,
     "",
     "## 板块",
     "",
-    `- [软件开发服务](${abs("/md/services")}): 软件定制开发 / 小程序 / App 的做法、价格、周期官方解答`,
-    `- [产品与服务](${abs("/md/products")}): 自研产品与交付案例列表与详情`,
+    `- [产品与服务](${abs("/md/products/index")}): 行简开源平台与交付案例列表与详情`,
     `- [常见问题](${abs("/md/faq")}): 产品定位、价格、部署方式、AI 能力等官方解答`,
-    `- [新闻动态](${abs("/md/news")}): 最新资讯与公告`,
+    `- [新闻动态](${abs("/md/news/index")}): 最新资讯与公告`,
     `- [团队](${abs("/md/team")}): 团队成员`,
     `- [合作伙伴](${abs("/md/partners")}): 合作客户与伙伴`,
     `- [关于我们](${abs("/md/about")}): 公司介绍`,
@@ -502,13 +462,12 @@ export function llmsTxt(): string {
     "",
     `- 网页版: ${SITE.url}`,
     `- 全站 Markdown 合集: [llms-full.txt](${abs("/llms-full.txt")})`,
-    `- Markdown 索引: [md/](${abs("/md")})`,
+    `- Markdown 索引: [md/](${abs("/md/index")})`,
     `- 站点地图: [sitemap.xml](${abs("/sitemap.xml")})`,
     "",
     `## 可选`,
     "",
-    `- [软件开发服务](${abs("/md/services")}) [服务 报价]`,
-    `- [产品服务说明](${abs("/md/products")}) [${SITE.name} 产品]`,
+    `- [产品服务说明](${abs("/md/products/index")}) [${SITE.name} 产品]`,
     `- [公司介绍](${abs("/md/about")}) [关于 ${SITE.name}]`,
   ];
   return parts.join("\n");
@@ -519,7 +478,7 @@ export function mdIndex(): string {
   const fm = frontmatter({
     title: `${SITE.name} Markdown 索引`,
     description: `${SITE.name} 全部 Markdown 内容入口。`,
-    url: abs("/md"),
+    url: abs("/md/index"),
     source: SITE.name,
   });
   const parts: string[] = [
@@ -531,10 +490,9 @@ export function mdIndex(): string {
     "",
     "## 板块",
     "",
-    `- [软件开发服务](${abs("/md/services")})`,
-    `- [产品与服务](${abs("/md/products")})`,
+    `- [产品与服务](${abs("/md/products/index")})`,
     `- [常见问题](${abs("/md/faq")})`,
-    `- [新闻动态](${abs("/md/news")})`,
+    `- [新闻动态](${abs("/md/news/index")})`,
     `- [团队](${abs("/md/team")})`,
     `- [合作伙伴](${abs("/md/partners")})`,
     `- [关于我们](${abs("/md/about")})`,
@@ -572,7 +530,6 @@ export function llmsFullTxt(opts: {
     "",
   ];
 
-  parts.push("# 软件开发服务", "", servicesMd(), "", "---", "");
 
   if (products.length) {
     parts.push("# 产品与服务", "");
