@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -35,6 +36,9 @@ func StartMCP(r *gin.Engine) {
 	wireChatToolsBridge()
 
 	mcpServer := buildServer()
+	if os.Getenv("QZT_APEIRON_PILOT") == "1" {
+		configureApeironPilot(mcpServer)
+	}
 
 	// 用 Streamable HTTP transport(单端点 POST + GET)
 	// WithDisableLocalhostProtection: Nginx 反代时 Host 是域名不是 localhost,

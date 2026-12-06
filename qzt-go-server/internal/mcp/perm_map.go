@@ -104,6 +104,7 @@ var toolPermMap = map[string]toolPerm{
 	"approval_initiated_list":   {"GET", "/approval/initiated"},
 	"approval_instance_get":     {"GET", "/approval/instances/:id"},
 	"approval_processed_list":   {"GET", "/approval/processed"},
+	"oa_expense_submit":         {"POST", "/oa/expenses"},
 	"approval_push":             {"POST", "/approval/actions/push"},
 	"approval_reject":           {"POST", "/approval/actions/reject"},
 	"approval_revoke":           {"PUT", "/approval/instances/:id/revoke"},

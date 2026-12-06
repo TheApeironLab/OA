@@ -20,7 +20,7 @@ type SysUser struct {
 	// 企业微信UserID
 	WecomUserID  string    `json:"wecom_user_id" gorm:"size:64;index;comment:企业微信UserID"`
 	// 微信服务号openid(通知推送+微信内免登录)
-	WechatOpenID string    `json:"wechat_openid" gorm:"size:64;index;comment:微信服务号openid"`
+	WechatOpenID string    `json:"wechat_openid" gorm:"column:wechat_openid;size:64;index;comment:微信服务号openid"`
 	// 外部平台用户ID(钉钉 userid / 飞书 open_id;wecom 仍用 wecom_user_id 列,P32 通讯录同步)
 	ExternalID string `json:"external_id" gorm:"size:64;index;default:'';comment:外部平台用户ID(钉钉userid/飞书open_id)"`
 	// 外部来源平台(local/wecom/dingtalk/feishu)

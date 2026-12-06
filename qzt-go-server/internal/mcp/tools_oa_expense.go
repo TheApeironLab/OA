@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
 	"time"
 
 	"github.com/mark3labs/mcp-go/mcp"
@@ -118,6 +119,9 @@ func handleOaExpenseCreate(ctx context.Context, req mcp.CallToolRequest) (*mcp.C
 	amount := req.GetString("amount", "")
 	if title == "" || expenseType == "" || amount == "" {
 		return resultError("报销标题(title)、费用类型(expense_type)、金额(amount)必填")
+	}
+	if os.Getenv("QZT_APEIRON_PILOT") == "1" && (req.GetFloat("applicant_id", 0) != 0 || req.GetFloat("dept_id", 0) != 0) {
+		return resultError("通过办公试点创建报销单时，申请人须为当前用户，部门由系统处理")
 	}
 	items, err := oaExpenseItems(req.GetString("items", ""))
 	if err != nil {

@@ -1,0 +1,21 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "existingSecret": { "type": "string", "minLength": 1 },
+    "apeironOrigin": { "type": "string", "pattern": "^(https?://[A-Za-z0-9.-]+(:[0-9]+)?)?$" },
+    "publicUrl": { "type": "string", "pattern": "^(https?://[A-Za-z0-9.-]+(:[0-9]+)?)?$" },
+    "vasi": {
+      "type": "object",
+      "if": { "properties": { "enabled": { "const": true } }, "required": ["enabled"] },
+      "then": {
+        "required": ["host", "publicUrl", "tlsSecret"],
+        "properties": {
+          "host": { "type": "string", "minLength": 1 },
+          "publicUrl": { "type": "string", "pattern": "^https://[A-Za-z0-9.-]+(:[0-9]+)?$" },
+          "tlsSecret": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}

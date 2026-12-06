@@ -1,0 +1,34 @@
+application:
+  server:
+    name: qzt-oa
+    addr: 127.0.0.1
+    port: 9000
+    read_timeout: 30s
+    write_timeout: 120s
+    max_header_mb: 4
+log:
+  output: console
+mysql:
+  dsn: "${MYSQL_DSN}"
+  max_open_conns: 20
+  max_idle_conns: 4
+  conn_max_life_time: 30m
+  slow_sql_threshold_time: 3s
+redis:
+  addr: "${REDIS_ADDR}"
+  password: "${REDIS_PASSWORD}"
+  pool_size: 10
+  dial_timeout: 3s
+  read_timeout: 3s
+  write_timeout: 3s
+jwt:
+  issuer: qzt-oa
+  jwt_secret: "${JWT_SECRET}"
+  access_expiration_time: 2h
+  refresh_expiration_time: 168h
+storage:
+  driver: local
+  local_path: /app/storage/public
+  private_path: /app/storage/private
+  resource_domain: "${PUBLIC_URL}"
+  max_upload_mb: 20

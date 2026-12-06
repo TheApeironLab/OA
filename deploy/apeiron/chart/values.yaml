@@ -1,0 +1,29 @@
+global:
+  imageRegistry: ""
+vasi:
+  complete: true
+  imageContract: vasi.images.v1
+  enabled: false
+  host: ""
+  publicUrl: ""
+  tlsSecret: ""
+images:
+  app:
+    repository: apps/qzt
+    tag: 0.1.0
+  mysql:
+    repository: library/mysql
+    tag: "8.4"
+  redis:
+    repository: library/redis
+    tag: 7-alpine
+existingSecret: qzt-pilot
+publicUrl: ""
+apeironOrigin: ""
+ingress:
+  enabled: false
+  host: ""
+  tlsSecret: ""
+storage:
+  mysql: 10Gi
+  files: 5Gi

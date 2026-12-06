@@ -1,0 +1,92 @@
+{{- $name := .Release.Name }}
+{{- $origin := ternary .Values.vasi.publicUrl .Values.publicUrl .Values.vasi.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $name }}-files
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: {{ .Values.storage.files }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ $name }}
+      app.kubernetes.io/component: app
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/instance: {{ $name }}
+        app.kubernetes.io/component: app
+    spec:
+      automountServiceAccountToken: false
+      securityContext: { fsGroup: 101 }
+      containers:
+        - name: api
+          image: {{ include "qzt.image" (dict "root" . "role" "app") | quote }}
+          imagePullPolicy: IfNotPresent
+          command: ["/app/qzt-server", "-config", "/app/config", "-log", "/app/logs"]
+          securityContext: { runAsUser: 101, runAsGroup: 101, allowPrivilegeEscalation: false }
+          env:
+            - name: PUBLIC_URL
+              value: {{ $origin | quote }}
+            - name: REDIS_ADDR
+              value: {{ printf "%s-redis:6379" $name | quote }}
+            - name: MYSQL_PASSWORD
+              valueFrom: { secretKeyRef: { name: {{ .Values.existingSecret }}, key: mysql-password } }
+            - name: MYSQL_DSN
+              value: {{ printf "qzt:$(MYSQL_PASSWORD)@tcp(%s-mysql:3306)/qztgo?charset=utf8mb4&parseTime=true&loc=Local&timeout=3s" $name | quote }}
+            - name: REDIS_PASSWORD
+              valueFrom: { secretKeyRef: { name: {{ .Values.existingSecret }}, key: redis-password } }
+            - name: JWT_SECRET
+              valueFrom: { secretKeyRef: { name: {{ .Values.existingSecret }}, key: jwt-secret } }
+          volumeMounts:
+            - { name: files, mountPath: /app/storage }
+            - { name: logs, mountPath: /app/logs }
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { memory: 768Mi }
+        - name: web
+          image: {{ include "qzt.image" (dict "root" . "role" "app") | quote }}
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: QZT_UPSTREAM, value: "127.0.0.1:9000" }
+            - { name: APEIRON_ORIGIN, value: {{ .Values.apeironOrigin | quote }} }
+          ports:
+            - { name: http, containerPort: 8080 }
+          startupProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 3
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 5
+          volumeMounts:
+            - { name: files, mountPath: /app/storage, readOnly: true }
+          resources:
+            requests: { cpu: 25m, memory: 24Mi }
+            limits: { memory: 128Mi }
+      volumes:
+        - name: files
+          persistentVolumeClaim: { claimName: {{ $name }}-files }
+        - name: logs
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+spec:
+  selector:
+    app.kubernetes.io/instance: {{ $name }}
+    app.kubernetes.io/component: app
+  ports:
+    - { name: http, port: 8080, targetPort: http }
