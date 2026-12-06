@@ -2,18 +2,109 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "type": "object",
   "properties": {
-    "existingSecret": { "type": "string", "minLength": 1 },
-    "apeironOrigin": { "type": "string", "pattern": "^(https?://[A-Za-z0-9.-]+(:[0-9]+)?)?$" },
-    "publicUrl": { "type": "string", "pattern": "^(https?://[A-Za-z0-9.-]+(:[0-9]+)?)?$" },
+    "existingSecret": {
+      "type": "string",
+      "minLength": 1
+    },
+    "apeironOrigin": {
+      "type": "string",
+      "pattern": "^(https?://[A-Za-z0-9.-]+(:[0-9]+)?)?$"
+    },
+    "publicUrl": {
+      "type": "string",
+      "pattern": "^(https?://[A-Za-z0-9.-]+(:[0-9]+)?)?$"
+    },
     "vasi": {
       "type": "object",
-      "if": { "properties": { "enabled": { "const": true } }, "required": ["enabled"] },
-      "then": {
-        "required": ["host", "publicUrl", "tlsSecret"],
+      "if": {
         "properties": {
-          "host": { "type": "string", "minLength": 1 },
-          "publicUrl": { "type": "string", "pattern": "^https://[A-Za-z0-9.-]+(:[0-9]+)?$" },
-          "tlsSecret": { "type": "string", "minLength": 1 }
+          "enabled": {
+            "const": true
+          }
+        },
+        "required": [
+          "enabled"
+        ]
+      },
+      "then": {
+        "required": [
+          "host",
+          "publicUrl",
+          "tlsSecret"
+        ],
+        "properties": {
+          "host": {
+            "type": "string",
+            "minLength": 1
+          },
+          "publicUrl": {
+            "type": "string",
+            "pattern": "^https://[A-Za-z0-9.-]+(:[0-9]+)?$"
+          },
+          "tlsSecret": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "global": {
+      "type": "object",
+      "required": [
+        "imageRegistry"
+      ],
+      "properties": {
+        "imageRegistry": {
+          "type": "string"
+        }
+      }
+    },
+    "images": {
+      "type": "object",
+      "required": [
+        "app",
+        "mysql",
+        "redis"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "app": {
+          "$ref": "#/definitions/image"
+        },
+        "mysql": {
+          "$ref": "#/definitions/image"
+        },
+        "redis": {
+          "$ref": "#/definitions/image"
+        }
+      }
+    }
+  },
+  "required": [
+    "global",
+    "images",
+    "vasi"
+  ],
+  "definitions": {
+    "image": {
+      "type": "object",
+      "required": [
+        "repository",
+        "tag"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "repository": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tag": {
+          "type": "string",
+          "minLength": 1
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^$|^sha256:[0-9a-f]{64}$"
         }
       }
     }
