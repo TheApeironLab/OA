@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState, Suspense } from 'react'
-import { Avatar, Button, Descriptions, Divider, Drawer, Dropdown, Modal, Result, Spin, Tag, Timeline, Tooltip, theme as antdTheme, Watermark } from 'antd'
+import { Avatar, Button, Descriptions, Divider, Drawer, Dropdown, Grid, Modal, Result, Spin, Tag, Timeline, Tooltip, theme as antdTheme, Watermark } from 'antd'
 import {
   LogoutOutlined,
   SettingOutlined,
   UserOutlined,
-  AppstoreOutlined,
-  DownOutlined,
+  MenuFoldOutlined,
+  MenuUnfoldOutlined,
+  MenuOutlined,
   HistoryOutlined,
   InfoCircleOutlined,
   PhoneOutlined,
@@ -15,13 +16,12 @@ import {
   FullscreenOutlined,
   FullscreenExitOutlined,
 } from '@ant-design/icons'
-import { Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../stores/auth'
 import { fetchUserInfo, logout } from '../services/auth'
 import { getSiteConfig, getVersion } from '../services/system'
 import type { SysMenu, SysSiteConfig, SystemVersionInfo } from '../types'
 import { CHANGELOG } from '../config/changelog'
-import MenuIcon from '../components/MenuIcon'
 import ErrorBoundary from '../components/ErrorBoundary'
 import MessageBox from '../components/layout/MessageBox'
 import NotificationHandler from '../components/layout/NotificationHandler'
@@ -35,6 +35,7 @@ import { useSettingsStore } from '../stores/settings'
 import { useTabsStore } from '../stores/tabs'
 import { findChain, visibleMenus } from '../utils/menu'
 
+import WorkspaceNav from './WorkspaceNav'
 import './basic-layout.css'
 
 /** 菜单树中第一个可跳转的叶子路径 */
@@ -87,8 +88,9 @@ export default function BasicLayout() {
   const { token } = antdTheme.useToken()
   const [loading, setLoading] = useState(!userLoaded)
   const [error, setError] = useState(false)
-  /** 左侧第二列展开的分组 id(用户点击分组但未跳转时也需要展开) */
-  const [expandedGroupId, setExpandedGroupId] = useState<number | null>(null)
+  const mobile = Grid.useBreakpoint().md === false
+  const [navCollapsed, setNavCollapsed] = useState(false)
+  const [mobileNavOpen, setMobileNavOpen] = useState(false)
   /** 站点信息:顶栏 logo/名称取自「系统设置-站点信息」,未配置时回退默认样式 */
   const [siteCfg, setSiteCfg] = useState<SiteCfgLite | null>(siteCfgCache)
   /** 「关于系统」弹窗:每次打开重新拉取版本信息 */
@@ -127,20 +129,8 @@ export default function BasicLayout() {
     if (!userLoaded) load()
   }, [userLoaded])
 
-  /** 一级菜单 = 模块,拆分为业务模块与后台设置 */
-  const { businessModules, systemModule } = useMemo(() => {
-    const top = visibleMenus(menus)
-    const system = top.find(isSystemModule) ?? null
-    return {
-      businessModules: top.filter((m) => m !== system),
-      systemModule: system,
-    }
-  }, [menus])
-
-  const allModules = useMemo(
-    () => (systemModule ? [...businessModules, systemModule] : businessModules),
-    [businessModules, systemModule],
-  )
+  const allModules = useMemo(() => visibleMenus(menus), [menus])
+  const systemModule = allModules.find(isSystemModule)
 
   /** 当前路径命中的菜单链 */
   const chain = useMemo(() => findChain(allModules, location.pathname), [allModules, location.pathname])
@@ -153,16 +143,7 @@ export default function BasicLayout() {
     if (multiTab && location.pathname !== '/') openTab(location.pathname)
   }, [multiTab, location.pathname, openTab])
 
-  /** 首页(个人主页)路径:不展示左侧菜单 */
   const isHome = location.pathname === '/' || location.pathname === '/dashboard'
-
-  /** 当前激活模块:优先取路径命中,否则取第一个业务模块 */
-  const activeModule = chain?.module ?? businessModules[0] ?? systemModule ?? null
-
-  // 路由变化时,让第二列展开的分组跟随当前页面
-  useEffect(() => {
-    if (chain?.group) setExpandedGroupId(chain.group.id)
-  }, [chain])
 
   // 内容全屏时按 Esc 退出
   useEffect(() => {
@@ -173,27 +154,6 @@ export default function BasicLayout() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [contentFullscreen, toggleContentFullscreen])
-
-  /** 当前模块下的二级菜单(分组或直接页面) */
-  const moduleChildren = useMemo(
-    () => (activeModule && activeModule.type !== 1 ? visibleMenus(activeModule.children) : []),
-    [activeModule],
-  )
-
-  const groups = moduleChildren.filter((c) => c.type === 0 && visibleMenus(c.children).length > 0)
-  const hasGroups = groups.length > 0
-
-  /** 当前命中直接页面(非分组下叶子),如 PSI 报表:此状态下不展示第二列 */
-  const isDirectLeaf = !!chain && chain.group === null
-
-  /** 第二列展示的分组:当前命中 > 用户已展开 > 第一个分组 */
-  const secondaryGroup = isDirectLeaf
-    ? null
-    : (chain?.group ?? null) ??
-      groups.find((g) => g.id === expandedGroupId) ??
-      groups[0] ??
-      null
-  const secondaryLeaves = secondaryGroup ? visibleMenus(secondaryGroup.children) : []
 
   const goModule = (module: SysMenu) => {
     const path = firstLeafPath(module)
@@ -217,17 +177,6 @@ export default function BasicLayout() {
       getVersion()
         .then(setVerInfo)
         .catch(() => {})
-    }
-  }
-
-  const onPrimaryClick = (item: SysMenu) => {
-    if (item.type === 1 && item.path) {
-      navigate(item.path)
-    } else {
-      // 点击分组:展开第二列,同时跳到该分组第一个页面
-      setExpandedGroupId(item.id)
-      const path = firstLeafPath(item)
-      if (path) navigate(path)
     }
   }
 
@@ -263,166 +212,133 @@ export default function BasicLayout() {
     )
   }
 
-  // 面包屑:当前页面的模块→分组→页面 导航链(可逐级点击);挪出顶栏,置于内容区顶部左侧,首页与全屏态不显示
-  const breadcrumbNav =
-    !isHome && !contentFullscreen && chain?.module ? (
-      <nav className="qzt-breadcrumb" aria-label="面包屑">
-        <button className="qzt-bc-item" onClick={() => onPrimaryClick(chain.module!)}>
-          {chain.module.name}
-        </button>
-        {chain.group && (
-          <>
-            <span className="qzt-bc-sep">/</span>
-            <button className="qzt-bc-item" onClick={() => setExpandedGroupId(chain.group!.id)}>
-              {chain.group.name}
-            </button>
-          </>
-        )}
-        {chain.leaf && (
-          <>
-            <span className="qzt-bc-sep">/</span>
-            <span className="qzt-bc-item current">{chain.leaf.name}</span>
-          </>
-        )}
-      </nav>
-    ) : null
+  const account = (
+    <Dropdown
+      placement="topLeft"
+      trigger={['click']}
+      menu={{
+        items: [
+          { key: 'profile', icon: <UserOutlined />, label: '个人中心' },
+          ...(systemModule ? [{ key: 'settings', icon: <SettingOutlined />, label: '后台设置' }] : []),
+          { type: 'divider' },
+          { key: 'changelog', icon: <HistoryOutlined />, label: '版本说明' },
+          { key: 'about', icon: <InfoCircleOutlined />, label: '关于系统' },
+          { key: 'logout', icon: <LogoutOutlined />, label: '退出登录', danger: true },
+        ],
+        onClick: async ({ key }) => {
+          setMobileNavOpen(false)
+          if (key === 'profile') {
+            navigate('/profile')
+          } else if (key === 'settings' && systemModule) {
+            goModule(systemModule)
+          } else if (key === 'changelog') {
+            openChangelog()
+          } else if (key === 'about') {
+            openAbout()
+          } else if (key === 'logout') {
+            await logout()
+            navigate('/login', { replace: true })
+          }
+        },
+      }}
+    >
+      <button className="qzt-account" type="button" aria-label="账户菜单">
+        <Avatar size={28} src={profile?.avatar || undefined} className="qzt-account-avatar">
+          {(profile?.nickname || profile?.username || '?').slice(0, 1).toUpperCase()}
+        </Avatar>
+        {(mobile || !navCollapsed) && <span>{profile?.nickname || profile?.username}</span>}
+      </button>
+    </Dropdown>
+  )
+
+  const siteName = siteCfg?.site_name || '行简 OA'
+  const workspaceNav = (
+    <WorkspaceNav
+      modules={allModules}
+      chain={chain}
+      isHome={isHome}
+      collapsed={!mobile && navCollapsed}
+      siteName={siteName}
+      logoUrl={siteCfg?.logo_url}
+      account={account}
+      onNavigate={() => setMobileNavOpen(false)}
+    />
+  )
 
   return (
     <div className={`qzt-layout${contentFullscreen ? ' is-fullscreen' : ''}`}>
-      <header className="qzt-header">
-        <div
-          className="qzt-logo"
-          onClick={() => navigate('/dashboard')}
-          style={{ cursor: 'pointer' }}
+      <a className="qzt-skip-link" href="#qzt-main">跳到主要内容</a>
+      {!contentFullscreen && (mobile ? (
+        <Drawer
+          title="应用导航"
+          placement="left"
+          width={260}
+          open={mobileNavOpen}
+          onClose={() => setMobileNavOpen(false)}
+          styles={{ body: { padding: 0, display: 'flex' } }}
         >
-          {siteCfg?.logo_url ? (
-            <img src={siteCfg.logo_url} alt={siteCfg?.site_name || 'logo'} className="qzt-logo-img" />
-          ) : (
-            <div className="qzt-logo-mark">Q</div>
-          )}
-          <div className="qzt-logo-title">{siteCfg?.site_name || '业务管理平台'}</div>
-        </div>
-
-        <div className="qzt-module-nav" data-guide="global:module-nav">
-          <Dropdown
-            overlayClassName="qzt-module-dropdown"
-            menu={{
-              items: businessModules.map((m) => ({
-                key: String(m.id),
-                label: m.name,
-                icon: <MenuIcon icon={m.icon} />,
-              })),
-              selectable: true,
-              selectedKeys: activeModule ? [String(activeModule.id)] : [],
-              onClick: ({ key }) => {
-                const m = businessModules.find((x) => String(x.id) === key)
-                if (m) goModule(m)
-              },
-            }}
-          >
-            <button className="qzt-module-trigger" type="button">
-              <AppstoreOutlined />
-              <span>{activeModule?.name ?? '选择模块'}</span>
-              <DownOutlined style={{ fontSize: 10 }} />
-            </button>
-          </Dropdown>
-        </div>
-
-        <div className="qzt-header-right">
-          <Tooltip title={contentFullscreen ? '退出内容全屏(Esc)' : '内容全屏'}>
+          {workspaceNav}
+        </Drawer>
+      ) : (
+        <aside className={`qzt-sidebar${navCollapsed ? ' is-collapsed' : ''}`}>
+          {workspaceNav}
+        </aside>
+      ))}
+      <div className="qzt-workspace">
+        <header className="qzt-header">
+          <Tooltip title={mobile ? '打开侧栏' : navCollapsed ? '展开侧栏' : '收起侧栏'}>
             <button
               className="qzt-header-icon-btn"
               type="button"
-              aria-label={contentFullscreen ? '退出内容全屏' : '内容全屏'}
-              onClick={toggleContentFullscreen}
+              aria-label={mobile ? '打开侧栏' : navCollapsed ? '展开侧栏' : '收起侧栏'}
+              aria-expanded={mobile ? mobileNavOpen : !navCollapsed}
+              onClick={() => mobile ? setMobileNavOpen(true) : setNavCollapsed((collapsed) => !collapsed)}
             >
-              {contentFullscreen ? <FullscreenExitOutlined /> : <FullscreenOutlined />}
+              {mobile ? <MenuOutlined /> : navCollapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
             </button>
           </Tooltip>
-          <MessageBox />
-          <LayoutSettings />
-          <HelpGuide />
-          <Dropdown
-            menu={{
-              items: [
-                { key: 'profile', icon: <UserOutlined />, label: '个人中心' },
-                ...(systemModule
-                  ? [
-                      { type: 'divider' as const },
-                      { key: 'settings', icon: <SettingOutlined />, label: '后台设置' },
-                      { type: 'divider' as const },
-                    ]
-                  : [{ type: 'divider' as const }]),
-                { key: 'changelog', icon: <HistoryOutlined />, label: '版本说明' },
-                { key: 'about', icon: <InfoCircleOutlined />, label: '关于系统' },
-                { key: 'logout', icon: <LogoutOutlined />, label: '退出登录', danger: true },
-              ],
-              onClick: async ({ key }) => {
-                if (key === 'profile') {
-                  navigate('/profile')
-                } else if (key === 'settings' && systemModule) {
-                  goModule(systemModule)
-                } else if (key === 'changelog') {
-                  openChangelog()
-                } else if (key === 'about') {
-                  openAbout()
-                } else if (key === 'logout') {
-                  await logout()
-                  navigate('/login', { replace: true })
-                }
-              },
-            }}
-          >
-            <span className="qzt-user">
-              <Avatar size="small" src={profile?.avatar || undefined} icon={<UserOutlined />} />
-              <span>{profile?.nickname || profile?.username}</span>
-            </span>
-          </Dropdown>
-        </div>
-      </header>
-
-      <div className="qzt-body">
-        {/* 首页(个人中心)不展示左侧菜单 */}
-        {!isHome && moduleChildren.length > 0 && (
-          <>
-            {/* 第一列:分组 / 页面 */}
-            <aside className={`qzt-side-primary${hasGroups ? '' : ' wide'}`} data-guide="global:side-primary">
-              {moduleChildren.map((item) => {
-                const isActive =
-                  item.type === 1
-                    ? chain?.leaf === item
-                    : secondaryGroup === item
-                return (
-                  <button
-                    key={item.id}
-                    className={`qzt-side-item${isActive ? ' active' : ''}`}
-                    onClick={() => onPrimaryClick(item)}
-                  >
-                    <MenuIcon icon={item.icon} />
-                    <span>{item.name}</span>
-                  </button>
-                )
-              })}
-            </aside>
-
-            {/* 第二列:分组下的页面 */}
-            {hasGroups && secondaryGroup && (
-              <aside className="qzt-side-secondary" key={secondaryGroup.id}>
-                <div className="qzt-side-group-title">{secondaryGroup.name}</div>
-                {secondaryLeaves.map((leaf) => (
-                  <button
-                    key={leaf.id}
-                    className={`qzt-side-leaf${chain?.leaf === leaf ? ' active' : ''}`}
-                    onClick={() => leaf.path && navigate(leaf.path)}
-                  >
-                    {leaf.name}
-                  </button>
-                ))}
-              </aside>
-            )}
-          </>
+          {chain?.module && !isHome ? (
+            <nav className="qzt-breadcrumb" aria-label="面包屑">
+              {chain.module.id !== chain.leaf.id && (
+                <>
+                  <Link to={firstLeafPath(chain.module) ?? '/dashboard'}>{chain.module.name}</Link>
+                  <span aria-hidden="true">/</span>
+                </>
+              )}
+              {chain.group && (
+                <>
+                  <Link to={firstLeafPath(chain.group) ?? '/dashboard'}>{chain.group.name}</Link>
+                  <span aria-hidden="true">/</span>
+                </>
+              )}
+              <span aria-current="page">{chain.leaf.name}</span>
+            </nav>
+          ) : mobile && <span className="qzt-mobile-title">{siteName}</span>}
+          <div className="qzt-header-right">
+            <Tooltip title="内容全屏">
+              <button
+                className="qzt-header-icon-btn"
+                type="button"
+                aria-label="内容全屏"
+                onClick={toggleContentFullscreen}
+              >
+                <FullscreenOutlined />
+              </button>
+            </Tooltip>
+            <MessageBox />
+            <LayoutSettings />
+            <HelpGuide />
+          </div>
+        </header>
+        {contentFullscreen && (
+          <Button
+            className="qzt-exit-fullscreen"
+            icon={<FullscreenExitOutlined />}
+            aria-label="退出内容全屏"
+            title="退出内容全屏（Esc）"
+            onClick={toggleContentFullscreen}
+          />
         )}
-
         {/* 页面水印:接管 .qzt-content 原本的 flex 位置(包装层 flex:1),内容=当前登录用户 */}
         <Watermark
           className="qzt-watermark"
@@ -432,48 +348,46 @@ export default function BasicLayout() {
           gap={[140, 140]}
           zIndex={9}
         >
-        <main className={`qzt-content${multiTab ? ' with-tabs' : ''}`}>
-          {/* '/' 仍走 Outlet:让 index 路由的 <Navigate to="/dashboard"> 完成重定向后再进多 Tab 渲染 */}
-          {multiTab && location.pathname !== '/' ? (
-            <>
-              <TabBar />
-              {breadcrumbNav}
-              {/* open 生效前的一帧把当前页临时并入渲染,避免新 Tab 首帧空白 */}
-              {(tabs.includes(location.pathname) || location.pathname === '/'
-                ? tabs
-                : [...tabs, location.pathname]
-              ).map((path) => {
-                // 持久化恢复但本会话未访问过的 Tab 先不挂载,首次激活时再挂载,
-                // 避免刷新页面时所有恢复的 Tab 同时发起数据请求
-                if (!tabMounted.includes(path) && path !== location.pathname) return null
-                const Page = pageMap.get(path)
-                return (
-                  <div
-                    key={`${path}#${refreshSeq[path] ?? 0}`}
-                    className="qzt-tabpane"
-                    style={{ display: path === location.pathname ? undefined : 'none' }}
-                  >
-                    <ErrorBoundary>
-                      <Suspense fallback={pageLoading}>
-                        {/* 菜单下线等导致映射缺失时兜底 404 */}
-                        {Page ? <Page /> : <NotFound />}
-                      </Suspense>
-                    </ErrorBoundary>
-                  </div>
-                )
-              })}
-            </>
-          ) : (
-            <>
-              {breadcrumbNav}
-              <ErrorBoundary>
-                <Suspense fallback={pageLoading}>
-                  <Outlet />
-                </Suspense>
-              </ErrorBoundary>
-            </>
-          )}
-        </main>
+          <main id="qzt-main" tabIndex={-1} className={`qzt-content${multiTab ? ' with-tabs' : ''}`}>
+            {/* '/' 仍走 Outlet:让 index 路由的 <Navigate to="/dashboard"> 完成重定向后再进多 Tab 渲染 */}
+            {multiTab && location.pathname !== '/' ? (
+              <>
+                <TabBar />
+                {/* open 生效前的一帧把当前页临时并入渲染,避免新 Tab 首帧空白 */}
+                {(tabs.includes(location.pathname) || location.pathname === '/'
+                  ? tabs
+                  : [...tabs, location.pathname]
+                ).map((path) => {
+                  // 持久化恢复但本会话未访问过的 Tab 先不挂载,首次激活时再挂载,
+                  // 避免刷新页面时所有恢复的 Tab 同时发起数据请求
+                  if (!tabMounted.includes(path) && path !== location.pathname) return null
+                  const Page = pageMap.get(path)
+                  return (
+                    <div
+                      key={`${path}#${refreshSeq[path] ?? 0}`}
+                      className="qzt-tabpane"
+                      style={{ display: path === location.pathname ? undefined : 'none' }}
+                    >
+                      <ErrorBoundary>
+                        <Suspense fallback={pageLoading}>
+                          {/* 菜单下线等导致映射缺失时兜底 404 */}
+                          {Page ? <Page /> : <NotFound />}
+                        </Suspense>
+                      </ErrorBoundary>
+                    </div>
+                  )
+                })}
+              </>
+            ) : (
+              <>
+                <ErrorBoundary>
+                  <Suspense fallback={pageLoading}>
+                    <Outlet />
+                  </Suspense>
+                </ErrorBoundary>
+              </>
+            )}
+          </main>
         </Watermark>
       </div>
 

@@ -1,7 +1,7 @@
-import { Component, lazy, Suspense, useEffect, useRef, useState } from 'react'
-import type { CSSProperties, ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import type { CSSProperties } from 'react'
 import { App, Button, Checkbox, Form, Input, Spin } from 'antd'
-import { DingtalkOutlined, WechatOutlined } from '@ant-design/icons'
+import { ArrowRightOutlined, DingtalkOutlined, WechatOutlined } from '@ant-design/icons'
 import { QRCodeSVG } from 'qrcode.react'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -17,11 +17,6 @@ import {
 import { getSiteConfig } from '../../services/system'
 import { useAuthStore } from '../../stores/auth'
 import type { LoginResult } from '../../types'
-import BlurText from '../../components/reactbits/BlurText'
-import GradientText from '../../components/reactbits/GradientText'
-import ShinyText from '../../components/reactbits/ShinyText'
-// React Bits: Aurora(ogl) 用 lazy 拆独立 chunk, 文字组件(motion)体积小可直接引
-const Aurora = lazy(() => import('../../components/reactbits/Aurora'))
 import './login.css'
 
 interface LoginForm {
@@ -37,9 +32,6 @@ const REMEMBER_KEY = 'qzt-go-admin:remember-username'
 const VASI_POPUP_RESULT = 'qzt-go-admin:vasi-popup-result'
 const VASI_DENIED = '此账号暂未获得 OA 访问权限，请联系管理员'
 const VASI_FAILED = 'Vasi 登录未完成，请重试'
-
-/** 品牌区底部能力关键词(与原型一致) */
-const KEYWORDS = ['CRM', 'OA 协同', '进销存', '人事 HR', '财务管理']
 
 /** 钉钉/飞书扫码登录入口:后端 302 到对应平台扫码页,扫码回调后回到 /#/oauth/callback */
 const DINGTALK_QR_URL = '/prod-api/enterprise/oauth/dingtalk/qr'
@@ -59,30 +51,17 @@ function FeishuIcon({ style }: { style?: CSSProperties }) {
   )
 }
 
-/**
- * chunk 级错误边界: Aurora 懒加载 chunk 失败(如重新部署后旧 index.html 引用旧 hash chunk)时
- * 渲染 null 静默降级, 避免纯装饰背景失败卸载整棵登录树导致白屏。
- */
-class ChunkErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
-  state = { failed: false }
-  static getDerivedStateFromError() {
-    return { failed: true }
-  }
-  render() {
-    return this.state.failed ? null : this.props.children
-  }
-}
-
 export default function Login() {
   const { message } = App.useApp()
   const navigate = useNavigate()
   const [loading, setLoading] = useState(false)
   const [errText, setErrText] = useState('')
   const [vasiEnabled, setVasiEnabled] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
   const [vasiPending, setVasiPending] = useState(false)
   const vasiHandled = useRef(false)
   const embedded = window.self !== window.top
-  const [siteName, setSiteName] = useState('企业级业务管理平台')
+  const [siteName, setSiteName] = useState('行简 OA')
   const [logoUrl, setLogoUrl] = useState('')
   const [icp, setIcp] = useState('')
   const [beian, setBeian] = useState('')
@@ -242,89 +221,14 @@ export default function Login() {
 
   return (
     <div className="login-wrap">
-      {/* 左侧:亮蓝品牌区(网格 + 节点圆 + 连线装饰,与原型一致) */}
-      <aside className="login-hero">
-        {/* React Bits Aurora: 弱化极光叠在品牌渐变上(蓝系 hex 浅深通用; 无 WebGL 时为空) */}
-        <div className="login-hero-aurora" aria-hidden="true">
-          <ChunkErrorBoundary>
-            <Suspense fallback={null}>
-              <Aurora colorStops={['#597ef7', '#1d39c4', '#2f54eb']} amplitude={0.9} blend={0.5} speed={0.5} />
-            </Suspense>
-          </ChunkErrorBoundary>
-        </div>
-        <div className="login-hero-grid" aria-hidden="true" />
-        <div
-          className="login-hero-node"
-          style={{ width: 220, height: 220, right: '8%', top: '12%' }}
-          aria-hidden="true"
-        />
-        <div
-          className="login-hero-node"
-          style={{ width: 120, height: 120, right: '24%', top: '34%', background: 'rgba(255,255,255,.08)' }}
-          aria-hidden="true"
-        />
-        <div
-          className="login-hero-node"
-          style={{ width: 64, height: 64, right: '18%', top: '28%', background: 'rgba(255,255,255,.2)' }}
-          aria-hidden="true"
-        />
-        <svg className="login-hero-lines" viewBox="0 0 900 900" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M120 760 L300 620 L520 680 L760 480" stroke="rgba(255,255,255,.22)" strokeWidth="1.5" fill="none" />
-          <path d="M180 300 L360 420 L560 340 L780 460" stroke="rgba(255,255,255,.16)" strokeWidth="1.5" fill="none" />
-          <circle cx="300" cy="620" r="4" fill="rgba(255,255,255,.5)" />
-          <circle cx="520" cy="680" r="4" fill="rgba(255,255,255,.5)" />
-          <circle cx="360" cy="420" r="4" fill="rgba(255,255,255,.4)" />
-          <circle cx="560" cy="340" r="4" fill="rgba(255,255,255,.4)" />
-        </svg>
-
-        <div className="login-hero-logo">
-          {logoUrl ? (
-            <img src={logoUrl} alt={siteName} className="login-hero-mark" />
-          ) : (
-            <span className="login-hero-mark">企</span>
-          )}
-          <span className="login-hero-name">{siteName}</span>
-        </div>
-
-        <div className="login-hero-content">
-          <h1>
-            {/* React Bits BlurText: 中文按字符 stagger 入场(两行错落) */}
-            <BlurText
-              text="把 CRM、OA、进销存、人事、财务"
-              animateBy="characters"
-              delay={30}
-              className="login-hero-line"
-            />
-            <BlurText text="装进同一个后台" animateBy="characters" delay={45} className="login-hero-line" />
-          </h1>
-          <p className="login-hero-slogan">
-            <ShinyText
-              text="一站式企业业务管理平台 · 专业、可信、高效"
-              speed={3}
-              delay={2}
-              color="rgba(255,255,255,0.85)"
-              shineColor="#ffffff"
-            />
-          </p>
-        </div>
-
-        <div className="login-hero-kw">
-          {KEYWORDS.map((k) => (
-            <span key={k}>{k}</span>
-          ))}
-        </div>
-      </aside>
-
-      {/* 右侧:登录卡 */}
       <main className="login-panel">
-        <div className="login-form-box">
-          <div className="login-form-title">
-            {/* React Bits GradientText: 标题流动渐变(品牌蓝, as="span" 适配行内标题) */}
-            <GradientText as="span" colors={['#2f54eb', '#1677ff', '#8ec0e6']} animationSpeed={6}>
-              欢迎登录
-            </GradientText>
-          </div>
-          <div className="login-form-sub">请使用企业账号登录工作台</div>
+        <div className="login-brand">
+          {logoUrl ? <img src={logoUrl} alt="" className="qzt-brand-logo" /> : <span className="qzt-brand-mark" aria-hidden="true">Q</span>}
+          <span>{siteName}</span>
+        </div>
+        <section className="login-form-box" aria-labelledby="oa-login-title">
+          <h1 id="oa-login-title">登录工作台</h1>
+          <p className="login-form-sub">{vasiEnabled ? '使用智栖账号处理审批、报销和日常办公。' : '使用企业账号进入办公工作台。'}</p>
 
           {!scanOpen ? (
             <>
@@ -345,40 +249,50 @@ export default function Login() {
                       setVasiPending(true)
                     }}
                   >
-                    使用 Vasi 账号登录
+                    使用 Vasi 账号登录 <ArrowRightOutlined aria-hidden="true" />
                   </Button>
-                  {vasiPending && <p role="status">{embedded ? '请在打开的窗口中完成登录' : '正在连接 Vasi…'}</p>}
-                  <div className="login-div">或使用 OA 账号</div>
+                  {vasiPending && <p className="login-status" role="status">{embedded ? '请在打开的窗口中完成登录' : '正在连接 Vasi…'}</p>}
+                  <button
+                    className="login-password-toggle"
+                    type="button"
+                    aria-expanded={showPassword}
+                    aria-controls="oa-password-form"
+                    onClick={() => setShowPassword((open) => !open)}
+                  >
+                    使用 OA 账号
+                  </button>
                 </>
               )}
-              <Form<LoginForm>
-                size="large"
-                initialValues={{ username: rememberedUsername, password: '', remember: true }}
-                onFinish={onFinish}
-              >
-                <Form.Item name="username" rules={[{ required: true, message: '请输入账号' }]} style={{ marginBottom: 16 }}>
-                  <Input placeholder="账号" autoComplete="username" />
-                </Form.Item>
-                <Form.Item name="password" rules={[{ required: true, message: '请输入密码' }]} style={{ marginBottom: 4 }}>
-                  <Input.Password placeholder="密码" autoComplete="current-password" />
-                </Form.Item>
-                <div className="login-aux">
-                  <Form.Item name="remember" valuePropName="checked" noStyle>
-                    <Checkbox>记住登录</Checkbox>
+              <div id="oa-password-form" hidden={vasiEnabled && !showPassword}>
+                <Form<LoginForm>
+                  size="large"
+                  initialValues={{ username: rememberedUsername, password: '', remember: true }}
+                  onFinish={onFinish}
+                >
+                  <Form.Item name="username" rules={[{ required: true, message: '请输入账号' }]} style={{ marginBottom: 16 }}>
+                    <Input aria-label="账号" placeholder="账号" autoComplete="username" />
                   </Form.Item>
-                  <Button
-                    type="link"
-                    size="small"
-                    style={{ padding: 0, height: 'auto' }}
-                    onClick={() => message.info('请联系企业管理员重置密码')}
-                  >
-                    忘记密码？
+                  <Form.Item name="password" rules={[{ required: true, message: '请输入密码' }]} style={{ marginBottom: 4 }}>
+                    <Input.Password aria-label="密码" placeholder="密码" autoComplete="current-password" />
+                  </Form.Item>
+                  <div className="login-aux">
+                    <Form.Item name="remember" valuePropName="checked" noStyle>
+                      <Checkbox>记住账号</Checkbox>
+                    </Form.Item>
+                    <Button
+                      type="link"
+                      size="small"
+                      style={{ padding: 0, height: 'auto' }}
+                      onClick={() => message.info('请联系企业管理员重置密码')}
+                    >
+                      忘记密码？
+                    </Button>
+                  </div>
+                  <Button type={vasiEnabled ? 'default' : 'primary'} htmlType="submit" block size="large" style={{ height: 42 }} loading={loading}>
+                    登录
                   </Button>
-                </div>
-                <Button type={vasiEnabled ? 'default' : 'primary'} htmlType="submit" block size="large" style={{ height: 42 }} loading={loading}>
-                  登 录
-                </Button>
-              </Form>
+                </Form>
+              </div>
 
               {(wecomEnabled || dingtalkEnabled || feishuEnabled) && <div className="login-div">或</div>}
               {wecomEnabled && (
@@ -449,12 +363,8 @@ export default function Login() {
             </div>
           )}
 
-          <p className="login-foot">
-            © {new Date().getFullYear()} {siteName}
-            <br />
-            {icp || beian ? [icp, beian].filter(Boolean).join(' · ') : '私有化部署 · 数据安全可控'}
-          </p>
-        </div>
+        </section>
+        {(icp || beian) && <p className="login-foot">{[icp, beian].filter(Boolean).join(' · ')}</p>}
       </main>
     </div>
   )

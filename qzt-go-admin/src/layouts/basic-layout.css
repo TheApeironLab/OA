@@ -1,344 +1,261 @@
-/* ===== 全局防横向溢出:任何情况下都不允许页面级横向滚动/截断 ===== */
 html,
 body,
 #root {
-  max-width: 100vw;
+  max-width: 100%;
   overflow-x: hidden;
 }
 
-/* ===== 数字等宽工具类:金额/计数列对齐更整齐(Fira Code) ===== */
 .num {
-  font-family: 'Fira Code', 'SF Mono', 'Menlo', monospace;
+  font-family: 'Fira Code', 'SF Mono', Menlo, monospace;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.2px;
 }
 
-/* ===== 整体框架 ===== */
 .qzt-layout {
+  --qzt-page-inset: 24px;
+  display: flex;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  color: var(--ant-color-text);
+  background: var(--ant-color-bg-layout);
+}
+
+.qzt-skip-link {
+  position: absolute;
+  z-index: 13;
+  inset-block-start: 8px;
+  inset-inline-start: 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--ant-color-bg-container);
+  transform: translateY(-150%);
+}
+
+.qzt-skip-link:focus {
+  transform: none;
+}
+
+.qzt-sidebar {
+  display: flex;
+  flex: 0 0 228px;
+  min-height: 0;
+  border-inline-end: 1px solid var(--ant-color-border-secondary);
+  background: var(--ant-color-bg-container);
+}
+
+.qzt-sidebar.is-collapsed {
+  flex-basis: 65px;
+}
+
+.qzt-nav-inner,
+.qzt-workspace {
   display: flex;
   flex-direction: column;
-  width: 100%;
-  max-width: 100vw;
-  height: 100vh;
-  /* 内容若被撑破,允许横向滚动到右侧,避免"右侧截断不可达" */
-  overflow-x: auto;
-  overflow-y: hidden;
-}
-
-/* ===== 顶栏:深色导航条 ===== */
-.qzt-header {
-  height: 56px;
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 28px;
-  padding: 0 20px 0 16px;
-  background: linear-gradient(90deg, #0c1428 0%, #101d3a 60%, #12224a 100%);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 2px 8px rgba(8, 15, 35, 0.35);
-  position: relative;
-  z-index: 10;
-  overflow: hidden;
-}
-
-.qzt-logo {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex: none;
-  cursor: pointer;
-  user-select: none;
-}
-
-/* 站点信息里配置的自定义 Logo 图片(站点名称过长时由 title 的 overflow 兜底截断) */
-.qzt-logo-img {
-  height: 30px;
-  max-height: 30px;
-  width: auto;
-  max-width: 120px;
-  object-fit: contain;
-  border-radius: 4px;
-}
-
-.qzt-logo-mark {
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 14px;
-  font-weight: 700;
-  color: #fff;
-  letter-spacing: 0.5px;
-  background: linear-gradient(135deg, #3b6cff 0%, #1677ff 100%);
-  box-shadow: 0 2px 6px rgba(22, 119, 255, 0.45);
-}
-
-.qzt-logo-title {
-  font-size: 15px;
-  font-weight: 600;
-  color: #fff;
-  letter-spacing: 1px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 220px;
-}
-
-/* 业务模块页签 */
-/* 模块下拉触发器(替代平铺 Tab,模块多时省空间) */
-.qzt-module-nav {
   flex: 1;
   min-width: 0;
-  display: flex;
-  align-items: center;
-}
-.qzt-module-trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  border: none;
-  background: rgba(255, 255, 255, 0.12);
-  padding: 7px 14px;
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 600;
-  color: #fff;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background 0.2s;
-  flex: 0 0 auto;
-}
-.qzt-module-trigger:hover {
-  background: rgba(255, 255, 255, 0.2);
-}
-.qzt-module-trigger > span:nth-of-type(1) {
-  max-width: 160px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* 顶栏右侧 */
-.qzt-header-right {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: none;
-}
-
-.qzt-settings-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: transparent;
-  color: rgba(255, 255, 255, 0.75);
-  font-size: 13px;
-  padding: 5px 12px;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-.qzt-settings-btn:hover {
-  color: #fff;
-  border-color: rgba(255, 255, 255, 0.4);
-  background: rgba(255, 255, 255, 0.06);
-}
-.qzt-settings-btn.active {
-  color: #fff;
-  border-color: #3b6cff;
-  background: rgba(59, 108, 255, 0.22);
-}
-
-.qzt-header-divider {
-  width: 1px;
-  height: 20px;
-  background: rgba(255, 255, 255, 0.14);
-  margin: 0 6px;
-}
-
-.qzt-user {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-  padding: 4px 6px;
-  border-radius: 8px;
-  color: rgba(255, 255, 255, 0.85);
-  font-size: 13px;
-  transition: background 0.2s;
-}
-.qzt-user:hover {
-  background: rgba(255, 255, 255, 0.08);
-}
-
-/* 顶栏右侧图标按钮(通知/设置) */
-.qzt-header-right .qzt-header-icon {
-  color: rgba(255, 255, 255, 0.75);
-  font-size: 16px;
-}
-.qzt-header-right .qzt-header-icon:hover {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.08);
-}
-.qzt-header-right .ant-badge {
-  color: inherit;
-}
-
-/* ===== 主体:侧栏 + 内容 ===== */
-.qzt-body {
-  display: flex;
-  flex: 1;
   min-height: 0;
 }
 
-/* 第一列:图标菜单列 */
-.qzt-side-primary {
-  flex: none;
-  width: 84px;
-  background: #f2f4f9;
-  border-right: 1px solid #e6e9f2;
-  padding: 10px 8px;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-/* 无分组时退化为宽单列 */
-.qzt-side-primary.wide {
-  width: 200px;
+.qzt-nav-inner {
+  background: var(--ant-color-bg-container);
 }
 
-.qzt-side-item {
-  border: none;
-  background: transparent;
+.qzt-brand {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 5px;
-  padding: 10px 4px;
-  border-radius: 10px;
-  font-size: 12px;
-  line-height: 1.2;
-  color: #5a6376;
-  cursor: pointer;
-  transition: background 0.18s, color 0.18s, box-shadow 0.18s;
-}
-.qzt-side-item .anticon {
-  font-size: 17px;
-}
-.qzt-side-item:hover {
-  background: #fff;
-  color: #1f2733;
-}
-.qzt-side-item.active {
-  background: #fff;
-  color: #1677ff;
-  font-weight: 600;
-  box-shadow: 0 1px 4px rgba(16, 24, 40, 0.08);
-}
-.qzt-side-item.leaf-active {
-  color: #1677ff;
-}
-
-/* 宽单列模式:横向排布 */
-.qzt-side-primary.wide .qzt-side-item {
-  flex-direction: row;
-  justify-content: flex-start;
   gap: 10px;
-  padding: 9px 14px;
-  font-size: 13px;
-}
-.qzt-side-primary.wide .qzt-side-item .anticon {
-  font-size: 15px;
-}
-
-/* 第二列:分组下的页面列表 */
-.qzt-side-secondary {
+  height: 60px;
   flex: none;
-  width: 172px;
-  background: #fff;
-  border-right: 1px solid #e6e9f2;
-  padding: 14px 10px;
-  overflow-y: auto;
-  animation: qzt-slide-in 0.18s ease;
-}
-@keyframes qzt-slide-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+  padding: 0 16px;
+  color: var(--ant-color-text);
+  text-decoration: none;
 }
 
-.qzt-side-group-title {
-  font-size: 12px;
-  color: #9aa3b5;
-  padding: 0 12px 8px;
-  margin-bottom: 6px;
-  border-bottom: 1px solid #f0f2f7;
-  letter-spacing: 0.5px;
+.qzt-brand:hover {
+  color: var(--ant-color-primary);
 }
 
-.qzt-side-leaf {
-  display: block;
+.qzt-brand-logo,
+.qzt-brand-mark {
+  height: 30px;
+  width: 30px;
+  flex: none;
+}
+
+.qzt-brand-logo {
+  object-fit: contain;
+}
+
+.qzt-brand-mark {
+  display: inline-grid;
+  place-items: center;
+  border-radius: 7px;
+  background: var(--ant-color-primary);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.qzt-brand-title,
+.qzt-account > span:last-child,
+.qzt-mobile-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qzt-brand-title {
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.qzt-nav-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 4px 4px 12px;
+}
+
+.qzt-nav-scroll .ant-menu {
+  border-inline-end: 0 !important;
+}
+
+.qzt-nav-scroll .ant-menu-inline-collapsed {
   width: 100%;
-  text-align: left;
-  border: none;
-  background: transparent;
-  padding: 9px 12px;
-  margin-bottom: 2px;
-  border-radius: 8px;
-  font-size: 13px;
-  color: #3a4356;
-  cursor: pointer;
-  transition: background 0.18s, color 0.18s;
 }
-.qzt-side-leaf:hover {
-  background: #f4f6fb;
-  color: #1f2733;
+
+.qzt-nav-scroll .ant-menu-inline-collapsed > .ant-menu-item,
+.qzt-nav-scroll .ant-menu-inline-collapsed > .ant-menu-submenu > .ant-menu-submenu-title {
+  padding-inline: calc(50% - 12px);
 }
-.qzt-side-leaf.active {
-  background: rgba(22, 119, 255, 0.09);
-  color: #1677ff;
+
+.qzt-nav-scroll .ant-menu-item-selected {
   font-weight: 600;
 }
 
-/* 内容区 */
+.qzt-nav-account {
+  padding: 10px 12px;
+  border-block-start: 1px solid var(--ant-color-border-secondary);
+}
+
+.qzt-account {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 5px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+  color: var(--ant-color-text);
+  text-align: start;
+  font: inherit;
+}
+
+.qzt-account-avatar.ant-avatar {
+  flex: none;
+  color: var(--ant-color-primary-text);
+  background: var(--ant-color-primary-bg);
+  font-weight: 650;
+}
+
+.qzt-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  height: 48px;
+  flex: none;
+  background: var(--ant-color-bg-container);
+  border-block-end: 1px solid var(--ant-color-border-secondary);
+}
+
+.qzt-header-right {
+  margin-inline-start: auto;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+
+.qzt-header-icon-btn,
+.qzt-header-right .qzt-header-icon {
+  color: var(--ant-color-text-secondary);
+  font-size: 16px;
+}
+
+.qzt-header-icon-btn {
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex: none;
+}
+
+.qzt-header-icon-btn:hover,
+.qzt-account:hover {
+  background: var(--ant-color-fill-quaternary);
+  color: var(--ant-color-text);
+}
+
+.qzt-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ant-color-text-tertiary);
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.qzt-breadcrumb a {
+  color: var(--ant-color-text-secondary);
+}
+
+.qzt-breadcrumb [aria-current='page'] {
+  font-weight: 600;
+  color: var(--ant-color-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .qzt-content {
   flex: 1;
   min-width: 0;
+  min-height: 0;
   overflow: auto;
-  background: #f5f7fb;
-  padding: 16px;
+  padding: var(--qzt-page-inset);
 }
 
-/* ── 多 Tab 模式(布局设置可开关):内容区顶部 Tab 栏 + keep-alive 面板 ── */
 .qzt-content.with-tabs {
   display: flex;
   flex-direction: column;
   padding: 0;
-  overflow: hidden; /* 滚动下放到每个面板,独立保留各 Tab 的滚动位置 */
+  overflow: hidden;
 }
 
 .qzt-tabbar {
   flex: none;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  background: #fff;
-  border-bottom: 1px solid #e6e9f2;
+  gap: 4px;
+  padding: 4px 12px;
+  background: var(--ant-color-bg-container);
+  border-block-end: 1px solid var(--ant-color-border-secondary);
   overflow-x: auto;
   scrollbar-width: thin;
 }
-.qzt-tabbar::-webkit-scrollbar {
-  height: 4px;
-}
-.qzt-tabbar::-webkit-scrollbar-thumb {
-  background: #d5dae6;
-  border-radius: 2px;
+
+.qzt-tabbar:has(> :only-child) {
+  display: none;
 }
 
 .qzt-tab {
@@ -347,239 +264,93 @@ body,
   align-items: center;
   gap: 6px;
   height: 28px;
-  padding: 0 10px;
-  border-radius: 6px;
-  font-size: 13px;
-  color: #5a6376;
+  padding: 0 8px;
+  border-radius: 5px;
+  font-size: 12px;
+  color: var(--ant-color-text-secondary);
   cursor: pointer;
-  user-select: none;
   white-space: nowrap;
-  transition: background 0.18s, color 0.18s;
 }
-.qzt-tab:hover {
-  background: #f4f6fb;
-  color: #1f2733;
+
+.qzt-tab:hover,
+.qzt-tab-close:hover {
+  background: var(--ant-color-fill-quaternary);
+  color: var(--ant-color-text);
 }
+
 .qzt-tab.active {
-  background: rgba(22, 119, 255, 0.09);
-  color: #1677ff;
+  background: var(--ant-color-primary-bg);
+  color: var(--ant-color-primary-text);
   font-weight: 600;
 }
+
 .qzt-tab-title {
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 160px;
 }
+
 .qzt-tab-close {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  display: grid;
+  place-items: center;
   width: 16px;
   height: 16px;
   border-radius: 4px;
   font-size: 10px;
-  color: #9aa3b5;
-  opacity: 0;
-  transition: opacity 0.15s;
-}
-.qzt-tab:hover .qzt-tab-close,
-.qzt-tab.active .qzt-tab-close {
-  opacity: 1;
-}
-.qzt-tab-close:hover {
-  background: rgba(0, 0, 0, 0.08);
-  color: #1f2733;
+  color: var(--ant-color-text-secondary);
 }
 
-/* keep-alive 面板:非激活面板由内联样式 display:none 隐藏,DOM 常驻 */
 .qzt-tabpane {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 16px;
+  padding: var(--qzt-page-inset);
 }
 
-/* ===== 深色模式适配(由设置里的「深色模式」开启,App.tsx 给 body 挂 qzt-theme-dark) ===== */
-body.qzt-theme-dark .qzt-side-primary {
-  background: #1f1f1f;
-  border-right-color: #303030;
-}
-body.qzt-theme-dark .qzt-side-item {
-  color: rgba(255, 255, 255, 0.65);
-}
-body.qzt-theme-dark .qzt-side-item:hover {
-  background: #2a2a2a;
-  color: #fff;
-}
-body.qzt-theme-dark .qzt-side-item.active {
-  background: #2a2a2a;
-  color: #5a7cff;
-  box-shadow: none;
-}
-body.qzt-theme-dark .qzt-side-secondary {
-  background: #161616;
-  border-right-color: #303030;
-}
-body.qzt-theme-dark .qzt-side-group-title {
-  color: rgba(255, 255, 255, 0.45);
-  border-bottom-color: #303030;
-}
-body.qzt-theme-dark .qzt-side-leaf {
-  color: rgba(255, 255, 255, 0.78);
-}
-body.qzt-theme-dark .qzt-side-leaf:hover {
-  background: #262626;
-  color: #fff;
-}
-body.qzt-theme-dark .qzt-side-leaf.active {
-  background: rgba(90, 124, 255, 0.18);
-  color: #5a7cff;
-}
-body.qzt-theme-dark .qzt-content {
-  background: #141414;
-}
-body.qzt-theme-dark .qzt-tabbar {
-  background: #1f1f1f;
-  border-bottom-color: #303030;
-}
-body.qzt-theme-dark .qzt-tab {
-  color: rgba(255, 255, 255, 0.65);
-}
-body.qzt-theme-dark .qzt-tab:hover {
-  background: #2a2a2a;
-  color: #fff;
-}
-body.qzt-theme-dark .qzt-tab.active {
-  background: rgba(90, 124, 255, 0.18);
-  color: #5a7cff;
-}
-body.qzt-theme-dark .qzt-tab-close {
-  color: rgba(255, 255, 255, 0.45);
-}
-body.qzt-theme-dark .qzt-tab-close:hover {
-  background: #3a3a3a;
-  color: #fff;
+.qzt-content .ant-pro-table-list-toolbar-title {
+  font-weight: 650;
 }
 
-/* ===== 色弱模式(由设置里的「色弱模式」开启,App.tsx 给 body 挂 qzt-theme-weak) ===== */
+.qzt-layout.is-fullscreen .qzt-header,
+.qzt-layout.is-fullscreen .qzt-tabbar {
+  display: none;
+}
+
+.qzt-exit-fullscreen {
+  position: absolute;
+  z-index: 12;
+  top: 7px;
+  inset-inline-end: 7px;
+}
+
 body.qzt-theme-weak {
   filter: invert(80%);
 }
-/* 图片反转回来,避免内容失真 */
+
 body.qzt-theme-weak img {
   filter: invert(100%);
 }
 
-/* ── 关于系统弹窗:联系方式(取自「系统设置-站点信息」,字段全空时整段隐藏) ── */
 .about-contact {
-  display: flex;
-  flex-direction: column;
+  display: grid;
   gap: 8px;
-  font-size: 13px;
-  color: #595959;
+  color: var(--ant-color-text-secondary);
 }
 
 .about-contact-item {
   display: flex;
   align-items: center;
   gap: 8px;
-  line-height: 20px;
-}
-
-.about-contact-item .anticon {
-  font-size: 14px;
-  flex-shrink: 0;
 }
 
 .about-contact-item .k {
   width: 60px;
-  color: #8c8c8c;
-  flex-shrink: 0;
+  color: var(--ant-color-text-tertiary);
 }
 
-/* ── 面包屑:内容区顶部左侧当前页面导航链(模块/分组/页面 可逐级点击) ── */
-.qzt-breadcrumb {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: none;
-  min-width: 0;
-  overflow: hidden;
-}
-/* 多Tab布局:面包屑行在 Tab 栏与面板之间,左右对齐面板 16px 内边距 */
-.qzt-content.with-tabs .qzt-breadcrumb {
-  padding: 8px 16px 0;
-}
-/* 非多Tab布局:内容区自带 16px padding,面包屑行只补下间距 */
-.qzt-content:not(.with-tabs) .qzt-breadcrumb {
-  padding: 0 0 4px;
-}
-.qzt-bc-item {
-  border: none;
-  background: none;
-  padding: 2px 4px;
-  font-size: 13px;
-  color: var(--qzt-text-secondary, #8c8c8c);
-  cursor: pointer;
-  white-space: nowrap;
-  border-radius: 4px;
-  transition: color 0.2s;
-}
-button.qzt-bc-item:hover {
-  color: var(--ant-color-primary, #1677ff);
-  background: rgba(22, 119, 255, 0.06);
-}
-.qzt-bc-item.current {
-  color: var(--qzt-text-strong, #262626);
-  font-weight: 600;
-  cursor: default;
-}
-.qzt-bc-sep {
-  color: rgba(0, 0, 0, 0.25);
-  font-size: 12px;
-}
-body.qzt-theme-dark .qzt-bc-sep {
-  color: rgba(255, 255, 255, 0.25);
-}
-body.qzt-theme-dark .qzt-bc-item {
-  color: rgba(255, 255, 255, 0.55);
-}
-body.qzt-theme-dark button.qzt-bc-item:hover {
-  color: #fff;
-}
-body.qzt-theme-dark .qzt-bc-item.current {
-  color: rgba(255, 255, 255, 0.9);
-}
-
-/* ── 顶栏图标按钮(内容全屏等) ── */
-.qzt-header-icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border: none;
-  background: none;
-  border-radius: 6px;
-  font-size: 16px;
-  color: inherit;
-  cursor: pointer;
-  transition: background 0.2s;
-}
-.qzt-header-icon-btn:hover {
-  background: rgba(0, 0, 0, 0.06);
-}
-body.qzt-theme-dark .qzt-header-icon-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
-}
-
-/* ── 内容全屏:隐藏顶栏/侧栏/Tab 栏,内容独占(按钮切回/Esc 退出) ── */
-.qzt-layout.is-fullscreen .qzt-header,
-.qzt-layout.is-fullscreen .qzt-side-primary,
-.qzt-layout.is-fullscreen .qzt-side-secondary,
-.qzt-layout.is-fullscreen .qzt-tabbar {
-  display: none !important;
-}
-.qzt-layout.is-fullscreen .qzt-body {
-  padding: 0;
+@media (max-width: 767px) {
+  .qzt-layout { --qzt-page-inset: 14px; }
+  .qzt-header { padding-inline: 8px; }
+  .qzt-header-right { gap: 1px; }
+  .qzt-breadcrumb { gap: 5px; }
 }

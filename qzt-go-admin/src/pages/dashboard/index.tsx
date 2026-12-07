@@ -16,7 +16,7 @@ import {
   Tag,
   Typography,
 } from 'antd'
-import { UserOutlined } from '@ant-design/icons'
+import { ArrowRightOutlined, AuditOutlined, CheckSquareOutlined, MailOutlined, SendOutlined, UserOutlined } from '@ant-design/icons'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../../stores/auth'
 
@@ -45,6 +45,8 @@ import type {
   DashboardFunnelPoint,
   DashboardTrendPoint,
 } from '../../types/dashboard'
+
+import './dashboard.css'
 
 // 金额字段后端以字符串(decimal)返回
 const toAmount = (value?: string) => Number(value) || 0
@@ -100,13 +102,14 @@ interface SectionCardProps {
   loading: boolean
   failed: boolean
   empty?: boolean
+  emptyText?: string
   extra?: ReactNode
   children: ReactNode
 }
 
-function SectionCard({ title, loading, failed, empty, extra, children }: SectionCardProps) {
+function SectionCard({ title, loading, failed, empty, emptyText = '暂无数据', extra, children }: SectionCardProps) {
   return (
-    <Card title={title} extra={extra}>
+    <Card title={title} extra={extra} className="oa-workbench-section">
       {loading ? (
         <div style={{ padding: '48px 0', textAlign: 'center' }}>
           <Spin />
@@ -114,7 +117,7 @@ function SectionCard({ title, loading, failed, empty, extra, children }: Section
       ) : failed ? (
         <Typography.Text type="secondary">加载失败,请稍后重试</Typography.Text>
       ) : empty ? (
-        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无数据" />
+        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={emptyText} />
       ) : (
         children
       )}
@@ -139,8 +142,8 @@ export default function Dashboard() {
   const todos = useSectionData(() => listMyTodos({ page: 1, page_size: 5 }))
   // 「今日跟进」:只统计本人待办计划;公海线索数复用线索公海页的同一接口,
   // 只在有线索公海菜单时才取(受角色权限约束,数字与公海页一致)
-  const follow = useSectionData(getFollowTodos)
   const showFollowLink = menuHasPath(menus, '/crm/follow')
+  const follow = useSectionData(() => showFollowLink ? getFollowTodos() : Promise.resolve(null))
   const leadPool = useSectionData(() =>
     menuHasPath(menus, '/crm/lead-sea')
       ? listLeads({ page: 1, page_size: 1, pool_filter: 'PUBLIC' }).then((r) => r.total)
@@ -194,15 +197,185 @@ export default function Dashboard() {
   const showApprovalLink = menuHasPath(menus, '/approval/todo')
   const showMessageLink = menuHasPath(menus, '/oa/message')
 
+  const shortcuts = [
+    { path: '/approval/todo', label: '待我审批', icon: <CheckSquareOutlined />, count: todos.data?.total },
+    { path: '/approval/mine', label: '我发起的', icon: <SendOutlined /> },
+    { path: '/oa/expense', label: '报销管理', icon: <AuditOutlined /> },
+    { path: '/oa/message', label: '站内信', icon: <MailOutlined />, count: unread.data?.unread_count },
+  ].filter(({ path }) => menuHasPath(menus, path))
+
   return (
-    <div>
+    <div className="oa-workbench">
+      <header className="oa-workbench-heading">
+        <h1>工作台</h1>
+        <time>{new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' }).format(new Date())}</time>
+      </header>
+      {shortcuts.length > 0 && (
+        <nav className="oa-workbench-links" aria-label="常用入口">
+          {shortcuts.map(({ path, label, icon, count }) => (
+            <Link key={path} to={path} className="oa-workbench-link">
+              <span className="oa-workbench-link-icon" aria-hidden="true">{icon}</span>
+              {label}
+              <span className="oa-workbench-link-tail">
+                {count === undefined ? <ArrowRightOutlined aria-hidden="true" /> : count}
+              </span>
+            </Link>
+          ))}
+        </nav>
+      )}
       <Row gutter={[16, 16]}>
-        {/* 左侧:个人信息 + 日历 */}
-        <Col xs={24} lg={8}>
+        <Col xs={24} lg={16} className="oa-workbench-main">
+          <SectionCard
+            title="我的审批待办"
+            loading={todos.loading}
+            failed={todos.failed}
+            empty={todoList.length === 0}
+            emptyText="暂无待审批事项"
+            extra={showApprovalLink ? <Link to="/approval/todo">查看全部</Link> : undefined}
+          >
+            <List
+              size="small"
+              dataSource={todoList}
+              renderItem={(item) => (
+                <List.Item>
+                  <List.Item.Meta
+                    title={`${item.instance?.type ?? '审批'} #${item.instance_id}`}
+                    description={formatTime(item.created_at)}
+                  />
+                </List.Item>
+              )}
+            />
+          </SectionCard>
+
+          <div style={{ marginTop: 16 }}>
+            <SectionCard
+              title="公告"
+              loading={notices.loading}
+              failed={notices.failed}
+              empty={noticeList.length === 0}
+              emptyText="暂无公告"
+            >
+              <List
+                size="small"
+                dataSource={noticeList}
+                renderItem={(item) => (
+                  <List.Item>
+                    <List.Item.Meta
+                      title={
+                        <Space size={8}>
+                          <Tag>{NOTICE_TYPE_LABELS[item.type] ?? '公告'}</Tag>
+                          {item.title}
+                        </Space>
+                      }
+                      description={formatTime(item.publish_time)}
+                    />
+                  </List.Item>
+                )}
+              />
+            </SectionCard>
+          </div>
+
+          <div style={{ marginTop: 16 }}>
+            <SectionCard
+              title={
+                <Space size={8}>
+                  未读消息
+                  {unreadCount > 0 && <Badge count={unreadCount} size="small" />}
+                </Space>
+              }
+              loading={inbox.loading}
+              failed={inbox.failed}
+              empty={inboxList.length === 0}
+              emptyText="暂无未读消息"
+              extra={showMessageLink ? <Link to="/oa/message">查看全部</Link> : undefined}
+            >
+              <List
+                size="small"
+                dataSource={inboxList}
+                renderItem={(item) => (
+                  <List.Item>
+                    <List.Item.Meta
+                      title={
+                        <span style={{ fontWeight: item.is_read === 0 ? 600 : 400 }}>
+                          {item.title}
+                        </span>
+                      }
+                      description={formatTime(item.created_at)}
+                    />
+                  </List.Item>
+                )}
+              />
+            </SectionCard>
+          </div>
+          {showFollowLink && !follow.failed && (
+            <div className="oa-workbench-follow">
+              <SectionCard
+                title="今日跟进"
+                loading={follow.loading}
+                failed={follow.failed}
+                extra={
+                  <Space size={12}>
+                    {leadPool.data != null && <Link to="/crm/lead-sea">公海线索 {leadPool.data}</Link>}
+                    <Link to="/crm/follow">查看全部</Link>
+                  </Space>
+                }
+              >
+                {follow.data && (
+                  <>
+                    <Row gutter={16}>
+                      <Col span={8}>
+                        <Statistic title="今日到期" value={follow.data.today} />
+                      </Col>
+                      <Col span={8}>
+                        <Statistic
+                          title="已逾期"
+                          value={follow.data.overdue}
+                          valueStyle={follow.data.overdue > 0 ? { color: 'var(--ant-color-error)' } : undefined}
+                        />
+                      </Col>
+                      <Col span={8}>
+                        <Statistic title="之后待办" value={follow.data.upcoming} />
+                      </Col>
+                    </Row>
+                    {follow.data.list.length > 0 ? (
+                      <List
+                        size="small"
+                        dataSource={follow.data.list}
+                        renderItem={(item) => (
+                          <List.Item
+                            style={{ cursor: 'pointer', padding: '6px 0' }}
+                            onClick={() => navigate('/crm/follow')}
+                          >
+                            <List.Item.Meta
+                              avatar={
+                                <Tag color={item.due === 'overdue' ? 'red' : 'blue'}>
+                                  {item.due === 'overdue' ? '逾期' : '今天'}
+                                </Tag>
+                              }
+                              title={
+                                <span style={{ fontSize: 13, fontWeight: item.due === 'overdue' ? 600 : 400 }}>
+                                  {item.content}
+                                </span>
+                              }
+                              description={`${followSubject(item)} · ${formatTime(item.plan_time)}`}
+                            />
+                          </List.Item>
+                        )}
+                      />
+                    ) : (
+                      <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="今天没有到期的跟进" />
+                    )}
+                  </>
+                )}
+              </SectionCard>
+            </div>
+          )}
+        </Col>
+        <Col xs={24} lg={8} className="oa-workbench-side">
           <Card>
             <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
               <Avatar
-                size={64}
+                size={42}
                 src={profile?.avatar || undefined}
                 icon={<UserOutlined />}
               >
@@ -259,155 +432,6 @@ export default function Dashboard() {
           </Card>
         </Col>
 
-        {/* 右侧:审批待办 / 公告 / 未读消息 */}
-        <Col xs={24} lg={16}>
-          {/* 今日跟进:每天打开先看今天该做什么,已逾期的排最前 */}
-          {!follow.failed && (
-            <SectionCard
-              title="今日跟进"
-              loading={follow.loading}
-              failed={follow.failed}
-              extra={
-                (leadPool.data != null || showFollowLink) && (
-                  <Space size={12}>
-                    {leadPool.data != null && <Link to="/crm/lead-sea">公海线索 {leadPool.data}</Link>}
-                    {showFollowLink && <Link to="/crm/follow">查看全部</Link>}
-                  </Space>
-                )
-              }
-            >
-              {follow.data && (
-                <>
-                  <Row gutter={16}>
-                    <Col span={8}>
-                      <Statistic title="今日到期" value={follow.data.today} />
-                    </Col>
-                    <Col span={8}>
-                      <Statistic
-                        title="已逾期"
-                        value={follow.data.overdue}
-                        valueStyle={follow.data.overdue > 0 ? { color: 'var(--ant-color-error)' } : undefined}
-                      />
-                    </Col>
-                    <Col span={8}>
-                      <Statistic title="之后待办" value={follow.data.upcoming} />
-                    </Col>
-                  </Row>
-                  {follow.data.list.length > 0 ? (
-                    <List
-                      size="small"
-                      dataSource={follow.data.list}
-                      renderItem={(item) => (
-                        <List.Item
-                          style={{ cursor: showFollowLink ? 'pointer' : 'default', padding: '6px 0' }}
-                          onClick={() => showFollowLink && navigate('/crm/follow')}
-                        >
-                          <List.Item.Meta
-                            avatar={
-                              <Tag color={item.due === 'overdue' ? 'red' : 'blue'}>
-                                {item.due === 'overdue' ? '逾期' : '今天'}
-                              </Tag>
-                            }
-                            title={
-                              <span style={{ fontSize: 13, fontWeight: item.due === 'overdue' ? 600 : 400 }}>
-                                {item.content}
-                              </span>
-                            }
-                            description={`${followSubject(item)} · ${formatTime(item.plan_time)}`}
-                          />
-                        </List.Item>
-                      )}
-                    />
-                  ) : (
-                    <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="今天没有到期的跟进" />
-                  )}
-                </>
-              )}
-            </SectionCard>
-          )}
-
-          <div style={{ marginTop: 16 }}>
-          <SectionCard
-            title="我的审批待办"
-            loading={todos.loading}
-            failed={todos.failed}
-            empty={todoList.length === 0}
-            extra={showApprovalLink ? <Link to="/approval/todo">查看全部</Link> : undefined}
-          >
-            <List
-              size="small"
-              dataSource={todoList}
-              renderItem={(item) => (
-                <List.Item>
-                  <List.Item.Meta
-                    title={`${item.instance?.type ?? '审批'} #${item.instance_id}`}
-                    description={formatTime(item.created_at)}
-                  />
-                </List.Item>
-              )}
-            />
-          </SectionCard>
-          </div>
-
-          <div style={{ marginTop: 16 }}>
-            <SectionCard
-              title="公告"
-              loading={notices.loading}
-              failed={notices.failed}
-              empty={noticeList.length === 0}
-            >
-              <List
-                size="small"
-                dataSource={noticeList}
-                renderItem={(item) => (
-                  <List.Item>
-                    <List.Item.Meta
-                      title={
-                        <Space size={8}>
-                          <Tag>{NOTICE_TYPE_LABELS[item.type] ?? '公告'}</Tag>
-                          {item.title}
-                        </Space>
-                      }
-                      description={formatTime(item.publish_time)}
-                    />
-                  </List.Item>
-                )}
-              />
-            </SectionCard>
-          </div>
-
-          <div style={{ marginTop: 16 }}>
-            <SectionCard
-              title={
-                <Space size={8}>
-                  未读消息
-                  {unreadCount > 0 && <Badge count={unreadCount} size="small" />}
-                </Space>
-              }
-              loading={inbox.loading}
-              failed={inbox.failed}
-              empty={inboxList.length === 0}
-              extra={showMessageLink ? <Link to="/enterprise/message">查看全部</Link> : undefined}
-            >
-              <List
-                size="small"
-                dataSource={inboxList}
-                renderItem={(item) => (
-                  <List.Item>
-                    <List.Item.Meta
-                      title={
-                        <span style={{ fontWeight: item.is_read === 0 ? 600 : 400 }}>
-                          {item.title}
-                        </span>
-                      }
-                      description={formatTime(item.created_at)}
-                    />
-                  </List.Item>
-                )}
-              />
-            </SectionCard>
-          </div>
-        </Col>
       </Row>
 
       {/* 核心 KPI:4 个突出展示的大卡片 */}
