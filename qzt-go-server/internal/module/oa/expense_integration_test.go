@@ -1,6 +1,6 @@
 //go:build integration
 
-// oa 报销单端到端集成测试:登录 → 创建 → 查询 → 列表 → 标记打款 → 删除 → 删除后查空。
+// oa 报销单端到端集成测试:登录、草稿 CRUD、拒绝未审批的付款。
 // 前置:qztgo_test 库已建 oa_expense / oa_expense_item 表并灌入 sys_user 种子(admin/admin123)。
 // 运行:go test -tags=integration -v -run TestExpenseCRUD ./internal/module/oa/
 package oa_test
@@ -49,19 +49,15 @@ func TestExpenseCRUD(t *testing.T) {
 	env = testutil.DoJSON(t, baseURL, http.MethodGet, "/oa/expenses/"+strconv.FormatUint(uint64(id), 10), token, nil)
 	testutil.AssertOK(t, env)
 	got := struct {
-		Title       string `json:"title"`
-		ExpenseType string `json:"expense_type"`
-		Amount      string `json:"amount"`
-		ExpenseNo   string `json:"expense_no"`
+		Expense struct {
+			Title     string `json:"title"`
+			ExpenseNo string `json:"expense_no"`
+		} `json:"expense"`
 	}{}
 	testutil.UnmarshalData(t, env, &got)
-	if got.Title != "集成测试-差旅报销" {
-		t.Errorf("title 回读不符: got=%q", got.Title)
+	if got.Expense.Title != "集成测试-差旅报销" || got.Expense.ExpenseNo == "" {
+		t.Fatalf("详情回填异常: %+v", got)
 	}
-	if got.ExpenseNo == "" {
-		t.Error("expense_no 应由 numbergen 自动生成,实际为空")
-	}
-	t.Logf("✅ 单条查询OK,单号=%s 金额=%s", got.ExpenseNo, got.Amount)
 
 	// 3. 列表查询,至少能查到刚建的这条
 	env = testutil.DoJSON(t, baseURL, http.MethodGet, "/oa/expenses?page=1&page_size=10", token, nil)
@@ -71,11 +67,9 @@ func TestExpenseCRUD(t *testing.T) {
 	}
 	t.Logf("✅ 列表查询OK,total=%d", pd.Total)
 
-	// 4. 标记已打款
+	// 4. 草稿不可登记付款，付款接口同时要求付款日期和凭证号码。
 	env = testutil.DoJSON(t, baseURL, http.MethodPost, "/oa/expenses/"+strconv.FormatUint(uint64(id), 10)+"/mark-paid", token, nil)
-	testutil.AssertOK(t, env)
-	t.Log("✅ 标记已打款OK")
-
+	testutil.AssertError(t, env, "付款日期")
 	// 5. 删除(软删除)
 	env = testutil.DoJSON(t, baseURL, http.MethodDelete, "/oa/expenses/"+strconv.FormatUint(uint64(id), 10), token, nil)
 	testutil.AssertOK(t, env)

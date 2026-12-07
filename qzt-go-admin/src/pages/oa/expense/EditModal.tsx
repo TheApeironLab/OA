@@ -1,16 +1,17 @@
 import { useEffect } from 'react'
-import { App, Button, Col, DatePicker, Form, Input, InputNumber, Popconfirm, Table } from 'antd'
+import { App, Button, Col, DatePicker, Form, Input, InputNumber, Popconfirm, Select, Table } from 'antd'
 import { ModalForm, ProForm, ProFormText, ProFormTextArea } from '@ant-design/pro-components'
-import DictSelect from '../../../components/DictSelect'
 import { createExpense, getExpense, updateExpense } from '../../../services/oa'
 import type { OaExpenseItem } from '../../../types/oa'
 import dayjs from 'dayjs'
+
+const expenseCategories = [{ value: 'OFFICE', label: '办公用品' }, { value: 'COMMUNICATION', label: '通讯费' }, { value: 'TRANSPORT', label: '市内交通' }]
 
 interface EditModalProps {
   open: boolean
   editingId: number | null
   onOpenChange: (open: boolean) => void
-  onSuccess: () => void
+  onSuccess: (id: number) => void
 }
 
 interface FormValues {
@@ -59,7 +60,7 @@ export default function ExpenseEditModal({ open, editingId, onOpenChange, onSucc
     const items = (values.items || []).map((it) => ({
       item_type: it.item_type || '',
       amount: String(it.amount || '0'),
-      occur_date: it.occur_date || null,
+      occur_date: it.occur_date ? dayjs(it.occur_date).format('YYYY-MM-DD') : null,
       invoice_no: it.invoice_no || '',
       remark: it.remark || '',
     }))
@@ -82,14 +83,15 @@ export default function ExpenseEditModal({ open, editingId, onOpenChange, onSucc
       description: values.description || '',
       items,
     }
+    let savedId = editingId
     if (editingId) {
       await updateExpense(editingId, payload)
       message.success('已更新')
     } else {
-      await createExpense(payload)
-      message.success('已创建')
+      savedId = (await createExpense(payload)).id
+      message.success('草稿已创建，请上传凭证后提交')
     }
-    onSuccess()
+    if (savedId) onSuccess(savedId)
     return true
   }
 
@@ -102,7 +104,7 @@ export default function ExpenseEditModal({ open, editingId, onOpenChange, onSucc
         <Input
           value={form.getFieldValue(['items', idx, 'item_type'])}
           onChange={(e) => updateItemField(form, idx, 'item_type', e.target.value)}
-          placeholder="如 机票/酒店"
+          placeholder="费用名称"
           size="small"
         />
       ),
@@ -198,7 +200,7 @@ export default function ExpenseEditModal({ open, editingId, onOpenChange, onSucc
       />
       <Col span={12}>
         <ProForm.Item name="expense_type" label="费用类型" rules={[{ required: true, message: '请选择' }]}>
-          <DictSelect code="EXPENSE_TYPE" placeholder="选择费用类型" />
+          <Select options={expenseCategories} placeholder="选择费用类型" />
         </ProForm.Item>
       </Col>
       <Col span={12}>

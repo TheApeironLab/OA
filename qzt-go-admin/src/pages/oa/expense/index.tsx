@@ -4,15 +4,22 @@ import { PlusOutlined } from '@ant-design/icons'
 import { ProTable, type ActionType, type ProColumns } from '@ant-design/pro-components'
 import Auth from '../../../components/Auth'
 import DictSelect, { DictTag } from '../../../components/DictSelect'
-import { deleteExpense, listExpenses, markExpensePaid, submitExpenseApproval } from '../../../services/oa'
+import { deleteExpense, listExpenses, submitExpenseApproval } from '../../../services/oa'
 import { APPROVAL_STATUS_MAP, APPROVAL_STATUS_OPTIONS, type OaExpense, canResubmitApproval} from '../../../types/oa'
 import ExpenseEditModal from './EditModal'
+import ExpensePaymentModal from './PaymentModal'
+import OfficeSubmitButton from '../../../components/OfficeSubmitButton'
+import { useAuthStore } from '../../../stores/auth'
 import ExpenseDetailDrawer from './DetailDrawer'
 import ApprovalFlowSetup from '../../../components/ApprovalFlowSetup'
 import { pageIndexColumn } from '../../../components/IndexTag'
 
 export default function ExpensePage() {
   const { message } = App.useApp()
+  const profile = useAuthStore((s) => s.profile)
+  const cashier = profile?.roles?.some((r) => r.code === 'oa_cashier' && r.status === 1)
+  const [payment, setPayment] = useState<OaExpense | null>(null)
+  const [awaitingPayment, setAwaitingPayment] = useState(false)
   const actionRef = useRef<ActionType>(null)
   const [editOpen, setEditOpen] = useState(false)
   const [editingId, setEditingId] = useState<number | null>(null)
@@ -46,12 +53,6 @@ export default function ExpensePage() {
     actionRef.current?.reload()
   }
 
-  const handleMarkPaid = async (id: number) => {
-    await markExpensePaid(id)
-    message.success('已标记打款')
-    actionRef.current?.reload()
-  }
-
   const columns: ProColumns<OaExpense>[] = [
     pageIndexColumn(actionRef, { width: 60 }),
     {
@@ -69,7 +70,7 @@ export default function ExpensePage() {
       title: '费用类型',
       dataIndex: 'expense_type',
       width: 100,
-      renderFormItem: () => <Select options={[...APPROVAL_STATUS_OPTIONS]} placeholder="全部" allowClear />,
+      renderFormItem: () => <DictSelect code="EXPENSE_TYPE" placeholder="全部" />,
       render: (_, r) => <DictTag code="EXPENSE_TYPE" value={r.expense_type} />,
     },
     {
@@ -83,7 +84,7 @@ export default function ExpensePage() {
       title: '审批状态',
       dataIndex: 'approval_status',
       width: 100,
-      renderFormItem: () => <DictSelect code="EXPENSE_TYPE" placeholder="全部" />,
+      renderFormItem: () => <Select options={[...APPROVAL_STATUS_OPTIONS]} placeholder="全部" allowClear />,
       render: (_, r) => {
         const s = APPROVAL_STATUS_MAP[r.approval_status] ?? APPROVAL_STATUS_MAP.NONE
         return <Tag color={s.color}>{s.text}</Tag>
@@ -105,40 +106,21 @@ export default function ExpensePage() {
       fixed: 'right',
       render: (_, record) => (
         <Space>
-          {canResubmitApproval(record.approval_status) && (
-            <Popconfirm
-              title="提交审批?"
-              okText="提交"
-              cancelText="取消"
-              onConfirm={() => handleSubmitApproval(record)}
-            >
-              <Button type="link" size="small">
-                提交审批
-              </Button>
-            </Popconfirm>
+          {profile?.id === record.applicant_id && canResubmitApproval(record.approval_status) && (
+            <OfficeSubmitButton size="small" type="link" formType="EXPENSE"
+              onSubmit={() => handleSubmitApproval(record)} />
           )}
-          {canResubmitApproval(record.approval_status) && (
+          {profile?.id === record.applicant_id && canResubmitApproval(record.approval_status) && (
             <Auth perm="oa:expense:edit">
               <Button type="link" size="small" onClick={() => openEdit(record.id)}>
                 编辑
               </Button>
             </Auth>
           )}
-          {record.approval_status === 'APPROVED' && record.payment_status === 0 && (
-            <Auth perm="oa:expense:pay">
-              <Popconfirm
-                title="确认标记已打款?"
-                okText="确认"
-                cancelText="取消"
-                onConfirm={() => handleMarkPaid(record.id)}
-              >
-                <Button type="link" size="small">
-                  打款
-                </Button>
-              </Popconfirm>
-            </Auth>
+          {cashier && record.approval_status === 'APPROVED' && record.payment_status === 0 && (
+            <Button type="link" size="small" onClick={() => setPayment(record)}>登记付款</Button>
           )}
-          {record.approval_status === 'NONE' && (
+          {profile?.id === record.applicant_id && record.approval_status === 'NONE' && (
             <Auth perm="oa:expense:delete">
               <Popconfirm
                 title="确认删除?"
@@ -164,17 +146,20 @@ export default function ExpensePage() {
         rowKey="id"
         actionRef={actionRef}
         columns={columns}
+        params={{ awaitingPayment }}
         scroll={{ x: 'max-content' }}
         request={async (params) => {
-          const { current, pageSize, ...rest } = params
+          const { current, pageSize, awaitingPayment: queueOnly, ...rest } = params
           const data = await listExpenses({
             page: current || 1,
             page_size: pageSize || 10,
             ...rest,
+            ...(queueOnly ? { approval_status: 'APPROVED', payment_status: 0 } : {}),
           })
           return { data: data.list, total: data.total, success: true }
         }}
         toolBarRender={() => [
+          cashier && <Button key="queue" type={awaitingPayment ? 'primary' : 'default'} onClick={() => setAwaitingPayment(!awaitingPayment)}>待付款</Button>,
           <Auth perm="oa:expense:add" key="add">
             <Button key="add" type="primary" icon={<PlusOutlined />} onClick={openCreate}>
               新增报销
@@ -192,8 +177,9 @@ export default function ExpensePage() {
         open={editOpen}
         editingId={editingId}
         onOpenChange={setEditOpen}
-        onSuccess={() => actionRef.current?.reload()}
+        onSuccess={(id) => { actionRef.current?.reload(); openDetail(id) }}
       />
+      {payment && <ExpensePaymentModal expense={payment} close={() => setPayment(null)} onPaid={() => actionRef.current?.reload()} />}
       <ExpenseDetailDrawer
         open={detailOpen}
         expenseId={detailId}

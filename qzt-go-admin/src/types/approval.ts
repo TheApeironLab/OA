@@ -230,6 +230,7 @@ export interface TransferPayload {
 
 /** 审批实例详情 */
 export interface ApprovalInstanceDetail extends ApprovalInstance {
+  office_snapshot?: boolean
   resource_title?: string
   form_type_label?: string
   tasks: ApprovalTask[] | null

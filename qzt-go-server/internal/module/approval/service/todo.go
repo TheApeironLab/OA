@@ -25,7 +25,7 @@ var formTypeLabel = map[string]string{
 	"SALES_ORDER":     "销售单",
 	"PURCHASE_RETURN": "采购退货",
 	"SALES_RETURN":    "销售退货",
-	"EXPENSE":         "报销单",
+	"EXPENSE":         "报销单", "PAYMENT": "请款单", "PAYMENT_RETRY": "退回重付单",
 	"LEAVE":           "请假单",
 	"TRIP":            "出差申请",
 	"LOAN":            "借款单",
@@ -37,15 +37,15 @@ var formTypeLabel = map[string]string{
 
 // resourceTitleColumn 每种业务表的标题列(服务端常量,可为列名或 SQL 表达式)。
 var resourceTitleColumn = map[string]string{
-	"crm_contract":           "name",
-	"crm_quotation":          "title",
-	"crm_order":              "order_no",
-	"fin_invoice":            "invoice_no",
-	"psi_purchase_order":     "order_no",
-	"psi_sales_order":        "order_no",
-	"psi_purchase_return":    "return_no",
-	"psi_sales_return":       "return_no",
-	"oa_expense":             "title",
+	"crm_contract":        "name",
+	"crm_quotation":       "title",
+	"crm_order":           "order_no",
+	"fin_invoice":         "invoice_no",
+	"psi_purchase_order":  "order_no",
+	"psi_sales_order":     "order_no",
+	"psi_purchase_return": "return_no",
+	"psi_sales_return":    "return_no",
+	"oa_expense":          "title", "oa_payment_request": "request_no",
 	"hrm_leave":              "CONCAT_WS(' ', NULLIF(reason, ''), NULLIF(leave_no, ''))",
 	"oa_business_trip":       "title",
 	"oa_loan":                "title",
@@ -274,6 +274,7 @@ type ReturnableNode struct {
 
 // GetDetail 审批详情(实例 + 任务列表 + 审批记录 + 加签信息 + 可退回节点)。
 type InstanceDetail struct {
+	OfficeSnapshot bool `json:"office_snapshot"`
 	apprmodel.ApprovalInstance
 	ResourceTitle string                     `json:"resource_title"`
 	FormTypeLabel string                     `json:"form_type_label"`
@@ -289,6 +290,7 @@ func (s *TodoService) GetDetail(ctx context.Context, instanceID uint) (*Instance
 		return nil, err
 	}
 	detail := &InstanceDetail{
+		OfficeSnapshot:   strictOfficeInstance(ctx, instance),
 		ApprovalInstance: *instance,
 		FormTypeLabel:    formTypeLabel[instance.Type],
 	}

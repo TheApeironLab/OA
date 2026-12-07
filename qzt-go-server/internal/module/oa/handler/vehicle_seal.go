@@ -350,7 +350,7 @@ func (h *SealHandler) Create(c *gin.Context) {
 		response.Fail(c, errcode.ErrParam, "参数错误: "+err.Error())
 		return
 	}
-	seal, err := h.svc.Create(c.Request.Context(), &req)
+	seal, err := h.svc.Create(c.Request.Context(), &req, middleware.GetUserID(c))
 	if err != nil {
 		response.Fail(c, errcode.ErrServer, err.Error())
 		return
@@ -379,7 +379,7 @@ func (h *SealHandler) Update(c *gin.Context) {
 		response.Fail(c, errcode.ErrParam, "参数错误: "+err.Error())
 		return
 	}
-	if err := h.svc.Update(c.Request.Context(), uint(id), &req); err != nil {
+	if err := h.svc.Update(c.Request.Context(), uint(id), &req, middleware.GetUserID(c)); err != nil {
 		response.Fail(c, errcode.ErrServer, err.Error())
 		return
 	}
@@ -400,7 +400,7 @@ func (h *SealHandler) Delete(c *gin.Context) {
 		response.Fail(c, errcode.ErrParam, "参数错误")
 		return
 	}
-	if err := h.svc.Delete(c.Request.Context(), uint(id)); err != nil {
+	if err := h.svc.Delete(c.Request.Context(), uint(id), middleware.GetUserID(c)); err != nil {
 		response.Fail(c, errcode.ErrServer, err.Error())
 		return
 	}
@@ -432,7 +432,7 @@ func (h *SealApplicationHandler) List(c *gin.Context) {
 	p := syservice.GetPagination(c)
 	applicantID, _ := strconv.ParseUint(c.Query("applicant_id"), 10, 64)
 	list, total, err := h.svc.List(c.Request.Context(), p.Page, p.PageSize,
-		c.Query("application_no"), c.Query("title"), c.Query("approval_status"), uint(applicantID))
+		c.Query("application_no"), c.Query("title"), c.Query("approval_status"), uint(applicantID), middleware.GetUserID(c), c.Query("pending_keeper") == "true")
 	if err != nil {
 		response.Fail(c, errcode.ErrServer, err.Error())
 		return
@@ -454,7 +454,7 @@ func (h *SealApplicationHandler) GetByID(c *gin.Context) {
 		response.Fail(c, errcode.ErrParam, "参数错误")
 		return
 	}
-	app, err := h.svc.GetByID(c.Request.Context(), uint(id))
+	app, err := h.svc.GetByID(c.Request.Context(), uint(id), middleware.GetUserID(c))
 	if err != nil {
 		response.Fail(c, errcode.ErrNotFound, err.Error())
 		return
@@ -506,7 +506,7 @@ func (h *SealApplicationHandler) Update(c *gin.Context) {
 		response.Fail(c, errcode.ErrParam, "参数错误: "+err.Error())
 		return
 	}
-	if err := h.svc.Update(c.Request.Context(), uint(id), &req); err != nil {
+	if err := h.svc.Update(c.Request.Context(), uint(id), &req, middleware.GetUserID(c)); err != nil {
 		response.Fail(c, errcode.ErrServer, err.Error())
 		return
 	}
@@ -527,7 +527,7 @@ func (h *SealApplicationHandler) Delete(c *gin.Context) {
 		response.Fail(c, errcode.ErrParam, "参数错误")
 		return
 	}
-	if err := h.svc.Delete(c.Request.Context(), uint(id)); err != nil {
+	if err := h.svc.Delete(c.Request.Context(), uint(id), middleware.GetUserID(c)); err != nil {
 		response.Fail(c, errcode.ErrServer, err.Error())
 		return
 	}

@@ -91,7 +91,9 @@ const (
 	FormTypeMeetingBooking = "MEETING_BOOKING" // 会议预订
 	FormTypeCustomForm     = "OA_CUSTOM"       // 自定义表单
 	FormTypeVehicle        = "VEHICLE"         // 用车申请
-	FormTypeSeal           = "SEAL"            // 用印申请
+	FormTypePayment        = "PAYMENT"
+	FormTypePaymentRetry   = "PAYMENT_RETRY"
+	FormTypeSeal           = "SEAL" // 用印申请
 )
 
 // ExecuteTiming 触发时机。
@@ -160,6 +162,8 @@ var FormTable = map[string]string{
 	FormTypeCustomForm:     "oa_form_data",
 	FormTypeVehicle:        "oa_vehicle_application",
 	FormTypeSeal:           "oa_seal_application",
+	FormTypePayment:        "oa_payment_request",
+	FormTypePaymentRetry:   "oa_payment_request",
 }
 
 // FormUpdatableFields PassPostConfig.field_updates 允许更新的列白名单(防 SQL 标识符注入)。
@@ -171,6 +175,6 @@ var FormUpdatableFields = map[string][]string{
 	FormTypeSalesOrder:     {"status"},
 	FormTypePurchaseReturn: {"status"},
 	FormTypeSalesReturn:    {"status"},
-	FormTypeExpense:        {"payment_status"},
-	FormTypeLeave:          {"status"},
+
+	FormTypeLeave: {"status"},
 }

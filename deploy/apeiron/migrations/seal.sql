@@ -1,0 +1,34 @@
+CREATE TABLE IF NOT EXISTS oa_seal_workflow (
+  application_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+  scope VARCHAR(32) NOT NULL,
+  version INT UNSIGNED NOT NULL DEFAULT 0,
+  file_name VARCHAR(255) NOT NULL DEFAULT '',
+  sha256 CHAR(64) NOT NULL DEFAULT '',
+  completed_at DATETIME(3) NULL,
+  completed_by BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  actual_copies INT UNSIGNED NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS oa_seal_document (
+  application_id BIGINT UNSIGNED NOT NULL,
+  version INT UNSIGNED NOT NULL,
+  file_name VARCHAR(255) NOT NULL,
+  sha256 CHAR(64) NOT NULL,
+  content MEDIUMBLOB NOT NULL,
+  uploaded_by BIGINT UNSIGNED NOT NULL,
+  created_at DATETIME(3) NOT NULL,
+  PRIMARY KEY (application_id, version)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS oa_seal_submission (
+  instance_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+  application_id BIGINT UNSIGNED NOT NULL,
+  version INT UNSIGNED NOT NULL,
+  copies INT NOT NULL,
+  seal_id BIGINT UNSIGNED NOT NULL,
+  seal_name VARCHAR(100) NOT NULL,
+  title VARCHAR(200) NOT NULL,
+  reason VARCHAR(500) NOT NULL,
+  document_name VARCHAR(200) NOT NULL,
+  KEY idx_seal_submission (application_id, version)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

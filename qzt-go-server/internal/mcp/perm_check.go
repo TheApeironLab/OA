@@ -47,6 +47,7 @@ func mcpPermissionMiddleware() server.ToolHandlerMiddleware {
 				// 默认拒绝:未标注权限的工具不可调用(防止遗漏)
 				return mcp.NewToolResultError(fmt.Sprintf("工具 %s 未配置权限映射,已拒绝(请联系管理员补配置)", toolName)), nil
 			}
+			perm = officeOperationPermission(req, perm)
 			roleCodes, _ := ctx.Value(mcpRoleCodesKey).([]string)
 			if len(roleCodes) == 0 {
 				return mcp.NewToolResultError("无法获取当前用户角色,已拒绝"), nil

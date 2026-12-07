@@ -62,6 +62,7 @@ export interface HrmEmployee {
   position_id: number
   /** 关联系统用户 */
   user_id: number | null
+  leader_id: number | null
   entry_date: string | null
   resign_date: string | null
   /** 1 在职 0 离职 */
@@ -81,10 +82,19 @@ export interface HrmEmployeePayload {
   phone?: string
   email?: string
   user_id?: number
+  leader_id?: number
   entry_date?: string
   resign_date?: string
   status?: number
   remark?: string
+}
+
+export interface PendingVasiAccount {
+  id: number
+  leader_id?: number | null
+  username: string
+  nickname: string
+  created_at: string
 }
 
 /** 员工变更履历 */

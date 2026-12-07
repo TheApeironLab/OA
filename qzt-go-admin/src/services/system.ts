@@ -41,9 +41,9 @@ export const listUsers = (params?: PageParams & { keyword?: string }) =>
   request.get<unknown, PageResult<SysUser>>('/system/users', { params })
 
 /** 用户简表(仅登录无 RBAC):业务页面负责人显示/选择器用,不触发权限报错 */
-export const listUserOptions = (limit = 100) =>
+export const listUserOptions = (limit = 100, keyword?: string) =>
   request.get<unknown, { list: UserOption[] }>('/system/users/options', {
-    params: { limit },
+    params: { limit, keyword },
   })
 
 // listAllUsers 循环分页拉取全部用户(后端 page_size 上限 100)。

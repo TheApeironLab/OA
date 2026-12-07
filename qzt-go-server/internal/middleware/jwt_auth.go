@@ -61,7 +61,7 @@ func JWTAuth(mgr *jwtpkg.Manager) gin.HandlerFunc {
 		}
 
 		// 会话撤销：比对 token 版本与用户当前版本
-		user, err := userRepo.GetByID(c.Request.Context(), uint(claims.UserId))
+		user, err := userRepo.GetForAuthentication(c.Request.Context(), uint(claims.UserId))
 		if err != nil || user.TokenVersion != claims.TokenVersion {
 			failUnauthorized(c, "登录状态已失效，请重新登录")
 			return
@@ -212,7 +212,7 @@ func tryApiKeyAuth(c *gin.Context, apiKeyRepo *repository.ApiKeyRepo, userRepo *
 	}
 
 	// 查关联用户
-	user, err := userRepo.GetByID(c.Request.Context(), apiKey.UserID)
+	user, err := userRepo.GetForAuthentication(c.Request.Context(), apiKey.UserID)
 	if err != nil || user.Status != 1 {
 		failUnauthorized(c, "API Key 关联的用户已禁用或不存在")
 		return nil, true
@@ -256,7 +256,7 @@ func tryJwtAuth(c *gin.Context, userRepo *repository.UserRepo, mgr *jwtpkg.Manag
 		return
 	}
 
-	user, err := userRepo.GetByID(c.Request.Context(), uint(claims.UserId))
+	user, err := userRepo.GetForAuthentication(c.Request.Context(), uint(claims.UserId))
 	if err != nil || user.TokenVersion != claims.TokenVersion {
 		failUnauthorized(c, "登录状态已失效，请重新登录")
 		return

@@ -217,6 +217,6 @@ func (r *CalendarRepo) LoadPerformance(ctx context.Context, p CalendarQuery) ([]
 func (r *CalendarRepo) EmpIDByUserID(ctx context.Context, userID uint) uint {
 	var empID uint
 	_ = dbFrom(ctx).Table("hrm_employee").Select("id").
-		Where("user_id = ? AND deleted_at IS NULL", userID).Limit(1).Scan(&empID).Error
+		Where("user_id = ? AND status <> 3 AND deleted_at IS NULL", userID).Limit(1).Scan(&empID).Error
 	return empID
 }

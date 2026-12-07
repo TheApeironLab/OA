@@ -25,12 +25,14 @@ func (m *Module) RegisterRoutes(rg *gin.RouterGroup) {
 	authenticated := rg.Group("", middleware.Auth(app.JwtManager))
 	{
 		// 待办
+		authenticated.GET("/office/preview", actionHandler.OfficePreview)
+		authenticated.GET("/office/template", actionHandler.OfficeTemplate)
 		authenticated.GET("/todos", todoHandler.ListTodo)
 		authenticated.GET("/processed", todoHandler.ListProcessed)
 		authenticated.GET("/initiated", todoHandler.ListInitiated)
-		authenticated.GET("/instances/:id", todoHandler.GetDetail)
-		authenticated.GET("/instances/:id/resource", todoHandler.GetResource)
-		authenticated.GET("/instances/:id/graph", todoHandler.GetInstanceGraph)
+		authenticated.GET("/instances/:id", handler.CheckOfficeInstance, todoHandler.GetDetail)
+		authenticated.GET("/instances/:id/resource", handler.CheckOfficeInstance, todoHandler.GetResource)
+		authenticated.GET("/instances/:id/graph", handler.CheckOfficeInstance, todoHandler.GetInstanceGraph)
 
 		// 审批操作(push/approve/reject 不走 Casbin;revoke/transfer/加签/减签/退回同口径)
 		authenticated.POST("/actions/push", actionHandler.Push)
