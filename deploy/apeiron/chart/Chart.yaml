@@ -1,10 +1,10 @@
 apiVersion: v2
 name: qzt
-description: 行简 OA · Apeiron 办公审批试点
+description: OA · Apeiron 办公审批
 type: application
-version: 0.3.0
+version: 0.3.1
 appVersion: ba83004a
 annotations:
-  vasi.apeironlab.cn/display-name-zh: 行简 OA
-  vasi.apeironlab.cn/display-name-en: Xingjian OA
+  vasi.apeironlab.cn/display-name-zh: OA
+  vasi.apeironlab.cn/display-name-en: OA
   vasi.apeironlab.cn/category: application

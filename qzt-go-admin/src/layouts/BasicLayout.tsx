@@ -22,6 +22,7 @@ import { fetchUserInfo, logout } from '../services/auth'
 import { getSiteConfig, getVersion } from '../services/system'
 import type { SysMenu, SysSiteConfig, SystemVersionInfo } from '../types'
 import { CHANGELOG } from '../config/changelog'
+import { DEFAULT_SITE_NAME, siteLogo } from '../config/brand'
 import ErrorBoundary from '../components/ErrorBoundary'
 import MessageBox from '../components/layout/MessageBox'
 import NotificationHandler from '../components/layout/NotificationHandler'
@@ -251,7 +252,7 @@ export default function BasicLayout() {
     </Dropdown>
   )
 
-  const siteName = siteCfg?.site_name || '行简 OA'
+  const siteName = siteCfg?.site_name || DEFAULT_SITE_NAME
   const workspaceNav = (
     <WorkspaceNav
       modules={allModules}
@@ -259,7 +260,7 @@ export default function BasicLayout() {
       isHome={isHome}
       collapsed={!mobile && navCollapsed}
       siteName={siteName}
-      logoUrl={siteCfg?.logo_url}
+      logoUrl={siteLogo(siteCfg?.logo_url)}
       account={account}
       onNavigate={() => setMobileNavOpen(false)}
     />

@@ -1,4 +1,4 @@
-# 行简 OA 接入 Apeiron
+# OA 接入 Apeiron
 
 这是基于 QZT 提交 `ba83004acd389ad2181c3a5e57d68051e40bfdfc` 的 MIT 试点。构建镜像时保留根目录许可证。桌面网页和 MCP 使用同一地址，Apeiron 可用 Vasi 应用目录打开 QZT，并通过个人的自定义 MCP 连接器调用报销流程。
 

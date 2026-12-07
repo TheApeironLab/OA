@@ -15,6 +15,7 @@ import {
   vasiLoginUrl,
 } from '../../services/auth'
 import { getSiteConfig } from '../../services/system'
+import { BUNDLED_LOGO, DEFAULT_SITE_NAME, siteLogo } from '../../config/brand'
 import { useAuthStore } from '../../stores/auth'
 import type { LoginResult } from '../../types'
 import './login.css'
@@ -61,8 +62,8 @@ export default function Login() {
   const [vasiPending, setVasiPending] = useState(false)
   const vasiHandled = useRef(false)
   const embedded = window.self !== window.top
-  const [siteName, setSiteName] = useState('行简 OA')
-  const [logoUrl, setLogoUrl] = useState('')
+  const [siteName, setSiteName] = useState(DEFAULT_SITE_NAME)
+  const [logoUrl, setLogoUrl] = useState(BUNDLED_LOGO)
   const [icp, setIcp] = useState('')
   const [beian, setBeian] = useState('')
   const rememberedUsername = localStorage.getItem(REMEMBER_KEY) ?? ''
@@ -85,7 +86,7 @@ export default function Login() {
   useEffect(() => {
     getSiteConfig().then((cfg) => {
       if (cfg.site_name) setSiteName(cfg.site_name)
-      if (cfg.logo_url) setLogoUrl(cfg.logo_url)
+      setLogoUrl(siteLogo(cfg.logo_url))
       setIcp(cfg.icp_beian || '')
       setBeian(cfg.public_security_beian || '')
     }).catch(() => {})
@@ -223,7 +224,7 @@ export default function Login() {
     <div className="login-wrap">
       <main className="login-panel">
         <div className="login-brand">
-          {logoUrl ? <img src={logoUrl} alt="" className="qzt-brand-logo" /> : <span className="qzt-brand-mark" aria-hidden="true">Q</span>}
+          <img src={logoUrl} alt="" className="qzt-brand-logo" width={32} height={30} />
           <span>{siteName}</span>
         </div>
         <section className="login-form-box" aria-labelledby="oa-login-title">

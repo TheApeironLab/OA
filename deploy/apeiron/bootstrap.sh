@@ -14,7 +14,7 @@ INSERT INTO sys_user_role (sys_user_id, sys_role_id) VALUES (1, 1);
 UPDATE sys_config SET value = '0' WHERE \`key\` = 'demo.mode';
 UPDATE sys_job SET status = 0;
 UPDATE approval_flow SET enable = 0;
-UPDATE sys_site_config SET site_name = '行简 OA', mcp_url = NULL, logo_url = NULL,
+UPDATE sys_site_config SET site_name = 'OA', mcp_url = NULL, logo_url = NULL,
   favicon_url = NULL, analytics_code = NULL, contact_phone = NULL, contact_email = NULL,
   contact_address = NULL, icp_beian = NULL, public_security_beian = NULL, public_security_beian_url = NULL;
 COMMIT;

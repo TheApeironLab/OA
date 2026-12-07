@@ -12,7 +12,7 @@ interface Props {
   isHome: boolean
   collapsed: boolean
   siteName: string
-  logoUrl?: string
+  logoUrl: string
   account: ReactNode
   onNavigate: () => void
 }
@@ -65,7 +65,7 @@ export default function WorkspaceNav({ modules, chain, isHome, collapsed, siteNa
   return (
     <div className="qzt-nav-inner">
       <Link to="/dashboard" className="qzt-brand" onClick={onNavigate} aria-label={siteName}>
-        {logoUrl ? <img src={logoUrl} className="qzt-brand-logo" alt="" /> : <span className="qzt-brand-mark" aria-hidden="true">Q</span>}
+        <img src={logoUrl} className="qzt-brand-logo" width={32} height={30} alt="" />
         {!collapsed && <span className="qzt-brand-title">{siteName}</span>}
       </Link>
       <nav className="qzt-nav-scroll" aria-label="主导航" data-guide="global:module-nav">
