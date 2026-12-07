@@ -10,7 +10,7 @@ vasi:
 images:
   app:
     repository: apps/qzt
-    tag: 0.4.2
+    tag: 0.4.3
   mysql:
     repository: library/mysql
     tag: "8.4"
