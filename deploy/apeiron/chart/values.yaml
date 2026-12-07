@@ -10,7 +10,7 @@ vasi:
 images:
   app:
     repository: apps/qzt
-    tag: 0.4.3
+    tag: 0.5.0
   mysql:
     repository: library/mysql
     tag: "8.4"
@@ -27,6 +27,11 @@ sso:
   memberRole: qzt-user
   existingSecret: ""
   caConfigMap: ""
+  directory:
+    enabled: false
+    tenant: ""
+    existingSecret: ""
+    interval: 5m
 ingress:
   enabled: false
   host: ""

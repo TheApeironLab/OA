@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { App, Button, Popconfirm, Space, Tag, TreeSelect } from 'antd'
+import { App, Button, Popconfirm, Space, Tabs, Tag, TreeSelect } from 'antd'
 import { PlusOutlined } from '@ant-design/icons'
 import { ProTable, type ActionType, type ProColumns } from '@ant-design/pro-components'
-import Auth from '../../../components/Auth'
+import Auth, { usePerm } from '../../../components/Auth'
 import ExportButtons from '../../../components/ExportButtons'
 import { usePageGuide } from '../../../components/guide/usePageGuide'
 import { GuideHelpButton } from '../../../components/guide/GuideHelpButton'
@@ -18,10 +18,14 @@ import type {
   HrmEmployee,
   HrmEmployeeChange,
   HrmPosition,
+  PendingVasiAccount,
 } from '../../../types/hrm'
 import { maskPhone, maskEmail } from '../../../utils/mask'
 import EmployeeEditModal, { type DeptTreeNode } from './EmployeeEditModal'
 import ChangesDrawer from './ChangesDrawer'
+import PendingVasiAccounts from './PendingVasiAccounts'
+import BindVasiModal from './BindVasiModal'
+import { useUserStore } from '../../../stores/users'
 import { pageIndexColumn } from '../../../components/IndexTag'
 
 const toTreeData = (list: HrmDepartment[]): DeptTreeNode[] =>
@@ -39,6 +43,13 @@ export default function EmployeePage() {
   usePageGuide('hrm.employee')
   const { message } = App.useApp()
   const actionRef = useRef<ActionType>(null)
+  const hasPerm = usePerm()
+  const [tab, setTab] = useState('employees')
+  const [newMember, setNewMember] = useState<PendingVasiAccount | null>(null)
+  const [binding, setBinding] = useState<PendingVasiAccount | null>(null)
+  const [revision, setRevision] = useState(0)
+  const users = useUserStore(s => s.users)
+  const loadUsers = useUserStore(s => s.load)
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState<HrmEmployee | null>(null)
   const [treeData, setTreeData] = useState<DeptTreeNode[]>([])
@@ -65,12 +76,22 @@ export default function EmployeePage() {
     })
   }, [])
 
+  useEffect(() => { void loadUsers().catch(() => {}) }, [loadUsers])
+
+  const saved = () => {
+    setBinding(null)
+    setNewMember(null)
+    setRevision(value => value + 1)
+    actionRef.current?.reload()
+  }
   const openCreate = () => {
+    setNewMember(null)
     setEditing(null)
     setModalOpen(true)
   }
 
   const openEdit = (record: HrmEmployee) => {
+    setNewMember(null)
     setEditing(record)
     setModalOpen(true)
   }
@@ -122,6 +143,15 @@ export default function EmployeePage() {
       search: false,
       render: (_, r) => positionName(r.position_id),
     },
+    {
+      title: '直属主管', dataIndex: 'leader_id', search: false,
+      render: (_, row) => {
+        if (!row.leader_id) return '未设置'
+        const leader = users.find(user => user.id === row.leader_id)
+        return leader?.nickname || leader?.username || `#${row.leader_id}`
+      },
+    },
+    { title: '账号关联', search: false, render: (_, row) => row.user_id ? '已关联' : '未关联' },
     { title: '手机', dataIndex: 'phone', width: 130, search: false, render: (_, r) => maskPhone(r.phone) || '-' },
     { title: '邮箱', dataIndex: 'email', width: 180, search: false, render: (_, r) => maskEmail(r.email) || '-' },
     { title: '入职日期', dataIndex: 'entry_date', valueType: 'date', width: 110, search: false },
@@ -212,7 +242,12 @@ export default function EmployeePage() {
 
   return (
     <>
-      <ProTable<HrmEmployee>
+      {(hasPerm('hrm:employee:add') || hasPerm('hrm:employee:edit')) && <Tabs activeKey={tab} onChange={setTab} items={[
+        { key: 'employees', label: '员工档案' }, { key: 'pending', label: '待建档 Vasi 成员' },
+      ]} />}
+      {tab === 'pending' ? <PendingVasiAccounts revision={revision} onBind={setBinding} onCreate={member => {
+        setEditing(null); setNewMember(member); setModalOpen(true)
+      }} /> : <ProTable<HrmEmployee>
         rowKey="id"
         actionRef={actionRef}
         columns={columns}
@@ -240,16 +275,18 @@ export default function EmployeePage() {
           <GuideHelpButton key="guide-help" />,
         ]}
         headerTitle="员工列表"
-      />
+      />}
       <EmployeeEditModal
         open={modalOpen}
         editing={editing}
+        member={newMember}
         treeData={treeData}
         positions={positions}
         deptName={deptName}
         onOpenChange={setModalOpen}
-        onSuccess={() => actionRef.current?.reload()}
+        onSuccess={saved}
       />
+      {binding && <BindVasiModal member={binding} treeData={treeData} positions={positions} onClose={() => setBinding(null)} onSuccess={saved} />}
       <ChangesDrawer
         open={drawerOpen}
         employee={changesEmployee}

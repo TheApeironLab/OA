@@ -16,7 +16,35 @@
 
 在 OA 命名空间创建 Secret，把客户端密钥存到 `client-secret`。设置 Chart 的 `sso.enabled`、`sso.issuer`、`sso.clientId`、`sso.memberRole` 和 `sso.existingSecret`。IAM 的集群内入口若使用站点的私有 CA，还需将 CA 公共证书存入 OA 命名空间中 ConfigMap 的 `ca.crt`，并设置 `sso.caConfigMap`。智栖使用 `vasi-qzt-qzt` 客户端与 `qzt-vasi-oidc` Secret。
 
-具有成员角色的用户首次登录时获得独立的 OA 普通员工账号，后续按 OIDC issuer 与 subject 识别同一个账号。已有 Vasi 浏览器会话可直接用于登录。Apeiron 内嵌的 OA 在新窗口完成认证，再返回内嵌工作台。已签发的 OA 会话最多有效一小时，重新登录时会检查成员角色。OA 管理员可以禁用对应的员工账号以撤销其 OA 会话。本地 OA 管理员仍可用密码登录。
+目录同步关闭时，具有成员角色的用户首次登录会获得独立的 OA 普通员工账号，后续按 OIDC issuer 与 subject 识别同一个账号。已有 Vasi 浏览器会话可直接用于登录。Apeiron 内嵌的 OA 在新窗口完成认证，再返回内嵌工作台。已签发的 OA 会话最多有效一小时，重新登录时会检查成员角色。OA 管理员可以禁用对应的员工账号以撤销其 OA 会话。本地 OA 管理员仍可用密码登录。
+
+### 登录前同步 OA 成员
+
+在 Vasi 的 `iam.apps` 列表中保留现有应用并加入 OA（已有同一条目时沿用）：
+
+```yaml
+- id: qzt
+  release: qzt
+  name: OA
+  member_role: qzt-user
+```
+
+在 Vasi 成员的「应用访问」中给需要使用 OA 的人分配 OA 权限。为 OA 配置独立 Keycloak 机密 service-account client，仅授予目录读取权限 `view-users` 和 `query-users`，并将这两个角色加入该客户端的作用域。在 Vasi 的 master realm 中，这两项属于 `master-realm` 客户端。使用已授权的管理流程把 `issuer`、`client-id`、`client-secret` 写入 OA 命名空间的独立 Kubernetes Secret。issuer 须与登录 issuer 相同，目录和浏览器登录使用各自的客户端。
+
+保留已有 `sso` 配置，在其下启用 `directory`：
+
+```yaml
+sso:
+  directory:
+    enabled: true
+    tenant: "<Vasi 本站租户别名>"
+    existingSecret: "<只读目录 Secret 名称>"
+    interval: 5m
+```
+
+API 启动时执行第一次同步，之后每隔配置的时间刷新。同步按站点租户、有效成员角色及账号启用状态建立 OA 普通员工账号，身份键沿用登录时的 issuer 与 subject。首次完整扫描完成后，本轮成员可以登录和建档；已有 OA 的本地停用标记、员工档案及人工分配的权限会保留。移除应用授权或迁出租户的成员在下次完整同步后失去 OA 访问，员工档案和历史业务单保留。目录或数据库失败时，OA 继续使用上次完整快照。同步结果或失败信息记录在 API 容器日志。配置项与员工建档互相独立，首次同步无需员工先登录。
+
+在人事管理的「组织架构 → 员工管理 → 待建档 Vasi 成员」中，按姓名或 Vasi 用户名找到员工。可新建档案或关联已有档案，在同一表单选择部门、岗位和直属主管。流程设计器选择「直属上级」时使用员工的直属主管，选择「部门负责人」时使用部门档案中的负责人。调岗后，已关联账号的部门随员工档案更新。
 
 ## AI 接入
 

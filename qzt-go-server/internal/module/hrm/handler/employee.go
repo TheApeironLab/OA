@@ -9,6 +9,7 @@ import (
 	"qzt-go-server/internal/module/hrm/service"
 	"qzt-go-server/internal/module/system/errcode"
 	syservice "qzt-go-server/internal/module/system/service"
+	"qzt-go-server/internal/repository"
 	response "qzt-go-server/pkg/xresponse"
 )
 
@@ -39,7 +40,7 @@ func (h *EmployeeHandler) List(c *gin.Context) {
 	deptID, _ := strconv.ParseUint(c.Query("department_id"), 10, 64)
 	positionID, _ := strconv.ParseUint(c.Query("position_id"), 10, 64)
 	status, _ := strconv.ParseInt(c.Query("status"), 10, 8)
-	list, total, err := h.svc.List(c.Request.Context(), p.Page, p.PageSize, c.Query("keyword"), uint(deptID), uint(positionID), int8(status))
+	list, total, err := h.svc.List(c.Request.Context(), p.Page, p.PageSize, c.Query("keyword"), uint(deptID), uint(positionID), int8(status), c.Query("link_status") == "unlinked")
 	if err != nil {
 		response.Fail(c, errcode.ErrServer, err.Error())
 		return
@@ -161,4 +162,29 @@ func (h *EmployeeHandler) Changes(c *gin.Context) {
 		return
 	}
 	response.OK(c, gin.H{"list": list})
+}
+
+func (h *EmployeeHandler) PendingVasiAccounts(c *gin.Context) {
+	page := syservice.GetPagination(c)
+	rows, total, err := h.svc.PendingVasiAccounts(c.Request.Context(), middleware.GetUserID(c), page.Page, page.PageSize, c.Query("keyword"))
+	if err != nil {
+		response.Fail(c, errcode.ErrForbidden, err.Error())
+		return
+	}
+	response.OK(c, gin.H{"list": rows, "total": total, "directory_enabled": repository.VasiDirectoryEnabled()})
+}
+
+func (h *EmployeeHandler) BindVasiAccount(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	var body service.BindVasiEmployeeRequest
+	if err != nil || id == 0 || c.ShouldBindJSON(&body) != nil {
+		response.Fail(c, errcode.ErrParam, "请选择员工档案和对应的 Vasi 成员")
+		return
+	}
+	emp, err := h.svc.BindVasiAccount(c.Request.Context(), uint(id), body, middleware.GetUserID(c))
+	if err != nil {
+		response.Fail(c, errcode.ErrParam, err.Error())
+		return
+	}
+	response.OK(c, emp)
 }

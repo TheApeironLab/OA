@@ -1,4 +1,6 @@
 {{- $name := .Release.Name }}
+{{- $directory := .Values.sso.directory | default dict }}
+{{- if and $directory.enabled (not .Values.sso.enabled) }}{{ fail "sso.directory.enabled requires sso.enabled" }}{{- end }}
 {{- $origin := ternary .Values.vasi.publicUrl .Values.publicUrl .Values.vasi.enabled }}
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -88,6 +90,18 @@ spec:
                 secretKeyRef:
                   name: {{ required "sso.existingSecret is required" .Values.sso.existingSecret | quote }}
                   key: client-secret
+            {{- if $directory.enabled }}
+            - { name: VASI_DIRECTORY_ENABLED, value: "true" }
+            - { name: VASI_DIRECTORY_TENANT, value: {{ required "sso.directory.tenant is required" .Values.sso.directory.tenant | quote }} }
+            - { name: VASI_DIRECTORY_INTERVAL, value: {{ $directory.interval | default "5m" | quote }} }
+            {{- $secret := required "sso.directory.existingSecret is required" .Values.sso.directory.existingSecret }}
+            - name: VASI_DIRECTORY_ISSUER
+              valueFrom: { secretKeyRef: { name: {{ $secret | quote }}, key: issuer } }
+            - name: VASI_DIRECTORY_CLIENT_ID
+              valueFrom: { secretKeyRef: { name: {{ $secret | quote }}, key: client-id } }
+            - name: VASI_DIRECTORY_CLIENT_SECRET
+              valueFrom: { secretKeyRef: { name: {{ $secret | quote }}, key: client-secret } }
+            {{- end }}
             {{- if .Values.sso.caConfigMap }}
             - name: SSL_CERT_DIR
               value: /etc/ssl/certs:/app/oidc-ca

@@ -37,10 +37,10 @@ func (d *UserRepo) GetTokenVersion(ctx context.Context, id uint) (int, error) {
 	return user.TokenVersion, nil
 }
 
-// Update writes only base columns; Roles is managed by SetRoles.
+// Update writes account fields only. Role grants and organization relationships are saved separately.
 // ExternalID/IDSource/Username/Remark 由通讯录同步(P32)经 SyncUpdate 专用方法写入。
 func (d *UserRepo) Update(ctx context.Context, user *model.SysUser) error {
-	return d.BaseRepo.Update(ctx, user, "Nickname", "DeptID", "LeaderID", "Email", "Phone", "Avatar", "Status", "Password", "TokenVersion", "WecomUserID")
+	return d.BaseRepo.Update(ctx, user, "Nickname", "Email", "Phone", "Avatar", "Status", "Password", "TokenVersion", "WecomUserID")
 }
 
 // SyncUpdate 通讯录同步专用更新列(含外部绑定与备注;用户名允许手机号口径写入)。

@@ -8,6 +8,7 @@ import type {
   HrmEmployee,
   HrmEmployeeChange,
   HrmEmployeePayload,
+  PendingVasiAccount,
   HrmHoliday,
   HrmJob,
   HrmLeave,
@@ -62,6 +63,7 @@ export const deletePosition = (id: number) => request.delete(`/hrm/positions/${i
 // ---------- 员工 ----------
 
 export interface EmployeeQuery extends PageParams {
+  link_status?: 'unlinked'
   keyword?: string
   department_id?: number
   position_id?: number
@@ -70,6 +72,13 @@ export interface EmployeeQuery extends PageParams {
 
 export const listEmployees = (params?: EmployeeQuery) =>
   request.get<unknown, HrmPageResult<HrmEmployee>>('/hrm/employees', { params })
+
+export const listPendingVasiAccounts = (params: PageParams & { keyword?: string }) =>
+  request.get<unknown, HrmPageResult<PendingVasiAccount> & { directory_enabled: boolean }>('/hrm/pending-vasi-accounts', { params })
+
+export const bindVasiEmployee = (id: number, data: {
+  user_id: number; department_id: number; position_id: number; leader_id?: number
+}) => request.put<unknown, HrmEmployee>(`/hrm/employees/${id}/vasi-account`, data)
 
 export const createEmployee = (data: HrmEmployeePayload) => request.post('/hrm/employees', data)
 

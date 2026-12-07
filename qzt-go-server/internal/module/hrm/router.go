@@ -62,6 +62,8 @@ func (m *Module) RegisterRoutes(rg *gin.RouterGroup) {
 		auth.DELETE("/positions/:id", positionHandler.Delete)
 
 		// 员工管理
+		auth.GET("/pending-vasi-accounts", employeeHandler.PendingVasiAccounts)
+		auth.PUT("/employees/:id/vasi-account", employeeHandler.BindVasiAccount)
 		auth.GET("/employees", employeeHandler.List)
 		auth.POST("/employees", employeeHandler.Create)
 		auth.GET("/employees/:id", employeeHandler.GetByID)

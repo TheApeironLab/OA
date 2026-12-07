@@ -50,15 +50,15 @@ func (s *ApprovalService) officeApprovers(ctx context.Context, node *m.ApprovalN
 		return nil, fmt.Errorf("请配置「%s」审批人", node.Name)
 	}
 	switch cfg.ApproverType {
-	case m.ApproverTypeDeptHead, m.ApproverTypeMember, m.ApproverTypeLegacyUser, m.ApproverTypeLegacyDeptLeader:
+	case m.ApproverTypeDeptHead, m.ApproverTypeSuperior, m.ApproverTypeMember, m.ApproverTypeLegacyUser, m.ApproverTypeLegacyDeptLeader:
 	default:
-		return nil, fmt.Errorf("请为「%s」指定人员或部门负责人", node.Name)
+		return nil, fmt.Errorf("请为「%s」指定人员、直属上级或部门负责人", node.Name)
 	}
 	ids, err := s.resolveApprovers(ctx, node, user)
 	if err != nil || len(ids) != 1 {
 		return nil, fmt.Errorf("请为「%s」配置一位审批人", node.Name)
 	}
-	person, err := s.userRepo.GetByID(ctx, ids[0])
+	person, err := s.userRepo.GetForAuthentication(ctx, ids[0])
 	if err != nil || person.Status != 1 {
 		return nil, fmt.Errorf("「%s」审批人已停用或不存在", node.Name)
 	}
