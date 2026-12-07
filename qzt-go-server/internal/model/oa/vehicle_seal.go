@@ -80,7 +80,8 @@ func (OaSeal) TableName() string { return "oa_seal" }
 
 // OaSealApplication 用印申请单。
 type OaSealApplication struct {
-	ID uint `json:"id" gorm:"primaryKey"`
+	Workflow *SealWorkflow `json:"workflow" gorm:"foreignKey:ApplicationID;references:ID"`
+	ID       uint          `json:"id" gorm:"primaryKey"`
 	// 用印申请单号
 	ApplicationNo string `json:"application_no" gorm:"size:64;uniqueIndex;not null;comment:用印申请单号"`
 	// 申请标题

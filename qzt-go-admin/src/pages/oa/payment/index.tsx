@@ -1,0 +1,195 @@
+import { useEffect, useRef, useState } from 'react'
+import { Alert, App, Button, Checkbox, Collapse, Descriptions, Drawer, Form, Input, InputNumber, Modal, Segmented, Select, Space, Tag, Typography } from 'antd'
+import { PlusOutlined } from '@ant-design/icons'
+import { ProTable, type ActionType, type ProColumns } from '@ant-design/pro-components'
+import { useSearchParams } from 'react-router-dom'
+import OAEvidencePanel from '../../../components/OAEvidencePanel'
+import OfficeSubmitButton from '../../../components/OfficeSubmitButton'
+import ApprovalFlowSetup from '../../../components/ApprovalFlowSetup'
+import { createPayment, getPayment, listPayments, markPaymentPaid, returnPayment, signPaymentEvidence, submitPayment, updatePayment, type PaymentDetail, type PaymentInput, type PaymentRequest, type PaymentReturn } from '../../../services/payment'
+import { useAuthStore } from '../../../stores/auth'
+import { APPROVAL_STATUS_MAP, canResubmitApproval } from '../../../types/oa'
+
+const kinds = { ORDINARY: '普通请款', BANK_RETRY: '网银退回重办', ACCOUNT_CHANGE: '收款账户变更' }
+const categories = { GOODS: '采购商品', SERVICE: '购买服务' }
+const settlements = { UNPAID: '待付款', PAID: '已付款', RETURNED: '已退回' }
+
+function approvalTag(status: string) {
+  const label = APPROVAL_STATUS_MAP[status]
+  return <Tag color={label?.color}>{label?.text || status}</Tag>
+}
+
+function settlementText(row: PaymentRequest) {
+  return row.approval_status === 'APPROVED' ? settlements[row.settlement_status] : '待审批完成'
+}
+
+function PaymentFields({ accountsOnly }: { accountsOnly: boolean }) {
+  return <>
+    <Form.Item label="采购类别" name="category"><Select disabled={accountsOnly} options={Object.entries(categories).map(([value, label]) => ({ value, label }))} /></Form.Item>
+    <Form.Item label="请款金额（元）" name="amount"><InputNumber stringMode min="0" precision={2} disabled={accountsOnly} style={{ width: '100%' }} /></Form.Item>
+    <Form.Item label="收款单位" name="beneficiary"><Input maxLength={150} /></Form.Item>
+    <Form.Item label="开户行" name="bank"><Input maxLength={150} /></Form.Item>
+    <Form.Item label="收款账号" name="account_no"><Input maxLength={64} autoComplete="off" /></Form.Item>
+    <Form.Item label="用途" name="purpose"><Input.TextArea maxLength={500} disabled={accountsOnly} /></Form.Item>
+    <Form.Item label="付款依据" name="basis"><Input.TextArea placeholder="合同编号、订单或其他付款依据" maxLength={500} disabled={accountsOnly} /></Form.Item>
+    <Form.Item name="ordinary_non_related" valuePropName="checked"><Checkbox disabled={accountsOnly}>此单符合试点范围（普通非关联采购或服务，单笔不超过 500 万元）</Checkbox></Form.Item>
+  </>
+}
+
+export default function PaymentPage() {
+  const { message } = App.useApp()
+  const table = useRef<ActionType>(null)
+  const [params, setParams] = useSearchParams()
+  const selected = Number(params.get('id'))
+  const [row, setRow] = useState<PaymentDetail | null>(null)
+  const [loadError, setLoadError] = useState(false)
+  const [refresh, setRefresh] = useState(0)
+  const [queue, setQueue] = useState('all')
+  const [cashier, setCashier] = useState(false)
+  const [edit, setEdit] = useState<'new' | 'edit' | null>(null)
+  const [action, setAction] = useState<'pay' | 'return' | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [form] = Form.useForm<PaymentInput>()
+  const [cashierForm] = Form.useForm<{ date: string; receipt_no: string; reason: string; kind: PaymentReturn['kind'] }>()
+  const userID = useAuthStore(s => s.profile?.id)
+
+  useEffect(() => {
+    let active = true
+    setRow(null)
+    setLoadError(false)
+    if (selected > 0) getPayment(selected).then(data => { if (active) setRow(data) }).catch(() => { if (active) setLoadError(true) })
+    return () => { active = false }
+  }, [selected, refresh])
+
+  const show = (id?: number) => {
+    const next = new URLSearchParams(params)
+    if (id) next.set('id', String(id))
+    else next.delete('id')
+    setParams(next)
+  }
+  const reload = () => { table.current?.reload(); setRefresh(value => value + 1) }
+  const editDraft = (mode: 'new' | 'edit') => {
+    form.resetFields()
+    form.setFieldsValue(mode === 'edit' && row ? row : { category: 'GOODS', ordinary_non_related: false })
+    setEdit(mode)
+  }
+  const saveDraft = async () => {
+    const input = await form.validateFields()
+    setBusy(true)
+    try {
+      if (edit === 'new') {
+        const created = await createPayment(input)
+        show(created.id)
+      } else if (row) {
+        await updatePayment(row.id, input)
+      }
+      setEdit(null)
+      message.success('草稿已保存')
+      reload()
+    } finally { setBusy(false) }
+  }
+  const submit = async () => {
+    if (!row) return
+    setBusy(true)
+    try { await submitPayment(row); message.success('已提交审批'); reload() } finally { setBusy(false) }
+  }
+  const openAction = (kind: 'pay' | 'return') => {
+    cashierForm.resetFields()
+    const now = new Date()
+    cashierForm.setFieldsValue({ date: new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0,10), kind: 'BANK_RETRY' })
+    setAction(kind)
+  }
+  const saveAction = async () => {
+    if (!row) return
+    const input = await cashierForm.validateFields()
+    setBusy(true)
+    try {
+      if (action === 'pay') {
+        await markPaymentPaid(row.id, { date: input.date, receipt_no: input.receipt_no })
+        message.success('已登记付款')
+      } else {
+        const child = await returnPayment(row.id, { date: input.date, reason: input.reason, kind: input.kind })
+        message.success('退回已登记，已生成关联单据 ' + child.request_no)
+        if (child.applicant_id === userID) show(child.id)
+      }
+      setAction(null)
+      reload()
+    } finally { setBusy(false) }
+  }
+
+  const editable = !!row && row.applicant_id === userID && canResubmitApproval(row.approval_status) && row.settlement_status === 'UNPAID'
+  const columns: ProColumns<PaymentRequest>[] = [
+    { title: '请款单', dataIndex: 'request_no', render: (_, value) => <Button type="link" onClick={() => show(value.id)}>{value.request_no}</Button> },
+    { title: '类型', render: (_, value) => kinds[value.kind] },
+    { title: '收款单位', dataIndex: 'beneficiary' },
+    { title: '金额（元）', dataIndex: 'amount', align: 'right' },
+    { title: '审批', render: (_, value) => approvalTag(value.approval_status) },
+    { title: '付款', render: (_, value) => settlementText(value) },
+  ]
+
+  return <>
+    <ProTable<PaymentRequest> rowKey="id" actionRef={table} search={false} columns={columns} scroll={{ x: 'max-content' }}
+      headerTitle="采购与服务请款" params={{ queue }}
+      request={async ({ current = 1, pageSize = 10 }) => {
+        const data = await listPayments({ page: current, page_size: pageSize, queue })
+        setCashier(data.cashier)
+        return { data: data.list, total: data.total, success: true }
+      }}
+      toolbar={{ filter: <Segmented value={queue} onChange={setQueue} options={[
+        { label: '可查看', value: 'all' }, { label: '我的请款', value: 'mine' }, ...(cashier ? [{ label: '待付款', value: 'cashier' }] : []),
+      ]} /> }}
+      toolBarRender={() => [
+        <ApprovalFlowSetup key="flow" formType="PAYMENT" label="请款审批" />,
+        <ApprovalFlowSetup key="retry" formType="PAYMENT_RETRY" label="退回重办审批" />,
+        <Button key="create" type="primary" icon={<PlusOutlined />} onClick={() => editDraft('new')}>新建请款</Button>,
+      ]} />
+    <Drawer title={row ? kinds[row.kind] : '请款详情'} open={selected > 0} onClose={() => show()} width={680} loading={!row && !loadError}>
+      {loadError && <Alert type="error" message="无法读取请款单，请检查访问权限或重试" />}
+      {row && <Space direction="vertical" size="large" style={{ width: '100%' }}>
+        <Descriptions bordered size="small" column={2} items={[
+          { key: 'no', label: '单号', children: row.request_no, span: 2 },
+          { key: 'status', label: '审批', children: approvalTag(row.approval_status) },
+          { key: 'paid', label: '付款', children: settlementText(row) },
+          { key: 'cat', label: '类别', children: categories[row.category] },
+          { key: 'amount', label: '金额', children: '¥' + row.amount },
+          { key: 'name', label: '收款单位', children: row.beneficiary, span: 2 },
+          { key: 'bank', label: '开户行', children: row.bank, span: 2 },
+          { key: 'account', label: '收款账号', children: row.account_no, span: 2 },
+          { key: 'purpose', label: '用途', children: row.purpose, span: 2 },
+          { key: 'basis', label: '付款依据', children: row.basis, span: 2 },
+          ...(row.paid_by ? [{ key: 'receipt', label: '付款记录', children: `${row.paid_date} · 回单 ${row.receipt_no} · 出纳 #${row.paid_by}`, span: 2 }] : []),
+          ...(row.return_date ? [{ key: 'return', label: '退回记录', children: `${row.return_date} · ${row.return_reason}`, span: 2 }] : []),
+        ]} />
+        {(row.parent_id || row.successor_id) ? <Space>{row.parent_id && <Button onClick={() => show(row.parent_id)}>查看原请款单</Button>}{!!row.successor_id && <Button onClick={() => show(row.successor_id)}>查看退回重办单</Button>}</Space> : null}
+        <section><Typography.Title level={5}>付款依据附件</Typography.Title>
+          <OAEvidencePanel bizType="PAYMENT" resourceId={row.id} editable={editable} />
+        </section>
+        {!!row.submissions.length && <Collapse items={row.submissions.map(s => ({
+          key: s.id,
+          label: '送审记录 · ' + new Date(s.created_at).toLocaleString('zh-CN'),
+          children: <Space direction="vertical"><span>{s.terms.beneficiary} · ¥{s.terms.amount}</span><span>{s.terms.bank} · {s.terms.account_no}</span><span>{s.terms.purpose} · {s.terms.basis}</span>
+            {s.evidence.map(file => <Button key={file.id} type="link" onClick={async () => { if (!s.instance_id) return; const signed = await signPaymentEvidence(row.id, s.instance_id, file.id); window.open(signed.url, '_blank', 'noopener') }}>{file.file_name}</Button>)}</Space>,
+        }))} />}
+        <Space wrap>
+          {editable && row.kind !== 'BANK_RETRY' && <Button onClick={() => editDraft('edit')}>编辑草稿</Button>}
+          {editable && <OfficeSubmitButton formType={row.kind === 'BANK_RETRY' ? 'PAYMENT_RETRY' : 'PAYMENT'} onSubmit={submit} />}
+          {cashier && row.approval_status === 'APPROVED' && row.settlement_status === 'UNPAID' && <Button type="primary" onClick={() => openAction('pay')}>登记已付款</Button>}
+          {cashier && row.approval_status === 'APPROVED' && row.settlement_status !== 'RETURNED' && <Button onClick={() => openAction('return')}>登记退回或账户错误</Button>}
+        </Space>
+      </Space>}
+    </Drawer>
+    <Modal open={!!edit} title={edit === 'new' ? '新建请款草稿' : '编辑请款草稿'} okText="保存草稿" onCancel={() => setEdit(null)} onOk={saveDraft} confirmLoading={busy} forceRender>
+      <Form form={form} layout="vertical"><PaymentFields accountsOnly={edit === 'edit' && row?.kind === 'ACCOUNT_CHANGE'} /></Form>
+    </Modal>
+    <Modal open={!!action} title={action === 'pay' ? '登记已付款' : '登记退回或账户错误'} okText="确认登记" onCancel={() => setAction(null)} onOk={saveAction} confirmLoading={busy} forceRender>
+      <Form form={cashierForm} layout="vertical">
+        <Form.Item label={action === 'pay' ? '实际付款日期' : '退回或发现日期'} name="date" rules={[{ required: true }]}><Input type="date" /></Form.Item>
+        {action === 'pay' ? <Form.Item label="银行回单编号" name="receipt_no" rules={[{ required: true }]}><Input maxLength={100} /></Form.Item> : <>
+          <Form.Item label="退回原因类型" name="kind"><Select options={[{ value: 'BANK_RETRY', label: '网银制单错误，由出纳重办' }, { value: 'ACCOUNT_CHANGE', label: '收款信息错误，由经办人更正' }]} /></Form.Item>
+          <Form.Item label="原因说明" name="reason" rules={[{ required: true }]}><Input.TextArea maxLength={500} /></Form.Item>
+          <Alert type="info" message="原单将停止付款，新单须补充依据并重新审批。" />
+        </>}
+      </Form>
+    </Modal>
+  </>
+}

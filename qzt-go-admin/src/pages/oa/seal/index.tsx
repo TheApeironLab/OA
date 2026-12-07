@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { App, Button, Popconfirm, Select, Space, Tabs, Tag } from 'antd'
+import { App, Button, InputNumber, Modal, Popconfirm, Select, Space, Tabs, Tag } from 'antd'
 import { PlusOutlined } from '@ant-design/icons'
 import { ProTable, type ActionType, type ProColumns } from '@ant-design/pro-components'
+import { useAuthStore } from '../../../stores/auth'
+import { completeSeal, downloadSealDocument } from '../../../services/sealWorkflow'
+import OfficeSubmitButton from '../../../components/OfficeSubmitButton'
 import Auth from '../../../components/Auth'
 import ApprovalFlowSetup from '../../../components/ApprovalFlowSetup'
 import {
@@ -42,6 +45,11 @@ const loadAllSeals = async (): Promise<OaSeal[]> => {
 }
 
 export default function SealPage() {
+  const userID = useAuthStore(s => s.profile?.id)
+  const canManageRegistry = useAuthStore(s => s.permissions.includes('*') || !!s.profile?.roles?.some(r => r.status === 1 && ['oa_seal_admin', 'super_admin'].includes(r.code)))
+  const [completing, setCompleting] = useState<OaSealApplication | null>(null)
+  const [copies, setCopies] = useState<number | null>(null)
+  const [saving, setSaving] = useState(false)
   const { message } = App.useApp()
   const sealActionRef = useRef<ActionType>(null)
   const appActionRef = useRef<ActionType>(null)
@@ -54,7 +62,7 @@ export default function SealPage() {
 
   /** 加载印章台账与用户简表,构建 id→印章名 / id→昵称 映射 */
   const loadMaps = async () => {
-    const [seals, users] = await Promise.all([loadAllSeals(), listUserOptions()])
+    const [seals, users] = await Promise.all([loadAllSeals(), listUserOptions().catch(() => ({ list: [] }))])
     const sMap = new Map<number, OaSeal>()
     seals.forEach((s) => sMap.set(s.id, s))
     setSealMap(sMap)
@@ -129,14 +137,10 @@ export default function SealPage() {
       fixed: 'right',
       render: (_, record) => (
         <Space>
-          <Auth perm="oa:seal:edit">
-            <Button type="link" size="small" onClick={() => { setEditingSealId(record.id); setSealOpen(true) }}>编辑</Button>
-          </Auth>
-          <Auth perm="oa:seal:delete">
-            <Popconfirm title="确认删除?" okText="删除" okButtonProps={{ danger: true }} cancelText="取消" onConfirm={() => handleDeleteSeal(record.id)}>
+          {canManageRegistry && <Button type="link" size="small" onClick={() => { setEditingSealId(record.id); setSealOpen(true) }}>编辑</Button>}
+          {canManageRegistry && <Popconfirm title="确认删除?" okText="删除" okButtonProps={{ danger: true }} cancelText="取消" onConfirm={() => handleDeleteSeal(record.id)}>
               <Button type="link" size="small" danger>删除</Button>
-            </Popconfirm>
-          </Auth>
+            </Popconfirm>}
         </Space>
       ),
     },
@@ -154,9 +158,20 @@ export default function SealPage() {
       search: false,
       render: (_, r) => sealMap.get(r.seal_id)?.name ?? `#${r.seal_id}`,
     },
+    { title: '用印待办', key: 'pending_keeper', dataIndex: 'pending_keeper', hideInTable: true, renderFormItem: () => <Select allowClear placeholder="全部" options={[{ value: 'true', label: '待我用印' }]} /> },
     { title: '文件名称', dataIndex: 'document_name', width: 160, search: false, ellipsis: true },
     { title: '份数', dataIndex: 'copies', width: 70, search: false },
     { title: '用印日期', dataIndex: 'seal_date', width: 110, search: false, render: (_, r) => r.seal_date?.slice(0, 10) },
+    { title: '定稿', key: 'document', width: 180, search: false, render: (_, r) => {
+      const w = r.workflow
+      return w?.version ? <Button type="link" size="small" onClick={() => downloadSealDocument(r.id, w.version, w.file_name).catch(e => message.error(e.message))}>V{w.version} · {w.file_name}</Button> : '待上传'
+    } },
+    { title: '用印登记', key: 'seal_result', width: 200, search: false, render: (_, r) => {
+      const w = r.workflow
+      if (w?.completed_at) return <Space direction="vertical" size={0}><Tag color="green">已用印 · {w.actual_copies} 份</Tag><small>{userMap.get(w.completed_by) || `#${w.completed_by}`} · {new Date(w.completed_at).toLocaleString('zh-CN')}</small></Space>
+      if (r.approval_status === 'APPROVED') return w?.version ? <Tag color="blue">待用印</Tag> : '历史申请'
+      return '—'
+    } },
     { title: '事由', dataIndex: 'reason', width: 160, search: false, ellipsis: true },
     {
       title: '审批状态',
@@ -176,17 +191,18 @@ export default function SealPage() {
       fixed: 'right',
       render: (_, record) => (
         <Space>
-          {canResubmitApproval(record.approval_status) && (
-            <Popconfirm title="提交审批?" okText="提交" cancelText="取消" onConfirm={() => handleSubmitApp(record)}>
-              <Button type="link" size="small">提交审批</Button>
-            </Popconfirm>
+          {record.approval_status === 'APPROVED' && !!record.workflow?.version && !record.workflow.completed_at && sealMap.get(record.seal_id)?.keeper_id === userID && (
+            <Button type="link" size="small" onClick={() => { setCompleting(record); setCopies(record.copies) }}>登记用印</Button>
           )}
-          {canResubmitApproval(record.approval_status) && (
+          {record.applicant_id === userID && canResubmitApproval(record.approval_status) && (
+            <OfficeSubmitButton formType="SEAL" size="small" type="link" onSubmit={() => handleSubmitApp(record)} />
+          )}
+          {record.applicant_id === userID && canResubmitApproval(record.approval_status) && (
             <Auth perm="oa:seal:edit">
               <Button type="link" size="small" onClick={() => { setEditingAppId(record.id); setAppOpen(true) }}>编辑</Button>
             </Auth>
           )}
-          {record.approval_status === 'NONE' && (
+          {record.applicant_id === userID && record.approval_status === 'NONE' && (
             <Auth perm="oa:seal:delete">
               <Popconfirm title="确认删除?" okText="删除" okButtonProps={{ danger: true }} cancelText="取消" onConfirm={() => handleDeleteApp(record.id)}>
                 <Button type="link" size="small" danger>删除</Button>
@@ -201,7 +217,7 @@ export default function SealPage() {
   return (
     <>
       <Tabs
-        defaultActiveKey="seals"
+        defaultActiveKey="applications"
         items={[
           {
             key: 'seals',
@@ -218,9 +234,7 @@ export default function SealPage() {
                   return { data: data.list, total: data.total, success: true }
                 }}
                 toolBarRender={() => [
-                  <Auth perm="oa:seal:add" key="add">
-                    <Button type="primary" icon={<PlusOutlined />} onClick={() => { setEditingSealId(null); setSealOpen(true) }}>新增印章</Button>
-                  </Auth>,
+                  canManageRegistry && <Button key="add" type="primary" icon={<PlusOutlined />} onClick={() => { setEditingSealId(null); setSealOpen(true) }}>新增印章</Button>,
                 ]}
                 headerTitle="印章台账"
               />
@@ -256,6 +270,27 @@ export default function SealPage() {
           },
         ]}
       />
+      <Modal title="登记实际用印" open={!!completing} onCancel={() => setCompleting(null)}
+        okText="确认已用印" confirmLoading={saving} okButtonProps={{ disabled: !copies || copies > (completing?.copies ?? 0) }}
+        onOk={async () => {
+          const w = completing?.workflow
+          if (!completing || !w || !copies) return
+          setSaving(true)
+          try {
+            await completeSeal(completing.id, copies, w.version, w.sha256)
+            message.success('用印已登记')
+            setCompleting(null)
+            appActionRef.current?.reload()
+          } finally { setSaving(false) }
+        }}>
+        {completing?.workflow && <Space direction="vertical">
+          <div>请核对批准的定稿与实际用印文件。</div>
+          <Button type="link" onClick={() => downloadSealDocument(completing.id, completing.workflow!.version, completing.workflow!.file_name).catch(e => message.error(e.message))}>
+            V{completing.workflow.version} · {completing.workflow.file_name}
+          </Button>
+          <label>实际用印份数 <InputNumber min={1} max={completing.copies} precision={0} value={copies} onChange={setCopies} /></label>
+        </Space>}
+      </Modal>
       <SealEditModal open={sealOpen} editingId={editingSealId} onOpenChange={setSealOpen} onSuccess={async () => { await loadMaps(); sealActionRef.current?.reload() }} />
       <SealApplicationEditModal open={appOpen} editingId={editingAppId} onOpenChange={setAppOpen} onSuccess={() => appActionRef.current?.reload()} />
     </>

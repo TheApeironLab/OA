@@ -1,3 +1,6 @@
+import ExpenseApprovalSnapshot from '../oa/expense/ExpenseApprovalSnapshot'
+import PaymentApprovalSnapshot from '../oa/payment/PaymentApprovalSnapshot'
+import SealApprovalDocument from '../oa/seal/SealApprovalDocument'
 import { useEffect, useState, type ReactNode } from 'react'
 import {
   App,
@@ -285,7 +288,10 @@ export default function InstanceDrawer({
                 </Tooltip>
               </Space>
             )}
-            <ResourceSummarySection summary={summary} />
+            {detail?.office_snapshot && detail.type === 'EXPENSE' ? <ExpenseApprovalSnapshot resourceId={detail.resource_id} instanceId={detail.id} />
+              : detail?.office_snapshot && (detail.type === 'PAYMENT' || detail.type === 'PAYMENT_RETRY') ? <PaymentApprovalSnapshot resourceId={detail.resource_id} instanceId={detail.id} />
+              : detail?.office_snapshot && detail.type === 'SEAL' ? <SealApprovalDocument resourceId={detail.resource_id} instanceId={detail.id} />
+              : <ResourceSummarySection summary={summary} />}
             {graph && (
               <Collapse
                 ghost

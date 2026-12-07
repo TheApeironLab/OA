@@ -68,6 +68,9 @@ func (s *AttachmentService) CopyResourceAttachments(ctx context.Context, fromBiz
 
 // Create 落库一条附件记录。uploaderID 为当前登录用户。
 func (s *AttachmentService) Create(ctx context.Context, req *CreateAttachmentRequest, uploaderID uint) (*model.SysAttachment, error) {
+	if isOfficeEvidence(strings.ToUpper(strings.TrimSpace(req.BizType))) || reservedEvidenceKey(req.ObjectKey) || reservedEvidenceKey(req.URL) {
+		return nil, errors.New("办公材料须通过单据的私有附件上传入口登记")
+	}
 	visibility := strings.TrimSpace(req.Visibility)
 	if visibility == "" {
 		visibility = storage.VisibilityPrivate
@@ -102,6 +105,14 @@ func (s *AttachmentService) Delete(ctx context.Context, id, operatorID uint, isS
 	att, err := s.repo.GetByID(ctx, id)
 	if err != nil {
 		return repository.NotFoundOr(err, "附件不存在")
+	}
+	if isOfficeEvidence(att.BizType) {
+		return repository.Transaction(ctx, func(ctx context.Context) error {
+			if err := lockEditableEvidence(ctx, att.BizType, att.ResourceID, operatorID); err != nil {
+				return err
+			}
+			return s.repo.Delete(ctx, id)
+		})
 	}
 	if !isSuperAdmin && att.UploaderID != operatorID {
 		return errors.New("无权删除他人上传的附件")

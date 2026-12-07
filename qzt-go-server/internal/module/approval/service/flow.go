@@ -123,6 +123,7 @@ var formTypeMeta = map[string]string{
 	apprmodel.FormTypePurchaseReturn: "采购退货审批",
 	apprmodel.FormTypeSalesReturn:    "销售退货审批",
 	apprmodel.FormTypeExpense:        "报销审批",
+	apprmodel.FormTypePayment:        "请款审批", apprmodel.FormTypePaymentRetry: "退回重付审批", apprmodel.FormTypeSeal: "用章审批",
 	apprmodel.FormTypeLeave:          "请假审批",
 	apprmodel.FormTypeTrip:           "出差审批",
 	apprmodel.FormTypeLoan:           "借款审批",
@@ -337,7 +338,7 @@ func isValidFormType(t string) bool {
 		apprmodel.FormTypePurchaseOrder, apprmodel.FormTypeSalesOrder,
 		apprmodel.FormTypePurchaseReturn, apprmodel.FormTypeSalesReturn,
 		// OA 办公流程
-		apprmodel.FormTypeExpense,
+		apprmodel.FormTypeExpense, apprmodel.FormTypePayment, apprmodel.FormTypePaymentRetry,
 		apprmodel.FormTypeLeave,
 		apprmodel.FormTypeTrip,
 		apprmodel.FormTypeLoan,

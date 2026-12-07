@@ -69,8 +69,8 @@ export const updateExpense = (
 export const deleteExpense = (id: number) => request.delete(`/oa/expenses/${id}`)
 
 /** 标记已打款 */
-export const markExpensePaid = (id: number) =>
-  request.post(`/oa/expenses/${id}/mark-paid`)
+export const markExpensePaid = (id: number, payment: { payment_date: string; voucher_no: string }) =>
+  request.post(`/oa/expenses/${id}/mark-paid`, payment)
 
 /** 提交审批(封装审批引擎 push) */
 export const submitExpenseApproval = (id: number) =>
@@ -583,6 +583,7 @@ export const updateSeal = (
 export const deleteSeal = (id: number) => request.delete(`/oa/seals/${id}`)
 
 export interface SealApplicationQuery extends PageParams {
+  pending_keeper?: boolean
   application_no?: string
   title?: string
   approval_status?: string
@@ -599,6 +600,7 @@ export const getSealApplication = (id: number) =>
 
 /** 新建用印申请 */
 export const createSealApplication = (data: {
+  scope: string
   title: string
   seal_id: number
   reason: string

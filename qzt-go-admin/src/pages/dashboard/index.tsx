@@ -200,7 +200,9 @@ export default function Dashboard() {
   const shortcuts = [
     { path: '/approval/todo', label: '待我审批', icon: <CheckSquareOutlined />, count: todos.data?.total },
     { path: '/approval/mine', label: '我发起的', icon: <SendOutlined /> },
-    { path: '/oa/expense', label: '报销管理', icon: <AuditOutlined /> },
+    { path: '/oa/expense', label: '报销申请', icon: <AuditOutlined /> },
+    { path: '/oa/payments', label: '请款申请', icon: <AuditOutlined /> },
+    { path: '/oa/seal', label: '用章申请', icon: <AuditOutlined /> },
     { path: '/oa/message', label: '站内信', icon: <MailOutlined />, count: unread.data?.unread_count },
   ].filter(({ path }) => menuHasPath(menus, path))
 
