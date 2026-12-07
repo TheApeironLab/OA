@@ -41,4 +41,5 @@ const (
 	IDSourceWecom    = "wecom"
 	IDSourceDingtalk = "dingtalk"
 	IDSourceFeishu   = "feishu"
+	IDSourceVasi     = "vasi"
 )

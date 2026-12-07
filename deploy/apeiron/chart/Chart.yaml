@@ -2,7 +2,7 @@ apiVersion: v2
 name: qzt
 description: 行简 OA · Apeiron 办公审批试点
 type: application
-version: 0.1.0
+version: 0.2.1
 appVersion: ba83004a
 annotations:
   vasi.apeironlab.cn/display-name-zh: 行简 OA

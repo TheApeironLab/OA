@@ -33,6 +33,10 @@ server {
         proxy_buffering off;
         proxy_pass http://${QZT_UPSTREAM}/mcp;
     }
+    location = /prod-api/system/auth/vasi/callback {
+        access_log off;
+        proxy_pass http://${QZT_UPSTREAM}/system/auth/vasi/callback;
+    }
     location ^~ /prod-api/ {
         proxy_buffering off;
         proxy_pass http://${QZT_UPSTREAM}/;

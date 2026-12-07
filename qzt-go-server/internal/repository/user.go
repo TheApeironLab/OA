@@ -59,6 +59,16 @@ func (d *UserRepo) GetByExternalID(ctx context.Context, source, externalID strin
 	return &user, nil
 }
 
+// GetVasiIdentity includes deleted accounts so a removed user cannot be
+// provisioned again while their grant in the identity provider is still active.
+func (d *UserRepo) GetVasiIdentity(ctx context.Context, externalID string) (*model.SysUser, error) {
+	var user model.SysUser
+	err := dbFrom(ctx).Unscoped().
+		Where("id_source = ? AND external_id = ?", model.IDSourceVasi, externalID).
+		First(&user).Error
+	return &user, err
+}
+
 // GetByPhone 按手机号精确匹配用户(通讯录/扫码自动建号前的查重;任意状态,
 // 同号多行优先启用中的最早账号,避免误绑废弃号)。
 func (d *UserRepo) GetByPhone(ctx context.Context, phone string) (*model.SysUser, error) {

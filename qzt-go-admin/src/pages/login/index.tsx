@@ -5,13 +5,16 @@ import { DingtalkOutlined, WechatOutlined } from '@ant-design/icons'
 import { QRCodeSVG } from 'qrcode.react'
 import { useNavigate } from 'react-router-dom'
 import {
-  fetchPublicConfigs,
+  exchangeVasiLogin,
   fetchUserInfo,
   getWecomLoginQrcode,
+  isVasiLoginEnabled,
   listEnabledOauth,
   login,
   pollWecomLoginStatus,
+  vasiLoginUrl,
 } from '../../services/auth'
+import { getSiteConfig } from '../../services/system'
 import { useAuthStore } from '../../stores/auth'
 import type { LoginResult } from '../../types'
 import BlurText from '../../components/reactbits/BlurText'
@@ -31,6 +34,9 @@ type ScanStatus = 'loading' | 'waiting' | 'expired'
 
 /** 记住登录:仅记住用户名(密码不落盘) */
 const REMEMBER_KEY = 'qzt-go-admin:remember-username'
+const VASI_POPUP_RESULT = 'qzt-go-admin:vasi-popup-result'
+const VASI_DENIED = '此账号暂未获得 OA 访问权限，请联系管理员'
+const VASI_FAILED = 'Vasi 登录未完成，请重试'
 
 /** 品牌区底部能力关键词(与原型一致) */
 const KEYWORDS = ['CRM', 'OA 协同', '进销存', '人事 HR', '财务管理']
@@ -72,6 +78,10 @@ export default function Login() {
   const navigate = useNavigate()
   const [loading, setLoading] = useState(false)
   const [errText, setErrText] = useState('')
+  const [vasiEnabled, setVasiEnabled] = useState(false)
+  const [vasiPending, setVasiPending] = useState(false)
+  const vasiHandled = useRef(false)
+  const embedded = window.self !== window.top
   const [siteName, setSiteName] = useState('企业级业务管理平台')
   const [logoUrl, setLogoUrl] = useState('')
   const [icp, setIcp] = useState('')
@@ -94,15 +104,59 @@ export default function Login() {
 
   // 拉取站点配置 + 检查已启用的第三方扫码渠道(企微/钉钉/飞书)
   useEffect(() => {
-    fetchPublicConfigs().then((cfg) => {
-      const name = cfg.site_name || cfg.app_title || cfg.title
-      if (name) setSiteName(name)
+    getSiteConfig().then((cfg) => {
+      if (cfg.site_name) setSiteName(cfg.site_name)
       if (cfg.logo_url) setLogoUrl(cfg.logo_url)
       setIcp(cfg.icp_beian || '')
       setBeian(cfg.public_security_beian || '')
-    })
+    }).catch(() => {})
     listEnabledOauth().then(setProviders)
+    isVasiLoginEnabled().then(setVasiEnabled).catch(() => {})
     return () => stopPolling()
+  }, [])
+
+  useEffect(() => {
+    if (!vasiPending) return
+    const onResult = (event: StorageEvent) => {
+      if (event.key !== VASI_POPUP_RESULT || !event.newValue) return
+      const status = event.newValue.split(':', 1)[0]
+      if (status === 'ready') {
+        window.location.replace('/')
+        return
+      }
+      setVasiPending(false)
+      setErrText(status === 'denied' ? VASI_DENIED : VASI_FAILED)
+    }
+    window.addEventListener('storage', onResult)
+    return () => window.removeEventListener('storage', onResult)
+  }, [vasiPending])
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const status = params.get('vasi')
+    if (!status || vasiHandled.current) return
+    vasiHandled.current = true
+    const popup = params.get('popup') === '1'
+    const report = (result: string) => {
+      if (popup) localStorage.setItem(VASI_POPUP_RESULT, `${result}:${Date.now()}`)
+    }
+    const fail = (result: string) => {
+      report(result)
+      setVasiPending(false)
+      setErrText(result === 'denied' ? VASI_DENIED : VASI_FAILED)
+      window.history.replaceState(null, '', '/login')
+    }
+    const flow = params.get('flow')
+    if (status !== 'ready' || !flow) {
+      fail(status)
+      return
+    }
+    setVasiPending(true)
+    exchangeVasiLogin(flow).then(() => {
+      report('ready')
+      if (popup) window.close()
+      window.location.replace('/')
+    }).catch(() => fail('error'))
   }, [])
 
   const wecomEnabled = providers.includes('wecom')
@@ -277,6 +331,26 @@ export default function Login() {
               <div className={errText ? 'login-err show' : 'login-err'} role="alert">
                 {errText}
               </div>
+              {vasiEnabled && (
+                <>
+                  <Button
+                    type="primary"
+                    block
+                    size="large"
+                    href={vasiLoginUrl + (embedded ? '?popup=1' : '')}
+                    target={embedded ? '_blank' : undefined}
+                    rel={embedded ? 'noopener' : undefined}
+                    onClick={() => {
+                      setErrText('')
+                      setVasiPending(true)
+                    }}
+                  >
+                    使用 Vasi 账号登录
+                  </Button>
+                  {vasiPending && <p role="status">{embedded ? '请在打开的窗口中完成登录' : '正在连接 Vasi…'}</p>}
+                  <div className="login-div">或使用 OA 账号</div>
+                </>
+              )}
               <Form<LoginForm>
                 size="large"
                 initialValues={{ username: rememberedUsername, password: '', remember: true }}
@@ -301,7 +375,7 @@ export default function Login() {
                     忘记密码？
                   </Button>
                 </div>
-                <Button type="primary" htmlType="submit" block size="large" style={{ height: 42 }} loading={loading}>
+                <Button type={vasiEnabled ? 'default' : 'primary'} htmlType="submit" block size="large" style={{ height: 42 }} loading={loading}>
                   登 录
                 </Button>
               </Form>

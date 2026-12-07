@@ -6,6 +6,7 @@ set -e
 printf '%s\n' "${QZT_ADMIN_HASH:?missing bcrypt hash}" | grep -Eq '^\$2[aby]\$1[2-6]\$[./a-zA-Z0-9]{53}$'
 docker_process_sql <<SQL
 USE qztgo;
+SET NAMES utf8mb4;
 START TRANSACTION;
 INSERT INTO sys_user (id, username, password, nickname, status, token_version, created_at, updated_at)
 VALUES (1, 'admin', '$QZT_ADMIN_HASH', '办公管理员', 1, 0, NOW(3), NOW(3));

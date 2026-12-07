@@ -10,7 +10,7 @@ vasi:
 images:
   app:
     repository: apps/qzt
-    tag: 0.1.0
+    tag: 0.2.1
   mysql:
     repository: library/mysql
     tag: "8.4"
@@ -20,6 +20,13 @@ images:
 existingSecret: qzt-pilot
 publicUrl: ""
 apeironOrigin: ""
+sso:
+  enabled: false
+  issuer: ""
+  clientId: ""
+  memberRole: qzt-user
+  existingSecret: ""
+  caConfigMap: ""
 ingress:
   enabled: false
   host: ""

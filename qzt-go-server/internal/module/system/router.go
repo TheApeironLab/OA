@@ -43,6 +43,7 @@ func (m *Module) RegisterRoutes(rg *gin.RouterGroup) {
 	// 公开路由（无需鉴权）：登录、刷新令牌、企业微信扫码登录、已启用第三方登录列表
 	rg.POST("/auth/login", middleware.LoginLimit(), authHandler.Login)
 	rg.POST("/auth/refresh", authHandler.Refresh)
+	handler.RegisterVasiAuth(rg)
 	rg.GET("/auth/wecom/qrcode", authHandler.WecomQrcode)
 	rg.POST("/auth/wecom/callback", authHandler.WecomCallback)
 	rg.GET("/auth/wecom/login-status", authHandler.WecomLoginStatus)
@@ -99,15 +100,15 @@ func (m *Module) RegisterRoutes(rg *gin.RouterGroup) {
 		authenticated.GET("/apis/all", apiHandler.ListAll)
 		authenticated.GET("/dicts/all", dictHandler.ListAll)
 
-	// API Key 管理(仅 JWT,不允许用 API Key 创建 API Key)
-	authenticated.POST("/api-keys", apiKeyHandler.Create)
-	authenticated.GET("/api-keys", apiKeyHandler.List)
-	authenticated.GET("/api-keys/toolsets", apiKeyHandler.Toolsets)
-	authenticated.PUT("/api-keys/:id", apiKeyHandler.Update)
-	authenticated.DELETE("/api-keys/:id", apiKeyHandler.Delete)
-	authenticated.PUT("/api-keys/:id/disable", apiKeyHandler.Disable)
-	// MCP 连接授权码(仅 JWT):个人中心「WorkBuddy 接入」一键生成
-	authenticated.POST("/api-keys/connect-codes", apiKeyHandler.CreateConnectCode)
+		// API Key 管理(仅 JWT,不允许用 API Key 创建 API Key)
+		authenticated.POST("/api-keys", apiKeyHandler.Create)
+		authenticated.GET("/api-keys", apiKeyHandler.List)
+		authenticated.GET("/api-keys/toolsets", apiKeyHandler.Toolsets)
+		authenticated.PUT("/api-keys/:id", apiKeyHandler.Update)
+		authenticated.DELETE("/api-keys/:id", apiKeyHandler.Delete)
+		authenticated.PUT("/api-keys/:id/disable", apiKeyHandler.Disable)
+		// MCP 连接授权码(仅 JWT):个人中心「WorkBuddy 接入」一键生成
+		authenticated.POST("/api-keys/connect-codes", apiKeyHandler.CreateConnectCode)
 	}
 
 	// 受保护路由（JWT + 操作日志 + Casbin RBAC）：CRUD 管理操作。

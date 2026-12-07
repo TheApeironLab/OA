@@ -48,9 +48,29 @@ spec:
               valueFrom: { secretKeyRef: { name: {{ .Values.existingSecret }}, key: redis-password } }
             - name: JWT_SECRET
               valueFrom: { secretKeyRef: { name: {{ .Values.existingSecret }}, key: jwt-secret } }
+            {{- if .Values.sso.enabled }}
+            - name: VASI_OIDC_ISSUER
+              value: {{ required "sso.issuer is required" .Values.sso.issuer | quote }}
+            - name: VASI_OIDC_CLIENT_ID
+              value: {{ required "sso.clientId is required" .Values.sso.clientId | quote }}
+            - name: VASI_OIDC_ROLE
+              value: {{ required "sso.memberRole is required" .Values.sso.memberRole | quote }}
+            - name: VASI_OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "sso.existingSecret is required" .Values.sso.existingSecret | quote }}
+                  key: client-secret
+            {{- if .Values.sso.caConfigMap }}
+            - name: SSL_CERT_DIR
+              value: /etc/ssl/certs:/app/oidc-ca
+            {{- end }}
+            {{- end }}
           volumeMounts:
             - { name: files, mountPath: /app/storage }
             - { name: logs, mountPath: /app/logs }
+            {{- if and .Values.sso.enabled .Values.sso.caConfigMap }}
+            - { name: oidc-ca, mountPath: /app/oidc-ca, readOnly: true }
+            {{- end }}
           resources:
             requests: { cpu: 100m, memory: 128Mi }
             limits: { memory: 768Mi }
@@ -79,6 +99,13 @@ spec:
           persistentVolumeClaim: { claimName: {{ $name }}-files }
         - name: logs
           emptyDir: {}
+        {{- if and .Values.sso.enabled .Values.sso.caConfigMap }}
+        - name: oidc-ca
+          configMap:
+            name: {{ .Values.sso.caConfigMap | quote }}
+            items:
+              - { key: ca.crt, path: ca.crt }
+        {{- end }}
 ---
 apiVersion: v1
 kind: Service
