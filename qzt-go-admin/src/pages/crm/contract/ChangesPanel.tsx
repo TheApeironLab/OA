@@ -133,6 +133,7 @@ export default function ChangesPanel({ contract, onChanged }: ChangesPanelProps)
 
       <ModalForm<ChangeFormValues>
         title="发起合同变更"
+        dateFormatter={false}
         open={modalOpen}
         onOpenChange={setModalOpen}
         modalProps={{ destroyOnHidden: true, maskClosable: false }}
