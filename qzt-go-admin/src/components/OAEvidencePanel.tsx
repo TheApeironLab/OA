@@ -69,6 +69,7 @@ export default function OAEvidencePanel({ bizType, resourceId, editable = false 
       {editable && (
         <Space wrap>
           {bizType === 'EXPENSE' && <Select aria-label="凭证类别" value={kind} onChange={setKind}
+            style={{ width: 160 }}
             options={Object.entries(expenseEvidenceLabels).map(([value, label]) => ({ value, label }))} />}
           <Upload showUploadList={false} disabled={busy} beforeUpload={(file) => {
             void upload(file).catch(() => undefined)
