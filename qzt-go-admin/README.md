@@ -17,6 +17,8 @@
 
 ## 快速开始
 
+需要在本地调试统一登录、角色菜单或多人审批时，参见 [OA 本地开发与审批调试](../deploy/apeiron/local-dev.md)。已初始化的环境从仓库根目录运行 `./.oa.local/start`，无需再运行下面的前端启动命令。
+
 ```bash
 pnpm install
 pnpm dev        # http://localhost:5173，依赖后端 qzt-go-server 跑在 :9000

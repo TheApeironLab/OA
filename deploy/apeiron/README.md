@@ -64,6 +64,8 @@ API 启动时执行第一次同步，之后每隔配置的时间刷新。同步�
 
 ## 本地验收和构建
 
+日常调试可使用 [本地 OA 和 Keycloak 开发环境](local-dev.md)。下方的集群验收脚本会创建数据并修改审批流，请在独立的一次性环境中执行。
+
 从 QZT 根目录执行 `docker buildx build --load -t qzt-apeiron:local -f deploy/apeiron/Dockerfile .`，以独立测试命名空间安装 Chart，覆盖 `images.app.repository=qzt-apeiron` 和 `images.app.tag=local`。将 Service 的 8080 端口转发到本地 18089。在一次性环境中将测试管理员密码放入 `QZT_ADMIN_PASSWORD`，运行 `python3 deploy/apeiron/smoke.py`。脚本创建临时员工、两名审批人和出纳，配置四条审批链，交叉验证 HTTP 与 MCP 的三种业务流程及两种请款退回情形。
 
 用于 Vasi 的应用包包含三个镜像（应用、MySQL、Redis）和 Helm Chart。集群部署应走 Vasi 的材料预览与部署预览。
