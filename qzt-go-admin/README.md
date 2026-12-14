@@ -20,11 +20,22 @@
 ```bash
 pnpm install
 pnpm dev        # http://localhost:5173，依赖后端 qzt-go-server 跑在 :9000
+pnpm dev:online # 本地前端 + 线上 OA，自动打开独立 Chrome 窗口
 pnpm build      # tsc -b && vite build → dist/
 pnpm lint       # eslint
 ```
 
 请求层（`src/utils/request.ts`）axios `baseURL` 统一带 `/prod-api`，`vite.config.ts` 只配一个 proxy 把 `/prod-api/*` 转发到 `localhost:9000` 并 rewrite 掉前缀。**新增业务模块无需改 vite 配置。**
+
+### 使用线上 OA 和 Vasi 统一登录
+
+在 `qzt-go-admin` 目录运行 `pnpm dev:online`。需要 OpenSSL 1.1.1+ 和 Google Chrome，默认使用 macOS 的 Google Chrome，其他安装位置可通过 `CHROME_PATH` 指定可执行文件。
+
+在新窗口确认右下角显示「本地前端 · 线上数据」，点击「统一登录」。地址栏保持 `https://oa.zhiqi.apeironlab.cn`，只有这个独立窗口将该域名映射到本机 Vite，支持热更新。普通浏览器访问同一地址仍会加载线上前端。
+
+**保存、上传、提交审批等操作会直接写入线上环境。** 联调前请确认账号和操作范围。
+
+按 Ctrl+C 或退出该 Chrome 实例结束联调。脚本会清理临时浏览器配置和证书，下次启动需重新登录。无需修改系统 hosts 或安装系统证书。
 
 ## 目录结构
 

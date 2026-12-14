@@ -184,6 +184,7 @@ export default function ExpenseEditModal({ open, editingId, onOpenChange, onSucc
     <ModalForm<FormValues>
       title={editingId ? '编辑报销单' : '新增报销单'}
       form={form}
+      dateFormatter={false}
       open={open}
       onOpenChange={onOpenChange}
       modalProps={{ destroyOnHidden: true, maskClosable: false }}
