@@ -158,7 +158,7 @@ def git(*args):
 def build(args):
     commit = git("rev-parse", "--verify", "--end-of-options", args.ref + "^{commit}")
     version = args.version
-    check(re.fullmatch(VERSION, version) and len(version) <= 100, "请输入 Helm 版本，如 0.6.0")
+    check(re.fullmatch(VERSION, version) and len(version) <= 100, "请输入 Helm 版本，如 0.6.1")
     args.output.mkdir(parents=True, exist_ok=True)
     name = f"qzt-{version}-linux-{args.arch}.tar.gz"
     final = args.output / name
@@ -207,7 +207,7 @@ def build(args):
         (folder / f"qzt-{version}.tgz").rename(tgz)
         rendered = subprocess.check_output(["helm", "template", "qzt", str(tgz),
                                             "--set", "global.imageRegistry=registry.invalid"], text=True)
-        refs = {c["image"] for doc in yaml.safe_load_all(rendered) if doc and doc["kind"] in ("Deployment", "StatefulSet")
+        refs = {c["image"] for doc in yaml.safe_load_all(rendered) if doc and doc["kind"] in ("Deployment", "StatefulSet", "Job")
                 for kind in ("containers", "initContainers") for c in doc["spec"]["template"]["spec"].get(kind, [])}
         check(refs == {"registry.invalid/" + i["repository"] + "@" + i["digest"] for i in items}, "渲染镜像不一致")
         metadata = folder / "source.json"

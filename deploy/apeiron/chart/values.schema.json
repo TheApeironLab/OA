@@ -2,6 +2,17 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "type": "object",
   "properties": {
+    "upgradeBackup": {
+      "type": "object",
+      "required": ["enabled", "destinationSecret", "deadlineSeconds"],
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "destinationSecret": { "type": "string", "minLength": 1 },
+        "caConfigMap": { "type": "string" },
+        "deadlineSeconds": { "type": "integer", "minimum": 1 }
+      }
+    },
     "existingSecret": {
       "type": "string",
       "minLength": 1
@@ -82,6 +93,7 @@
   },
   "required": [
     "global",
+    "upgradeBackup",
     "images",
     "vasi"
   ],

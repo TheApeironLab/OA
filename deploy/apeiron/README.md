@@ -4,6 +4,30 @@
 
 这是基于 QZT 提交 `ba83004acd389ad2181c3a5e57d68051e40bfdfc` 的 MIT 试点。构建镜像时保留根目录许可证。桌面网页和 MCP 使用同一地址，Apeiron 可用 Vasi 应用目录打开 QZT，并通过个人的自定义 MCP 连接器办理报销、请款和用章。
 
+## 升级前自动备份
+
+从 0.6.1 起，Chart 默认启用 `upgradeBackup.enabled`。首次安装不执行备份。升级时 Helm 先运行 `pre-upgrade` Job，成功后才更新工作负载和执行新版迁移。已导入的 0.6.0 包不含此任务，需使用新包重新预览。
+
+### 站点一次性配置
+
+由管理员在 OA 命名空间创建独立 Secret `qzt-backup`，或通过 `upgradeBackup.destinationSecret` 指向已有的 OA 备份 Secret。不要将凭据写入 values、代码或发布包。
+
+| Secret 字段 | 要求 |
+| --- | --- |
+| `S3_ENDPOINT` | 仅含 HTTPS 协议、主机和可选端口，服务端需支持路径式访问 |
+| `S3_BUCKET` | 已创建的私有备份桶，建议与业务卷分开存储 |
+| `S3_ACCESS_KEY_ID`、`S3_SECRET_ACCESS_KEY` | 仅授权备份前缀读写及分片上传所需权限 |
+| `S3_REGION` | 可选，默认 `us-east-1` |
+
+私有 CA 通过 `upgradeBackup.caConfigMap` 指向同命名空间中含 `ca.crt` 的 ConfigMap。确保 Pod 能连接存储端点。默认 Job 限时 900 秒，实际也受 Helm 和站点超时约束。节点需有容纳 SQL 原文件、压缩文件和附件归档的临时空间。附件卷使用 ReadWriteOnce 时要允许同节点挂载。
+
+### 验收与恢复
+
+- Job 通过临时网络策略访问 MySQL，使用现有应用账号导出 `qztgo`，只读挂载附件卷。数据库快照与附件归档依次生成，跨两者没有原子快照，建议在低峰期暂停业务写入。
+- 上传前，在两个实际文件路径写入随机探针并回读。匿名读取必须返回 HTTP 403 和 S3 `AccessDenied`。任务随后上传并逐一回读核对字节数和 SHA256，最后写入并核验 `complete.json`。缺少凭据、导出失败、权限异常、摘要错误或超时都会阻止升级。
+- 在 Vasi 查看 `qzt-upgrade-backup` 的 `upload` 容器日志，记录成功日志中的清单路径和 SHA256。目录为 `upgrade-backups/<命名空间>/<release>/<随机编号>/`。不要使用缺少成功记录或校验不符的备份。由存储管理员设置保留策略。
+- 恢复演练在隔离环境进行。先用成功日志核验清单，再按清单核验两个文件的大小和 SHA256。将 `qztgo.sql.gz` 解压导入空的兼容 MySQL 实例，将 `storage.tar.gz` 解压到空附件卷根目录，使用升级前的应用版本和对应站点配置验证审批单及附件。清单的 `targetVersion` 是目标版本。备份不含 Secret、SSO 配置和 Redis 缓存。
+
 ## 部署参数
 
 用 Vasi 的应用包预览安装到独立的 `qzt/qzt` release，分类选 `application`，智栖站点使用 `oa.zhiqi.apeironlab.cn`。设置 `apeironOrigin` 为站点的 Apeiron HTTPS origin，并使用能维持数据的默认 StorageClass。应用 Ingress 使用站点分配的 TLS Secret。独立 Helm 安装也支持直接提供 `publicUrl` 及 `ingress.enabled/host/tlsSecret`。站点需验证浏览器和 Apeiron Agent 沙箱都能连接 QZT 的 HTTPS 入口。

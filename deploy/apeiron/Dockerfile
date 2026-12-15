@@ -13,7 +13,7 @@ COPY qzt-go-server/go.mod qzt-go-server/go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
 COPY qzt-go-server/ ./
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
-    CGO_ENABLED=0 GOOS=linux GOARCH="$TARGETARCH" go build -trimpath -ldflags="-s -w" -o /out/qzt-server ./cmd/server
+    CGO_ENABLED=0 GOOS=linux GOARCH="$TARGETARCH" go build -trimpath -ldflags="-s -w" -o /out/ ./cmd/server ./cmd/upgrade-backup
 RUN mkdir /seed && awk '/^INSERT INTO `sys_user(_role)?` / {skip=1} !skip {print} /;[[:space:]]*$/ {skip=0}' \
       docs/sql/qztgo.sql > /seed/10-base.sql && \
     sed 's/^INSERT INTO `sys_role_menu` /INSERT IGNORE INTO `sys_role_menu` /; s/^INSERT INTO sys_role_menu /INSERT IGNORE INTO sys_role_menu /' \
@@ -24,7 +24,8 @@ FROM nginx:alpine
 RUN apk add --no-cache tzdata && rm /etc/nginx/conf.d/default.conf && \
     mkdir -p /app/storage/public /app/storage/private /app/logs
 WORKDIR /app
-COPY --from=backend /out/qzt-server /app/qzt-server
+COPY --from=backend /out/server /app/qzt-server
+COPY --from=backend /out/upgrade-backup /app/upgrade-backup
 COPY --from=backend /seed /app/seed
 COPY --from=ui /src/dist /usr/share/nginx/html
 COPY qzt-go-server/config/rbac_model.conf /app/config/rbac_model.conf

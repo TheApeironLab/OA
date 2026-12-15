@@ -10,7 +10,7 @@ vasi:
 images:
   app:
     repository: apps/qzt
-    tag: 0.6.0
+    tag: 0.6.1
   mysql:
     repository: library/mysql
     tag: "8.4"
@@ -39,3 +39,8 @@ ingress:
 storage:
   mysql: 10Gi
   files: 5Gi
+upgradeBackup:
+  enabled: true
+  destinationSecret: qzt-backup
+  caConfigMap: ""
+  deadlineSeconds: 900
