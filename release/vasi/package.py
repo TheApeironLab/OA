@@ -158,7 +158,7 @@ def git(*args):
 def build(args):
     commit = git("rev-parse", "--verify", "--end-of-options", args.ref + "^{commit}")
     version = args.version
-    check(re.fullmatch(VERSION, version) and len(version) <= 100, "请输入 Helm 版本，如 0.5.1")
+    check(re.fullmatch(VERSION, version) and len(version) <= 100, "请输入 Helm 版本，如 0.6.0")
     args.output.mkdir(parents=True, exist_ok=True)
     name = f"qzt-{version}-linux-{args.arch}.tar.gz"
     final = args.output / name
