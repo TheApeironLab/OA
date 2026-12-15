@@ -1,0 +1,128 @@
+# OA 命令行
+
+`oa` 是一个独立的 Rust 客户端，调用 OA 站点的 `/mcp` 接口。它沿用当前用户的工具集、角色权限和单据可见范围。以下命令面向已启用办公流程的 Apeiron OA 站点。
+
+## 安装与连接
+
+在仓库根目录使用稳定版 Rust 工具链安装。
+
+```sh
+cargo install --locked --path cli
+oa --help
+oa expense list --dry-run
+```
+
+在网页「个人中心 → API Key」创建个人密钥，按需勾选「OA 办公」和「审批中心」。将下面的示例域名换成自己的 OA 地址。在 zsh 或 Bash 中可隐藏输入密钥。
+
+```sh
+export OA_URL=https://oa.example.com
+printf 'OA API Key > '
+read -rs OA_API_KEY
+printf '\n'
+export OA_API_KEY
+oa tools
+oa expense list --status APPROVING --page-size 10
+oa approval todo
+```
+
+- `OA_URL` 可使用站点根地址、`/oa/expense` 页面或 `/mcp` 地址。仅本机回环地址允许 HTTP，客户端不跟随重定向。
+- `OA_API_KEY` 使用 `qzt_` 开头的个人密钥。客户端不保存密钥，用完可执行 `unset OA_API_KEY`。工具可见性由密钥决定，具体操作仍需角色授权。
+- 成功时标准输出为 JSON，`--compact` 输出单行。失败时错误写入标准错误并返回非零退出码。写操作超时后应先查询状态，避免重复建单。
+- `--dry-run` 仅在本地构造请求，不验证服务器权限和业务规则。预览隐藏附件内容，但会显示表单内容，注意保护账号和单据信息。
+- `create`、`update` 和 `upload` 会立即保存。送审、通过和驳回必须显式加 `--yes`。请先核对单据、审批人和任务 ID。
+
+## 从报销草稿到送审
+
+将下面的示例保存为 `expense.json`。金额使用十进制字符串，明细合计须与总额一致。文件也可用 `-` 替代，从标准输入读取。
+
+```json
+{
+  "title": "一月通讯费",
+  "expense_type": "COMMUNICATION",
+  "amount": "15.30",
+  "occur_date": "2026-01-08",
+  "items": [
+    {"item_type": "话费", "amount": "15.30", "invoice_no": "EXAMPLE-001"}
+  ]
+}
+```
+
+```sh
+oa expense create expense.json --dry-run
+oa expense create expense.json
+```
+
+以下命令中的 `42` 换成创建结果的 `id`，附件使用实际文件。更新可只提供要改的字段，提供 `items` 时会整体替换明细。
+
+```sh
+oa expense get 42
+echo '{"title":"一月通讯费补录"}' | oa expense update 42 -
+oa expense upload 42 invoice.pdf --kind INVOICE
+oa expense preview
+oa expense submit 42 --comment '材料已附' --yes
+oa approval initiated
+```
+
+| 费用类别 | 送审所需附件类型 |
+| --- | --- |
+| 通讯费 COMMUNICATION | INVOICE |
+| 市内交通 TRANSPORT | VOUCHER 或 INVOICE |
+| 办公用品 OFFICE | PURCHASE_APPROVAL、SALES_LIST、INVOICE |
+
+每次上传一个非空文件，最大 10 MiB。草稿列表可用 `oa expense list --status NONE` 查询。审批中为 `APPROVING`，通过为 `APPROVED`，驳回通常为 `UNAPPROVED`。其他筛选项见 `oa expense list --help`。
+
+## 审批和送审快照
+
+```sh
+oa approval todo --page 1 --page-size 20
+oa expense snapshot 42 86
+oa approval approve 91 --comment '核对无误' --dry-run
+oa approval reject 91 --comment '请补充发票' --dry-run
+oa approval processed
+```
+
+`snapshot` 的两个参数依次为单据 ID 和审批实例 ID。通过或驳回使用待办任务的 `id`，示例中为 `91`。确认后选择一种操作，将 `--dry-run` 改为 `--yes`。
+
+## 请款与用章
+
+`oa payment` 与 `oa seal` 也支持 `create`、`update`、`get`、`upload`、`preview`、`submit` 和 `snapshot`。更新须提供完整表单。文件中不带单据 ID，更新目标通过命令参数指定。付款登记和实际用印确认在网页办理。
+
+```sh
+oa payment create payment.json --dry-run
+oa payment upload 12 voucher.pdf --dry-run
+oa payment-retry preview
+oa seal list
+oa seal create seal.json --dry-run
+oa seal upload 34 final.pdf --dry-run
+```
+
+请款示例 `payment.json` 中的 `ordinary_non_related` 表示经办人对普通非关联交易的确认，请按实际情况填写。退回重付使用 `oa payment-retry` 的 `preview`、`submit`、`snapshot`。
+
+```json
+{
+  "category": "SERVICE", "ordinary_non_related": true,
+  "beneficiary": "示例供应商", "bank": "示例银行", "account_no": "0000000001",
+  "amount": "128.55", "purpose": "服务费", "basis": "EXAMPLE-002"
+}
+```
+
+用章示例 `seal.json` 适用于普通非合同公章，`seal_id` 从 `oa seal list` 获取。附件为定稿 PDF。
+
+```json
+{
+  "scope": "GENERAL_NON_CONTRACT", "title": "项目说明用印",
+  "seal_id": 3, "reason": "对外说明", "seal_date": "2026-12-07", "copies": 2
+}
+```
+
+## 本地验证
+
+在仓库根目录运行。Rust 测试使用本机模拟端点。Go 联调测试在内存 SQLite 中创建临时员工和密钥，启动真实 MCP 服务并执行报销草稿的创建、修改、筛选和详情查询。
+
+```sh
+cargo fmt --manifest-path cli/Cargo.toml --check
+cargo clippy --manifest-path cli/Cargo.toml --locked --all-targets -- -D warnings
+cargo test --manifest-path cli/Cargo.toml --locked
+cargo build --manifest-path cli/Cargo.toml --locked
+(cd qzt-go-server && OA_CLI_BIN="$PWD/../cli/target/debug/oa" go test -count=1 ./internal/mcp -run '^TestOACLI$')
+```

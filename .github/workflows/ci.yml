@@ -6,6 +6,23 @@ on:
   pull_request:
 
 jobs:
+  cli:
+    name: OA CLI (Rust + local MCP)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: qzt-go-server/go.mod
+          cache-dependency-path: qzt-go-server/go.sum
+      - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
+      - run: cargo +stable fmt --manifest-path cli/Cargo.toml --check
+      - run: cargo +stable clippy --manifest-path cli/Cargo.toml --locked --all-targets -- -D warnings
+      - run: cargo +stable test --manifest-path cli/Cargo.toml --locked
+      - run: cargo +stable build --manifest-path cli/Cargo.toml --locked
+      - run: OA_CLI_BIN="$GITHUB_WORKSPACE/cli/target/debug/oa" go test -count=1 ./internal/mcp -run '^TestOACLI$'
+        working-directory: qzt-go-server
+
   server:
     name: Go server (build / vet / test)
     runs-on: ubuntu-latest
