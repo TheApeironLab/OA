@@ -31,13 +31,14 @@ import (
 	kbmod "qzt-go-server/internal/module/kb"
 	mallmod "qzt-go-server/internal/module/mall"
 	mktmod "qzt-go-server/internal/module/marketing"
+	mpmod "qzt-go-server/internal/module/mp"
 	oamod "qzt-go-server/internal/module/oa"
 	oasvc "qzt-go-server/internal/module/oa/service"
 	openmod "qzt-go-server/internal/module/open"
 	projmod "qzt-go-server/internal/module/project"
 	psimod "qzt-go-server/internal/module/psi"
 	"qzt-go-server/internal/module/system"
-	mpmod "qzt-go-server/internal/module/mp"
+	syssvc "qzt-go-server/internal/module/system/service"
 	wfmod "qzt-go-server/internal/module/workflow"
 	wfsvc "qzt-go-server/internal/module/workflow/service"
 	"qzt-go-server/internal/pkg/ipregion"
@@ -145,6 +146,11 @@ func main() {
 		app.Log.Warnf("定时任务调度器启动失败(不阻断): %v", err)
 	}
 
+	stopDirectory, err := syssvc.StartVasiDirectory()
+	if err != nil {
+		app.Log.Fatalf("Vasi 目录配置错误: %v", err)
+	}
+
 	// 5. 启动 HTTP 服务（带超时与请求头大小限制）
 	cfg := config.Get()
 	addr := fmt.Sprintf("%s:%d", cfg.Application.Server.Addr, cfg.Application.Server.Port)
@@ -174,6 +180,7 @@ func main() {
 	if err := srv.Shutdown(ctx); err != nil {
 		app.Log.Errorf("server forced to shutdown: %v", err)
 	}
+	stopDirectory()
 	scheduler.Stop()
 	app.Close()
 	app.Log.Info("服务已停止")

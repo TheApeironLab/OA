@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
-import { App, Button, Drawer, Space, Switch, Tag } from 'antd'
+import { App, Button, Drawer, Space, Switch, Tag, Popconfirm } from 'antd'
 import { SettingOutlined } from '@ant-design/icons'
 import Auth from './Auth'
 import {
-  getFlowByFormType,
+  getFlowByFormType, saveApprovalFlowDesign,
   setApprovalFlowEnable,
 } from '../services/approval'
 import type { ApprovalFlow } from '../types/approval'
+import request from '../utils/request'
+import type { SaveDesignRequest } from '../types/approval'
 import Designer from '../pages/approval/flow/Designer'
 
 interface ApprovalFlowSetupProps {
@@ -46,6 +48,14 @@ export default function ApprovalFlowSetup({ formType, label, formKey }: Approval
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [formType, formKey])
 
+  const office = ['EXPENSE','PAYMENT','PAYMENT_RETRY','SEAL'].includes(formType)
+  const applyTemplate = async () => {
+    if (!flow) return
+    const design = await request.get<unknown, SaveDesignRequest>('/approval/office/template', {params: {form_type: formType}})
+    await saveApprovalFlowDesign(flow.id, design)
+    setDesignId(flow.id)
+  }
+
   const handleToggle = async (checked: boolean) => {
     if (!flow) return
     try {
@@ -81,6 +91,7 @@ export default function ApprovalFlowSetup({ formType, label, formKey }: Approval
           />
         </Auth>
         <Auth perm="approval:flow:design">
+          {office && !isEnabled && <Popconfirm title="用首期模板创建流程新版本？" description="保存后请逐个指定审批人，再启用流程。" onConfirm={applyTemplate}><Button size="small">载入首期模板</Button></Popconfirm>}
           <Button
             type="link"
             size="small"

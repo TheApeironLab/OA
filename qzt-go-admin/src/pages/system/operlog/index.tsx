@@ -54,7 +54,7 @@ export default function OperLogPage() {
   }
 
   const columns: ProColumns<SysOperationLog>[] = [
-    pageIndexColumn(actionRef),
+    pageIndexColumn(),
     { title: '用户名', dataIndex: 'username', hideInTable: true },
     { title: '模块', dataIndex: 'module', hideInTable: true },
     { title: 'IP', dataIndex: 'client_ip', hideInTable: true },

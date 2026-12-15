@@ -72,7 +72,7 @@ export default function TagPage() {
   }
 
   const columns: ProColumns<CmsTag>[] = [
-    pageIndexColumn(actionRef),
+    pageIndexColumn(),
     { title: '名称', dataIndex: 'name', width: 180, search: false },
     { title: '别名', dataIndex: 'slug', width: 160, search: false },
     { title: '排序', dataIndex: 'sort', width: 70, search: false },

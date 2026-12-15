@@ -71,7 +71,7 @@ func (s *AuthService) Login(ctx context.Context, req *LoginRequest, ip string) (
 		return nil, errors.New("登录失败: 用户名、密码错误或账号已被禁用")
 	}
 
-	if !xcryption.CheckPassword(user.Password, req.Password) {
+	if user.IDSource == model.IDSourceVasi || !xcryption.CheckPassword(user.Password, req.Password) {
 		count, _ := cache.IncrLoginFail(req.Username, ip)
 		s.alertLoginFail(ctx, req.Username, ip)
 		// 演示模式护栏:剩余次数提示与锁定阈值同口径(20)。
@@ -166,7 +166,7 @@ func (s *AuthService) Refresh(ctx context.Context, req *RefreshRequest) (*LoginR
 			_ = cache.BlacklistToken(req.RefreshToken, ttl)
 		}
 	}
-	user, err := s.userRepo.GetByID(ctx, uint(claims.UserId))
+	user, err := s.userRepo.GetForAuthentication(ctx, uint(claims.UserId))
 	if err != nil {
 		return nil, errors.New("用户不存在")
 	}

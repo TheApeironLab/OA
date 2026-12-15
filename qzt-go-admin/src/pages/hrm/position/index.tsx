@@ -114,7 +114,7 @@ export default function PositionPage() {
   }
 
   const columns: ProColumns<HrmPosition>[] = [
-    pageIndexColumn(actionRef),
+    pageIndexColumn(),
     { title: '名称', dataIndex: 'name', width: 160, search: false },
     { title: '编码', dataIndex: 'code', width: 140, search: false },
     {

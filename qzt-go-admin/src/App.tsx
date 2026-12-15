@@ -4,6 +4,7 @@ import zhCN from 'antd/locale/zh_CN'
 import { BrowserRouter } from 'react-router-dom'
 import AppRoutes from './router'
 import { fetchPublicConfigs } from './services/auth'
+import { getSiteConfig } from './services/system'
 import { useSettingsStore } from './stores/settings'
 import { GuideProvider } from './components/guide/GuideProvider'
 
@@ -27,10 +28,14 @@ export default function App() {
 
   useEffect(() => {
     // 启动引导:公共配置可覆盖站点标题
-    fetchPublicConfigs().then((configs) => {
-      const title = configs.site_name || configs.app_title || configs.title
-      if (title) document.title = title
-    })
+    getSiteConfig().then((config) => {
+      if (config.site_name) document.title = config.site_name
+    }).catch(() =>
+      fetchPublicConfigs().then((configs) => {
+        const title = configs.site_name || configs.app_title || configs.title
+        if (title) document.title = title
+      }),
+    )
   }, [])
 
   // 深色 / 色弱模式:给 body 挂 class,配合 basic-layout.css 适配自定义布局;
@@ -56,9 +61,15 @@ export default function App() {
           colorPrimary,
           colorInfo,
           borderRadius,
-          // 数据后台推荐:Fira Sans(西文) + 系统中文回退栈;金额/数字用等宽见全局 .num 类
+          colorBgLayout: isDark ? '#15191f' : '#f4f6f9',
           fontFamily:
-            "'Fira Sans','Inter',system-ui,-apple-system,'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif",
+            "'Inter',system-ui,-apple-system,'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif",
+        },
+        components: {
+          Button: { primaryShadow: 'none', defaultShadow: 'none' },
+          Card: { headerHeight: compactMode ? 38 : 46, bodyPadding: compactMode ? 12 : 18 },
+          Menu: { itemHeight: compactMode ? 31 : 36, subMenuItemBg: 'transparent', collapsedWidth: 56 },
+          Table: { headerBg: isDark ? '#202631' : '#f2f4f7' },
         },
       }}
     >

@@ -128,7 +128,7 @@ func (s *ApprovalService) ReturnBack(ctx context.Context, req *ReturnBackRequest
 			return err
 		}
 		// 打回节点按轮次+1 重建任务并通知(通过后 onTaskApproved 从该节点正常续走)
-		approverIDs, err := s.resolveApprovers(ctx, targetNode, instance.SubmitterID)
+		approverIDs, err := s.taskApprovers(ctx, targetNode, instance)
 		if err != nil {
 			return err
 		}

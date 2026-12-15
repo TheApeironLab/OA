@@ -88,7 +88,7 @@ export default function VoucherPage() {
   }
 
   const columns: ProColumns<FinVoucher>[] = [
-    pageIndexColumn(actionRef),
+    pageIndexColumn(),
     { title: '凭证号', dataIndex: 'voucher_no', width: 150, search: false },
     {
       title: '凭证日期',

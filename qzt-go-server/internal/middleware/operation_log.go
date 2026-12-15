@@ -31,8 +31,9 @@ var sensitiveKeys = map[string]struct{}{
 	"confirm_password": {},
 	"token":            {},
 	"secret":           {},
-	"access_token":     {},
-	"refresh_token":    {},
+	"account_no":       {}, "beneficiary": {}, "bank_account": {}, "bank_name": {},
+	"access_token":  {},
+	"refresh_token": {},
 }
 
 type apiMeta struct {
@@ -66,25 +67,29 @@ func OperationLog() gin.HandlerFunc {
 		bizCode, bizMsg := parseBizResult(blw.body.Bytes())
 		status := c.Writer.Status()
 
+		respParams := captureResponse(blw.body.Bytes())
+		if strings.Contains(c.FullPath(), "/payment-requests") {
+			respParams = ""
+		}
 		entry := &model.SysOperationLog{
-			TraceID:   getTraceID(c),
-			UserID:    GetUserID(c),
-			Username:  GetUsername(c),
-			RoleCodes: strings.Join(GetRoleCodes(c), ","),
-			Module:    m.module,
-			Action:    m.action,
-			Method:    c.Request.Method,
-			Route:     c.FullPath(),
-			Path:      c.Request.URL.Path,
-			TargetID:  c.Param("id"),
-			ReqParams: reqParams,
-			RespParams: captureResponse(blw.body.Bytes()),
-			Status:    status,
-			BizCode:   bizCode,
-			Success:   status == http.StatusOK && bizCode == 0,
-			ClientIP:  c.ClientIP(),
-			UserAgent: c.Request.UserAgent(),
-			LatencyMs: time.Since(start).Milliseconds(),
+			TraceID:    getTraceID(c),
+			UserID:     GetUserID(c),
+			Username:   GetUsername(c),
+			RoleCodes:  strings.Join(GetRoleCodes(c), ","),
+			Module:     m.module,
+			Action:     m.action,
+			Method:     c.Request.Method,
+			Route:      c.FullPath(),
+			Path:       c.Request.URL.Path,
+			TargetID:   c.Param("id"),
+			ReqParams:  reqParams,
+			RespParams: respParams,
+			Status:     status,
+			BizCode:    bizCode,
+			Success:    status == http.StatusOK && bizCode == 0,
+			ClientIP:   c.ClientIP(),
+			UserAgent:  c.Request.UserAgent(),
+			LatencyMs:  time.Since(start).Milliseconds(),
 		}
 		if !entry.Success {
 			entry.ErrorMsg = bizMsg
@@ -103,18 +108,18 @@ func OperationLog() gin.HandlerFunc {
 // 中间件，且失败登录无已认证用户——故由 auth handler 直接记录。尽力而为。
 func RecordLogin(c *gin.Context, action string, userID uint, username string, success bool, errMsg string) {
 	entry := &model.SysOperationLog{
-		TraceID:  getTraceID(c),
-		UserID:   userID,
-		Username: username,
-		Module:   "认证",
-		Action:   action,
-		Method:   c.Request.Method,
-		Route:    c.FullPath(),
-		Path:     c.Request.URL.Path,
-		Status:   c.Writer.Status(),
-		Success:  success,
-		ErrorMsg: errMsg,
-		ClientIP: c.ClientIP(),
+		TraceID:   getTraceID(c),
+		UserID:    userID,
+		Username:  username,
+		Module:    "认证",
+		Action:    action,
+		Method:    c.Request.Method,
+		Route:     c.FullPath(),
+		Path:      c.Request.URL.Path,
+		Status:    c.Writer.Status(),
+		Success:   success,
+		ErrorMsg:  errMsg,
+		ClientIP:  c.ClientIP(),
 		UserAgent: c.Request.UserAgent(),
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), writeLogTimeout)
@@ -162,6 +167,9 @@ func shouldLog(method string) bool {
 // captureRequest 读取（截断的）请求体并恢复供 handler 使用，返回脱敏后的
 // JSON 字符串 {"query":..., "body":...}。仅捕获 JSON / urlencoded 体（跳过文件上传）。
 func captureRequest(c *gin.Context) string {
+	if strings.Contains(c.FullPath(), "/oa/payment-requests") || strings.HasPrefix(c.ContentType(), "multipart/") {
+		return ""
+	}
 	var bodyStr string
 	ct := c.ContentType()
 	if c.Request.Body != nil && (strings.Contains(ct, "application/json") || strings.Contains(ct, "x-www-form-urlencoded")) {

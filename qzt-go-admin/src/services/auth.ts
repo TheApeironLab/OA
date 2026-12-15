@@ -28,6 +28,22 @@ export async function login(username: string, password: string): Promise<LoginRe
   return body.data
 }
 
+export const vasiLoginUrl = '/prod-api/system/auth/vasi/start'
+
+export async function isVasiLoginEnabled(): Promise<boolean> {
+  const res = await rawRequest.get<ApiResponse<{ enabled: boolean }>>('/system/auth/vasi/config')
+  if (res.data.code !== 0 || typeof res.data.data?.enabled !== 'boolean') {
+    throw new Error('无法读取统一登录配置')
+  }
+  return res.data.data.enabled
+}
+
+export async function exchangeVasiLogin(flow: string): Promise<void> {
+  const res = await rawRequest.post<ApiResponse<LoginResult>>('/system/auth/vasi/exchange', { flow })
+  if (res.data.code !== 0) throw new Error('Vasi 登录未完成，请重试')
+  useAuthStore.getState().setTokens(res.data.data)
+}
+
 /** 加载当前用户资料、权限、菜单树 */
 export async function fetchUserInfo(): Promise<void> {
   const [profile, permissions, menus] = await Promise.all([

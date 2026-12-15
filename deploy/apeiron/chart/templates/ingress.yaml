@@ -1,0 +1,26 @@
+{{- if or .Values.vasi.enabled .Values.ingress.enabled }}
+{{- $host := required "application host is required" (ternary .Values.vasi.host .Values.ingress.host .Values.vasi.enabled) }}
+{{- $tls := required "application TLS Secret is required" (ternary .Values.vasi.tlsSecret .Values.ingress.tlsSecret .Values.vasi.enabled) }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ .Release.Name }}
+  annotations:
+    vasi.apeironlab.cn/launch-path: "/"
+    {{- toYaml .Chart.Annotations | nindent 4 }}
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: [{{ $host | quote }}]
+      secretName: {{ $tls | quote }}
+  rules:
+    - host: {{ $host | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ .Release.Name }}
+                port: { number: 8080 }
+{{- end }}

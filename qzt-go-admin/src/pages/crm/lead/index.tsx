@@ -66,7 +66,7 @@ export default function LeadPage() {
   }
 
   const columns: ProColumns<CrmLead>[] = [
-    pageIndexColumn(actionRef),
+    pageIndexColumn(),
     { title: '线索名称', dataIndex: 'keyword', hideInTable: true },
     {
       title: '级别',

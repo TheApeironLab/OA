@@ -175,7 +175,7 @@ export default function RolePage() {
   }
 
   const columns: ProColumns<SysRole>[] = [
-    pageIndexColumn(actionRef),
+    pageIndexColumn(),
     { title: '名称', dataIndex: 'name', width: 140 },
     { title: '编码', dataIndex: 'code', width: 140 },
     { title: '排序', dataIndex: 'sort', width: 70 },

@@ -36,7 +36,7 @@ export default function ProjectPage() {
   }
 
   const columns: ProColumns<ProjProject>[] = [
-    pageIndexColumn(actionRef, { width: 60 }),
+    pageIndexColumn({ width: 60 }),
     {
       title: '项目编号',
       dataIndex: 'project_no',

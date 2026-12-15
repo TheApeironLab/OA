@@ -1,19 +1,14 @@
 import type { PageGuide } from './types'
 
-/** 全局布局引导:介绍顶栏/模块切换/侧边栏,登录后首次自动弹出 */
+/** 全局布局引导，登录后首次自动弹出 */
 export const globalGuide: PageGuide = {
   key: 'global',
   title: '欢迎使用',
   tour: [
     {
       selector: '[data-guide="global:module-nav"]',
-      title: '切换业务模块',
-      description: '点击这里在 CRM、PSI、财务、OA、人事等业务模块之间切换。',
-    },
-    {
-      selector: '[data-guide="global:side-primary"]',
       title: '页面导航',
-      description: '左侧第一列是当前模块的页面分组/页面,若分组下还有子页面,会在第二列展开。',
+      description: '左侧列出你可以使用的工作台和业务模块。点击模块名称展开页面。',
     },
     {
       selector: '[data-guide="global:message"]',

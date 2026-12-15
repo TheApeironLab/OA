@@ -304,6 +304,15 @@ func NormalizeCompanyProfile(text string) (*TianyanchaInfo, error) {
 	return info, nil
 }
 
+// 工商登记日期按中国当地日历计算，不依赖运行环境的时区。
+var registrationLocation = func() *time.Location {
+	loc, err := time.LoadLocation("Asia/Shanghai")
+	if err != nil {
+		return time.FixedZone("UTC+8", 8*60*60)
+	}
+	return loc
+}()
+
 // normalizeDate 成立日期归一:毫秒/秒时间戳 → YYYY-MM-DD;字符串取日期部分。
 func normalizeDate(v any) string {
 	switch t := v.(type) {
@@ -314,7 +323,7 @@ func normalizeDate(v any) string {
 		} else if ms > 1e9 {
 			ms = ms * 1000 // 秒级
 		}
-		return time.UnixMilli(int64(ms)).Format("2006-01-02")
+		return time.UnixMilli(int64(ms)).In(registrationLocation).Format("2006-01-02")
 	case string:
 		s := strings.TrimSpace(t)
 		if len(s) >= 10 && s[4] == '-' {

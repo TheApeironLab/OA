@@ -137,6 +137,7 @@ func (h *AuthHandler) GetProfile(c *gin.Context) {
 		Joins("LEFT JOIN hrm_department d ON d.id = e.department_id AND d.deleted_at IS NULL").
 		Joins("LEFT JOIN hrm_position p ON p.id = e.position_id AND p.deleted_at IS NULL").
 		Where("e.user_id = ? AND e.deleted_at IS NULL", userID).
+		Order("CASE WHEN e.status = 3 THEN 1 ELSE 0 END,e.id DESC").Limit(1).
 		Scan(&emp)
 
 	response.OK(c, gin.H{

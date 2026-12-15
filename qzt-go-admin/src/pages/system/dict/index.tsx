@@ -100,7 +100,7 @@ export default function DictPage() {
   }
 
   const columns: ProColumns<SysDict>[] = [
-    pageIndexColumn(actionRef),
+    pageIndexColumn(),
     { title: '字典名称', dataIndex: 'keyword', hideInTable: true },
     { title: '名称', dataIndex: 'name', width: 160, search: false },
     { title: '编码', dataIndex: 'code', width: 180, search: false },

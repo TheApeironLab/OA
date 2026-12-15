@@ -1,0 +1,150 @@
+{{- $name := .Release.Name }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-mysql
+spec:
+  clusterIP: None
+  selector:
+    app.kubernetes.io/instance: {{ $name }}
+    app.kubernetes.io/component: mysql
+  ports:
+    - { name: mysql, port: 3306 }
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}-mysql
+spec:
+  serviceName: {{ $name }}-mysql
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ $name }}
+      app.kubernetes.io/component: mysql
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/instance: {{ $name }}
+        app.kubernetes.io/component: mysql
+    spec:
+      automountServiceAccountToken: false
+      initContainers:
+        - name: prepare-seed
+          image: {{ include "qzt.image" (dict "root" . "role" "app") | quote }}
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "-ec", "cp /app/seed/* /seed/"]
+          volumeMounts:
+            - { name: seed, mountPath: /seed }
+      containers:
+        - name: mysql
+          image: {{ include "qzt.image" (dict "root" . "role" "mysql") | quote }}
+          imagePullPolicy: IfNotPresent
+          args: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+          env:
+            - { name: MYSQL_DATABASE, value: qztgo }
+            - { name: MYSQL_USER, value: qzt }
+            - name: MYSQL_PASSWORD
+              valueFrom: { secretKeyRef: { name: {{ .Values.existingSecret }}, key: mysql-password } }
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom: { secretKeyRef: { name: {{ .Values.existingSecret }}, key: mysql-root-password } }
+            - name: QZT_ADMIN_HASH
+              valueFrom: { secretKeyRef: { name: {{ .Values.existingSecret }}, key: admin-bcrypt } }
+          ports:
+            - { name: mysql, containerPort: 3306 }
+          startupProbe:
+            exec:
+              command: ["/bin/sh", "-ec", 'test -f /var/lib/mysql/.qzt-apeiron-ready && mysqladmin ping -h 127.0.0.1 --silent']
+            periodSeconds: 3
+            failureThreshold: 60
+          readinessProbe:
+            exec:
+              command: ["/bin/sh", "-ec", 'test -f /var/lib/mysql/.qzt-apeiron-ready && mysqladmin ping -h 127.0.0.1 --silent']
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/mysql }
+            - { name: seed, mountPath: /docker-entrypoint-initdb.d, readOnly: true }
+          resources:
+            requests: { cpu: 100m, memory: 384Mi }
+            limits: { memory: 1Gi }
+      volumes:
+        - name: seed
+          emptyDir: {}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: {{ .Values.storage.mysql }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}-redis
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ $name }}
+      app.kubernetes.io/component: redis
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/instance: {{ $name }}
+        app.kubernetes.io/component: redis
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: redis
+          image: {{ include "qzt.image" (dict "root" . "role" "redis") | quote }}
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              printf '%s\n' "$REDIS_PASSWORD" | grep -Eq '^[A-Za-z0-9]{32,128}$'
+              umask 077
+              printf 'requirepass %s\nsave ""\n' "$REDIS_PASSWORD" > /tmp/qzt-redis.conf
+              chown redis:redis /tmp/qzt-redis.conf
+              exec docker-entrypoint.sh redis-server /tmp/qzt-redis.conf
+          env:
+            - name: REDIS_PASSWORD
+              valueFrom: { secretKeyRef: { name: {{ .Values.existingSecret }}, key: redis-password } }
+          ports:
+            - { name: redis, containerPort: 6379 }
+          readinessProbe:
+            tcpSocket: { port: redis }
+          resources:
+            requests: { cpu: 25m, memory: 32Mi }
+            limits: { memory: 128Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-redis
+spec:
+  selector:
+    app.kubernetes.io/instance: {{ $name }}
+    app.kubernetes.io/component: redis
+  ports:
+    - { name: redis, port: 6379 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-datastores
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ $name }}
+    matchExpressions:
+      - key: app.kubernetes.io/component
+        operator: In
+        values: [mysql, redis]
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: {{ $name }}
+              app.kubernetes.io/component: app

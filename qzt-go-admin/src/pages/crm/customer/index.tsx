@@ -145,7 +145,7 @@ export default function CustomerPage() {
 
   const columns: ProColumns<CrmCustomer>[] = [
     // ---- 隐藏搜索列 ----
-    pageIndexColumn(actionRef),
+    pageIndexColumn(),
     { title: '客户名称', dataIndex: 'keyword', hideInTable: true },
     {
       title: '等级',

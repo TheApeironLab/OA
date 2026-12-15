@@ -73,7 +73,7 @@ export default function ApprovalFlowPage() {
   }
 
   const columns: ProColumns<ApprovalFlow>[] = [
-    pageIndexColumn(actionRef),
+    pageIndexColumn(),
     { title: '名称', dataIndex: 'name', width: 200, search: false },
     {
       title: '表单类型',

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { App, Col, DatePicker, Divider, Form, Row, Select, TreeSelect } from 'antd'
 import {
   ModalForm,
@@ -10,7 +11,8 @@ import {
 import dayjs, { type Dayjs } from 'dayjs'
 import UserSelect from '../../../components/UserSelect'
 import { createEmployee, updateEmployee } from '../../../services/hrm'
-import type { HrmEmployee, HrmEmployeePayload, HrmPosition } from '../../../types/hrm'
+import type { HrmEmployee, HrmEmployeePayload, HrmPosition, PendingVasiAccount } from '../../../types/hrm'
+import SupervisorSelect from './SupervisorSelect'
 
 export interface EmployeeFormValues {
   emp_no: string
@@ -24,6 +26,7 @@ export interface EmployeeFormValues {
   entry_date?: Dayjs | string
   resign_date?: Dayjs | string
   user_id?: number
+  leader_id?: number
   status: number
   remark?: string
 }
@@ -37,6 +40,7 @@ export interface DeptTreeNode {
 interface EmployeeEditModalProps {
   open: boolean
   editing: HrmEmployee | null
+  member?: PendingVasiAccount | null
   treeData: DeptTreeNode[]
   positions: HrmPosition[]
   deptName: (id: number | null) => string
@@ -55,6 +59,7 @@ const toDateStr = (v: Dayjs | string | undefined | null): string | undefined => 
 export default function EmployeeEditModal({
   open,
   editing,
+  member,
   treeData,
   positions,
   deptName,
@@ -63,39 +68,39 @@ export default function EmployeeEditModal({
 }: EmployeeEditModalProps) {
   const { message } = App.useApp()
   const [form] = Form.useForm<EmployeeFormValues>()
+  const leaderEdited = useRef(false)
+  const accountEdited = useRef(false)
 
   const positionOptions = positions.map((p) => ({
     label: `${p.name}(${deptName(p.department_id)})`,
     value: p.id,
   }))
 
-  const handleOpenChange = (next: boolean) => {
-    if (next) {
-      if (editing) {
-        form.setFieldsValue({
-          emp_no: editing.emp_no,
-          name: editing.name,
-          department_id: editing.department_id,
-          position_id: editing.position_id,
-          gender: editing.gender,
-          phone: editing.phone || undefined,
-          email: editing.email || undefined,
-          entry_date: editing.entry_date ? dayjs(editing.entry_date) : undefined,
-          resign_date: editing.resign_date ? dayjs(editing.resign_date) : undefined,
-          user_id: editing.user_id ?? undefined,
-          status: editing.status,
-          remark: editing.remark || undefined,
-        })
-      } else {
-        form.resetFields()
-        form.setFieldsValue({ status: 1, gender: 1 })
-      }
+  const accountID = Form.useWatch('user_id', form)
+  useEffect(() => {
+    if (!open) return
+    leaderEdited.current = false
+    accountEdited.current = false
+    form.resetFields()
+    if (editing) {
+      form.setFieldsValue({
+        emp_no: editing.emp_no, name: editing.name,
+        department_id: editing.department_id, position_id: editing.position_id,
+        gender: editing.gender, phone: editing.phone || undefined, email: editing.email || undefined,
+        entry_date: editing.entry_date ? dayjs(editing.entry_date) : undefined,
+        resign_date: editing.resign_date ? dayjs(editing.resign_date) : undefined,
+        user_id: editing.user_id || undefined, leader_id: editing.leader_id || undefined,
+        status: editing.status, remark: editing.remark || undefined,
+      })
+    } else {
+      form.setFieldsValue({ status: 1, gender: member ? undefined : 1, name: member?.nickname || undefined, user_id: member?.id, leader_id: member?.leader_id || undefined })
     }
-    onOpenChange(next)
-  }
+  }, [open, editing, member, form])
 
   const handleSubmit = async (values: EmployeeFormValues) => {
     try {
+      let linkedAccount = member?.id ?? values.user_id
+      if (editing) linkedAccount = accountEdited.current ? (values.user_id || 0) : undefined
       const payload: HrmEmployeePayload = {
         emp_no: values.emp_no,
         name: values.name,
@@ -106,7 +111,8 @@ export default function EmployeeEditModal({
         email: values.email,
         entry_date: toDateStr(values.entry_date),
         resign_date: toDateStr(values.resign_date),
-        user_id: values.user_id,
+        user_id: linkedAccount,
+        leader_id: (member?.id || values.user_id) && leaderEdited.current ? (values.leader_id || 0) : undefined,
         status: values.status,
         remark: values.remark,
       }
@@ -115,7 +121,7 @@ export default function EmployeeEditModal({
         message.success('员工已更新')
       } else {
         await createEmployee(payload)
-        message.success('员工已创建')
+        message.success(member ? 'Vasi 成员已建档' : '员工已创建')
       }
       onSuccess()
       return true
@@ -127,11 +133,15 @@ export default function EmployeeEditModal({
 
   return (
     <ModalForm<EmployeeFormValues>
-      title={editing ? '编辑员工' : '新增员工'}
+      title={editing ? '编辑员工' : member ? '为 Vasi 成员建档' : '新增员工'}
       form={form}
       open={open}
-      onOpenChange={handleOpenChange}
+      onOpenChange={onOpenChange}
       modalProps={{ destroyOnHidden: true, maskClosable: false }}
+      onValuesChange={changed => {
+        if ('leader_id' in changed) leaderEdited.current = true
+        if ('user_id' in changed) { accountEdited.current = true; leaderEdited.current = false }
+      }}
       onFinish={handleSubmit}
       onFinishFailed={(errorInfo) => {
         const msgs = errorInfo.errorFields.map((f) => f.errors.join(', ')).join('; ')
@@ -182,7 +192,7 @@ export default function EmployeeEditModal({
             label="部门"
             rules={[{ required: true, message: '请选择部门' }]}
           >
-            <TreeSelect treeData={treeData} treeDefaultExpandAll allowClear placeholder="选择部门" />
+            <TreeSelect treeData={treeData} treeDefaultExpandAll allowClear onChange={() => form.setFieldValue('position_id', undefined)} placeholder="选择部门" />
           </ProForm.Item>
         </Col>
         <Col span={12}>
@@ -207,8 +217,15 @@ export default function EmployeeEditModal({
           </ProFormDependency>
         </Col>
         <Col span={12}>
-          <ProForm.Item name="user_id" label="关联用户">
-            <UserSelect placeholder="选择关联的系统用户" />
+          <ProForm.Item name="user_id" label={member ? 'Vasi 成员账号' : '关联用户'}>
+            {member
+              ? <Select disabled options={[{ value: member.id, label: `${member.nickname || member.username}（${member.username}）` }]} />
+              : <UserSelect placeholder="选择关联的系统用户" onChange={() => form.setFieldValue('leader_id', undefined)} />}
+          </ProForm.Item>
+        </Col>
+        <Col span={12}>
+          <ProForm.Item name="leader_id" label="直属主管">
+            <SupervisorSelect userId={member?.id ?? accountID} disabled={!member && !accountID} />
           </ProForm.Item>
         </Col>
       </Row>

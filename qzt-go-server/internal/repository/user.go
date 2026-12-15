@@ -37,10 +37,10 @@ func (d *UserRepo) GetTokenVersion(ctx context.Context, id uint) (int, error) {
 	return user.TokenVersion, nil
 }
 
-// Update writes only base columns; Roles is managed by SetRoles.
+// Update writes account fields only. Role grants and organization relationships are saved separately.
 // ExternalID/IDSource/Username/Remark 由通讯录同步(P32)经 SyncUpdate 专用方法写入。
 func (d *UserRepo) Update(ctx context.Context, user *model.SysUser) error {
-	return d.BaseRepo.Update(ctx, user, "Nickname", "DeptID", "LeaderID", "Email", "Phone", "Avatar", "Status", "Password", "TokenVersion", "WecomUserID")
+	return d.BaseRepo.Update(ctx, user, "Nickname", "Email", "Phone", "Avatar", "Status", "Password", "TokenVersion", "WecomUserID")
 }
 
 // SyncUpdate 通讯录同步专用更新列(含外部绑定与备注;用户名允许手机号口径写入)。
@@ -57,6 +57,16 @@ func (d *UserRepo) GetByExternalID(ctx context.Context, source, externalID strin
 		return nil, err
 	}
 	return &user, nil
+}
+
+// GetVasiIdentity includes deleted accounts so a removed user cannot be
+// provisioned again while their grant in the identity provider is still active.
+func (d *UserRepo) GetVasiIdentity(ctx context.Context, externalID string) (*model.SysUser, error) {
+	var user model.SysUser
+	err := dbFrom(ctx).Unscoped().
+		Where("id_source = ? AND external_id = ?", model.IDSourceVasi, externalID).
+		First(&user).Error
+	return &user, err
 }
 
 // GetByPhone 按手机号精确匹配用户(通讯录/扫码自动建号前的查重;任意状态,

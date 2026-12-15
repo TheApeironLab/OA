@@ -96,7 +96,7 @@ export default function VehiclePage() {
 
   // ---------- Tab1 车辆台账 ----------
   const vehicleColumns: ProColumns<OaVehicle>[] = [
-    pageIndexColumn(vehicleActionRef, { width: 60 }),
+    pageIndexColumn({ width: 60 }),
     { title: '车牌号', dataIndex: 'plate_no', width: 130 },
     { title: '车型', dataIndex: 'vehicle_model', width: 140, search: false, ellipsis: true },
     { title: '座位数', dataIndex: 'seats', width: 80, search: false },
@@ -141,7 +141,7 @@ export default function VehiclePage() {
 
   // ---------- Tab2 用车申请 ----------
   const appColumns: ProColumns<OaVehicleApplication>[] = [
-    pageIndexColumn(appActionRef, { width: 60 }),
+    pageIndexColumn({ width: 60 }),
     { title: '单号', dataIndex: 'application_no', width: 150 },
     { title: '标题', dataIndex: 'title', width: 160, ellipsis: true },
     {

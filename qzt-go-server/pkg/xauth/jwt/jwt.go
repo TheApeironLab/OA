@@ -60,24 +60,33 @@ func NewJwtManager(conf *Config) (*Manager, error) {
 
 // Claims 自定义声明
 type Claims struct {
-	GrantType    string `json:"grant_type"`  // 授权类型，区分 accessToken 与 refreshToken
+	GrantType    string `json:"grant_type"` // 授权类型，区分 accessToken 与 refreshToken
 	UserId       int32  `json:"user_id"`
 	Username     string `json:"username"`
-	SessionId    string `json:"session_id"`  // refresh id，用于关联信息
-	TokenVersion int    `json:"token_ver"`   // 会话版本，与用户表 token_version 比对实现即时失效
+	SessionId    string `json:"session_id"` // refresh id，用于关联信息
+	TokenVersion int    `json:"token_ver"`  // 会话版本，与用户表 token_version 比对实现即时失效
 	jwt.RegisteredClaims
 }
 
 // GenerateAccessToken 创建 access token
 func (m *Manager) GenerateAccessToken(userId int32, username, refreshJti string, tokenVersion int) (string, time.Time, error) {
+	return m.generateAccessToken(userId, username, refreshJti, tokenVersion, m.jwtConf.AccessExpirationTime)
+}
+
+// GenerateAccessSession issues a bounded session without an OA refresh token.
+func (m *Manager) GenerateAccessSession(userID int32, username string, tokenVersion int, lifetime time.Duration) (string, time.Time, error) {
+	return m.generateAccessToken(userID, username, uuid.NewString(), tokenVersion, min(lifetime, m.jwtConf.AccessExpirationTime))
+}
+
+func (m *Manager) generateAccessToken(userId int32, username, sessionID string, tokenVersion int, lifetime time.Duration) (string, time.Time, error) {
 	now := time.Now().UTC()
-	exp := now.Add(m.jwtConf.AccessExpirationTime)
+	exp := now.Add(lifetime)
 	exp = time.Unix(exp.Unix(), 0) // 去除纳秒
 	accessClaims := Claims{
 		GrantType:    accessType,
 		UserId:       userId,
 		Username:     username,
-		SessionId:    refreshJti, // refresh id，用于关联信息
+		SessionId:    sessionID,
 		TokenVersion: tokenVersion,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(exp),

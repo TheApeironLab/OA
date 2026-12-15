@@ -37,6 +37,8 @@ export interface OaExpenseItem {
 export interface OaExpenseDetail {
   expense: OaExpense
   items: OaExpenseItem[]
+  payment?: { cashier_id: number; payment_date: string; voucher_no: string; recorded_at: string }
+  approval_ids: number[]
 }
 
 /** 审批状态映射 */
@@ -514,6 +516,15 @@ export const SEAL_STATUS_MAP: Record<number, { text: string; color: string }> = 
 /** 用印申请单 */
 export interface OaSealApplication {
   id: number
+  workflow: {
+    scope: string
+    version: number
+    file_name: string
+    sha256: string
+    completed_at: string | null
+    completed_by: number
+    actual_copies: number
+  } | null
   application_no: string
   title: string
   applicant_id: number

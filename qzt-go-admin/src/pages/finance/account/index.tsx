@@ -92,7 +92,7 @@ export default function AccountPage() {
   }
 
   const columns: ProColumns<FinAccount>[] = [
-    pageIndexColumn(actionRef),
+    pageIndexColumn(),
     { title: '科目编码', dataIndex: 'code', width: 120, search: false },
     { title: '科目名称', dataIndex: 'name', width: 180, search: false },
     {

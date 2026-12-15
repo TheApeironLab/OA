@@ -42,6 +42,8 @@ type HrmEmployee struct {
 	PositionID   uint               `json:"position_id" gorm:"index;not null;comment:岗位ID"`
 	// 关联系统用户ID
 	UserID       *uint              `json:"user_id" gorm:"index;comment:关联系统用户ID"`
+	// 直属主管来自关联账号的审批组织关系。
+	LeaderID *uint `json:"leader_id" gorm:"-"`
 	// 入职日期
 	EntryDate    xtime.DateTime     `json:"entry_date" gorm:"type:date;comment:入职日期"`
 	// 离职日期

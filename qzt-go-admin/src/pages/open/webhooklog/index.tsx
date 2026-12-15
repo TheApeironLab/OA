@@ -37,7 +37,7 @@ export default function WebhookLogPage() {
   }
 
   const columns: ProColumns<OpenWebhookEvent>[] = [
-    pageIndexColumn(actionRef),
+    pageIndexColumn(),
     {
       title: 'Webhook',
       dataIndex: 'webhook_id',

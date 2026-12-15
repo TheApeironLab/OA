@@ -1,24 +1,23 @@
-import { Component, lazy, Suspense, useEffect, useRef, useState } from 'react'
-import type { CSSProperties, ReactNode } from 'react'
-import { App, Button, Checkbox, Form, Input, Spin } from 'antd'
-import { DingtalkOutlined, WechatOutlined } from '@ant-design/icons'
+import { useEffect, useRef, useState } from 'react'
+import type { CSSProperties } from 'react'
+import { App, Button, Checkbox, ConfigProvider, Form, Input, Spin, theme } from 'antd'
+import { CheckOutlined, DingtalkOutlined, GlobalOutlined, WechatOutlined } from '@ant-design/icons'
 import { QRCodeSVG } from 'qrcode.react'
 import { useNavigate } from 'react-router-dom'
 import {
-  fetchPublicConfigs,
+  exchangeVasiLogin,
   fetchUserInfo,
   getWecomLoginQrcode,
+  isVasiLoginEnabled,
   listEnabledOauth,
   login,
   pollWecomLoginStatus,
+  vasiLoginUrl,
 } from '../../services/auth'
+import { getSiteConfig } from '../../services/system'
+import { BUNDLED_LOGO, DEFAULT_SITE_NAME, siteLogo } from '../../config/brand'
 import { useAuthStore } from '../../stores/auth'
 import type { LoginResult } from '../../types'
-import BlurText from '../../components/reactbits/BlurText'
-import GradientText from '../../components/reactbits/GradientText'
-import ShinyText from '../../components/reactbits/ShinyText'
-// React Bits: Aurora(ogl) 用 lazy 拆独立 chunk, 文字组件(motion)体积小可直接引
-const Aurora = lazy(() => import('../../components/reactbits/Aurora'))
 import './login.css'
 
 interface LoginForm {
@@ -31,9 +30,9 @@ type ScanStatus = 'loading' | 'waiting' | 'expired'
 
 /** 记住登录:仅记住用户名(密码不落盘) */
 const REMEMBER_KEY = 'qzt-go-admin:remember-username'
-
-/** 品牌区底部能力关键词(与原型一致) */
-const KEYWORDS = ['CRM', 'OA 协同', '进销存', '人事 HR', '财务管理']
+const VASI_POPUP_RESULT = 'qzt-go-admin:vasi-popup-result'
+const VASI_DENIED = '此账号暂未获得 OA 访问权限，请联系管理员'
+const VASI_FAILED = 'Vasi 登录未完成，请重试'
 
 /** 钉钉/飞书扫码登录入口:后端 302 到对应平台扫码页,扫码回调后回到 /#/oauth/callback */
 const DINGTALK_QR_URL = '/prod-api/enterprise/oauth/dingtalk/qr'
@@ -53,27 +52,21 @@ function FeishuIcon({ style }: { style?: CSSProperties }) {
   )
 }
 
-/**
- * chunk 级错误边界: Aurora 懒加载 chunk 失败(如重新部署后旧 index.html 引用旧 hash chunk)时
- * 渲染 null 静默降级, 避免纯装饰背景失败卸载整棵登录树导致白屏。
- */
-class ChunkErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
-  state = { failed: false }
-  static getDerivedStateFromError() {
-    return { failed: true }
-  }
-  render() {
-    return this.state.failed ? null : this.props.children
-  }
-}
-
 export default function Login() {
   const { message } = App.useApp()
   const navigate = useNavigate()
   const [loading, setLoading] = useState(false)
   const [errText, setErrText] = useState('')
-  const [siteName, setSiteName] = useState('企业级业务管理平台')
-  const [logoUrl, setLogoUrl] = useState('')
+  const [authMode, setAuthMode] = useState<'loading' | 'sso' | 'local' | 'error'>('loading')
+  const vasiEnabled = authMode === 'sso'
+  const [language, setLanguage] = useState(() => localStorage.getItem('oa.login.language') === 'en' ? 'en' : 'zh')
+  const t = (zh: string, en: string) => language === 'zh' ? zh : en
+  const [showPassword, setShowPassword] = useState(false)
+  const [vasiPending, setVasiPending] = useState(false)
+  const vasiHandled = useRef(false)
+  const embedded = window.self !== window.top
+  const [siteName, setSiteName] = useState(DEFAULT_SITE_NAME)
+  const [logoUrl, setLogoUrl] = useState(BUNDLED_LOGO)
   const [icp, setIcp] = useState('')
   const [beian, setBeian] = useState('')
   const rememberedUsername = localStorage.getItem(REMEMBER_KEY) ?? ''
@@ -94,15 +87,59 @@ export default function Login() {
 
   // 拉取站点配置 + 检查已启用的第三方扫码渠道(企微/钉钉/飞书)
   useEffect(() => {
-    fetchPublicConfigs().then((cfg) => {
-      const name = cfg.site_name || cfg.app_title || cfg.title
-      if (name) setSiteName(name)
-      if (cfg.logo_url) setLogoUrl(cfg.logo_url)
+    getSiteConfig().then((cfg) => {
+      if (cfg.site_name) setSiteName(cfg.site_name)
+      setLogoUrl(siteLogo(cfg.logo_url))
       setIcp(cfg.icp_beian || '')
       setBeian(cfg.public_security_beian || '')
-    })
+    }).catch(() => {})
     listEnabledOauth().then(setProviders)
+    isVasiLoginEnabled().then((enabled) => setAuthMode(enabled ? 'sso' : 'local')).catch(() => setAuthMode('error'))
     return () => stopPolling()
+  }, [])
+
+  useEffect(() => {
+    if (!vasiPending) return
+    const onResult = (event: StorageEvent) => {
+      if (event.key !== VASI_POPUP_RESULT || !event.newValue) return
+      const status = event.newValue.split(':', 1)[0]
+      if (status === 'ready') {
+        window.location.replace('/')
+        return
+      }
+      setVasiPending(false)
+      setErrText(status === 'denied' ? VASI_DENIED : VASI_FAILED)
+    }
+    window.addEventListener('storage', onResult)
+    return () => window.removeEventListener('storage', onResult)
+  }, [vasiPending])
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const status = params.get('vasi')
+    if (!status || vasiHandled.current) return
+    vasiHandled.current = true
+    const popup = params.get('popup') === '1'
+    const report = (result: string) => {
+      if (popup) localStorage.setItem(VASI_POPUP_RESULT, `${result}:${Date.now()}`)
+    }
+    const fail = (result: string) => {
+      report(result)
+      setVasiPending(false)
+      setErrText(result === 'denied' ? VASI_DENIED : VASI_FAILED)
+      window.history.replaceState(null, '', '/login')
+    }
+    const flow = params.get('flow')
+    if (status !== 'ready' || !flow) {
+      fail(status)
+      return
+    }
+    setVasiPending(true)
+    exchangeVasiLogin(flow).then(() => {
+      report('ready')
+      if (popup) window.close()
+      window.location.replace('/')
+    }).catch(() => fail('error'))
   }, [])
 
   const wecomEnabled = providers.includes('wecom')
@@ -186,136 +223,105 @@ export default function Login() {
     setScanOpen(false)
   }
 
+  const localMethods = authMode === 'local' || (vasiEnabled && showPassword)
+  const features = [
+    t('费用报销', 'Expense reimbursement'),
+    t('采购与服务请款', 'Payment requests'),
+    t('公章用印', 'Seal applications'),
+  ]
+
   return (
-    <div className="login-wrap">
-      {/* 左侧:亮蓝品牌区(网格 + 节点圆 + 连线装饰,与原型一致) */}
-      <aside className="login-hero">
-        {/* React Bits Aurora: 弱化极光叠在品牌渐变上(蓝系 hex 浅深通用; 无 WebGL 时为空) */}
-        <div className="login-hero-aurora" aria-hidden="true">
-          <ChunkErrorBoundary>
-            <Suspense fallback={null}>
-              <Aurora colorStops={['#597ef7', '#1d39c4', '#2f54eb']} amplitude={0.9} blend={0.5} speed={0.5} />
-            </Suspense>
-          </ChunkErrorBoundary>
-        </div>
-        <div className="login-hero-grid" aria-hidden="true" />
-        <div
-          className="login-hero-node"
-          style={{ width: 220, height: 220, right: '8%', top: '12%' }}
-          aria-hidden="true"
-        />
-        <div
-          className="login-hero-node"
-          style={{ width: 120, height: 120, right: '24%', top: '34%', background: 'rgba(255,255,255,.08)' }}
-          aria-hidden="true"
-        />
-        <div
-          className="login-hero-node"
-          style={{ width: 64, height: 64, right: '18%', top: '28%', background: 'rgba(255,255,255,.2)' }}
-          aria-hidden="true"
-        />
-        <svg className="login-hero-lines" viewBox="0 0 900 900" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M120 760 L300 620 L520 680 L760 480" stroke="rgba(255,255,255,.22)" strokeWidth="1.5" fill="none" />
-          <path d="M180 300 L360 420 L560 340 L780 460" stroke="rgba(255,255,255,.16)" strokeWidth="1.5" fill="none" />
-          <circle cx="300" cy="620" r="4" fill="rgba(255,255,255,.5)" />
-          <circle cx="520" cy="680" r="4" fill="rgba(255,255,255,.5)" />
-          <circle cx="360" cy="420" r="4" fill="rgba(255,255,255,.4)" />
-          <circle cx="560" cy="340" r="4" fill="rgba(255,255,255,.4)" />
-        </svg>
-
-        <div className="login-hero-logo">
-          {logoUrl ? (
-            <img src={logoUrl} alt={siteName} className="login-hero-mark" />
-          ) : (
-            <span className="login-hero-mark">企</span>
-          )}
-          <span className="login-hero-name">{siteName}</span>
-        </div>
-
-        <div className="login-hero-content">
-          <h1>
-            {/* React Bits BlurText: 中文按字符 stagger 入场(两行错落) */}
-            <BlurText
-              text="把 CRM、OA、进销存、人事、财务"
-              animateBy="characters"
-              delay={30}
-              className="login-hero-line"
-            />
-            <BlurText text="装进同一个后台" animateBy="characters" delay={45} className="login-hero-line" />
-          </h1>
-          <p className="login-hero-slogan">
-            <ShinyText
-              text="一站式企业业务管理平台 · 专业、可信、高效"
-              speed={3}
-              delay={2}
-              color="rgba(255,255,255,0.85)"
-              shineColor="#ffffff"
-            />
-          </p>
-        </div>
-
-        <div className="login-hero-kw">
-          {KEYWORDS.map((k) => (
-            <span key={k}>{k}</span>
-          ))}
-        </div>
-      </aside>
-
-      {/* 右侧:登录卡 */}
-      <main className="login-panel">
-        <div className="login-form-box">
-          <div className="login-form-title">
-            {/* React Bits GradientText: 标题流动渐变(品牌蓝, as="span" 适配行内标题) */}
-            <GradientText as="span" colors={['#2f54eb', '#1677ff', '#8ec0e6']} animationSpeed={6}>
-              欢迎登录
-            </GradientText>
+    <ConfigProvider theme={{ algorithm: theme.darkAlgorithm, token: { colorPrimary: '#0066ba', colorPrimaryHover: '#167dcc', controlHeightLG: 48, borderRadius: 6 } }}>
+      <main className="login-wrap" lang={language === 'en' ? 'en' : 'zh-CN'}>
+        <header className="login-header">
+          <div className="login-brand">
+            <img src={logoUrl} alt="" width={64} height={36} />
+            <span>{siteName}</span>
           </div>
-          <div className="login-form-sub">请使用企业账号登录工作台</div>
-
-          {!scanOpen ? (
-            <>
-              <div className={errText ? 'login-err show' : 'login-err'} role="alert">
-                {errText}
-              </div>
-              <Form<LoginForm>
-                size="large"
-                initialValues={{ username: rememberedUsername, password: '', remember: true }}
-                onFinish={onFinish}
-              >
-                <Form.Item name="username" rules={[{ required: true, message: '请输入账号' }]} style={{ marginBottom: 16 }}>
-                  <Input placeholder="账号" autoComplete="username" />
-                </Form.Item>
-                <Form.Item name="password" rules={[{ required: true, message: '请输入密码' }]} style={{ marginBottom: 4 }}>
-                  <Input.Password placeholder="密码" autoComplete="current-password" />
-                </Form.Item>
-                <div className="login-aux">
-                  <Form.Item name="remember" valuePropName="checked" noStyle>
-                    <Checkbox>记住登录</Checkbox>
+          <label className="login-language">
+            <GlobalOutlined aria-hidden="true" />
+            <select aria-label={t('登录页语言', 'Login page language')} value={language} onChange={(event) => {
+              setLanguage(event.target.value)
+              localStorage.setItem('oa.login.language', event.target.value)
+            }}>
+              <option value="zh">中文</option>
+              <option value="en">English</option>
+            </select>
+          </label>
+        </header>
+        <div className="login-body">
+          <aside className="login-intro">
+            <h2>{t('办公审批', 'Office approvals')}</h2>
+            <p>{t('提交申请、处理待办，查看每一步的办理进度。', 'Submit requests, review approvals and track their progress.')}</p>
+            <ul>{features.map((feature) => <li key={feature}><CheckOutlined aria-hidden="true" />{feature}</li>)}</ul>
+          </aside>
+          <section className="login-form-box" aria-labelledby="oa-login-title">
+            <h1 id="oa-login-title">{t('欢迎使用', 'Welcome to')} {siteName}</h1>
+            <p className="login-form-sub">{vasiEnabled
+              ? t('使用 Apeiron 账号，进入办公工作台。', 'Sign in to your workspace with your Apeiron account.')
+              : authMode === 'local' ? t('使用本站 OA 账号进入工作台。', 'Sign in with your local OA account.') : '\u00a0'}</p>
+            {errText && <div className="login-err" role="alert">{errText === VASI_DENIED ? t(VASI_DENIED, 'This account has no OA access. Contact your administrator.') : errText === VASI_FAILED ? t(VASI_FAILED, 'Single sign-on did not finish. Try again.') : errText}</div>}
+            {authMode === 'loading' && <div className="login-status" role="status"><Spin size="small" /> {t('正在确认登录方式…', 'Checking sign-in options…')}</div>}
+            {authMode === 'error' && <div role="alert">
+              <p>{t('暂时无法读取登录配置。', 'Sign-in settings are temporarily unavailable.')}</p>
+              <Button block size="large" onClick={() => window.location.reload()}>{t('重试', 'Retry')}</Button>
+            </div>}
+            {!scanOpen && vasiEnabled && <>
+              <Button
+                type="primary" block size="large"
+                href={vasiLoginUrl + (embedded ? '?popup=1' : '')}
+                target={embedded ? '_blank' : undefined}
+                rel={embedded ? 'noopener' : undefined}
+                onClick={() => { setErrText(''); setVasiPending(true) }}
+              >{t('统一登录', 'Single sign-on')}</Button>
+              <p className="login-status" role="status">{vasiPending
+                ? embedded ? t('请在打开的窗口中完成登录。', 'Finish signing in in the new window.') : t('正在连接统一登录…', 'Connecting to single sign-on…')
+                : t('将前往 Apeiron 统一登录，完成后自动返回。', 'You will return here after signing in to Apeiron.')}</p>
+              <button className="login-password-toggle" type="button" aria-expanded={showPassword} aria-controls="oa-password-form" onClick={() => setShowPassword(!showPassword)}>
+                {showPassword ? t('收起其他登录方式', 'Hide other sign-in options') : t('其他登录方式', 'Other sign-in options')}
+              </button>
+            </>}
+            <div id="oa-password-form" hidden={!localMethods}>
+              {!scanOpen ? (<>
+                <Form<LoginForm>
+                  size="large"
+                  initialValues={{ username: rememberedUsername, password: '', remember: true }}
+                  onFinish={onFinish}
+                >
+                  <Form.Item name="username" rules={[{ required: true, message: t('请输入账号', 'Enter your username') }]} style={{ marginBottom: 16 }}>
+                    <Input aria-label={t('账号', 'Username')} placeholder={t('账号', 'Username')} autoComplete="username" />
                   </Form.Item>
-                  <Button
-                    type="link"
-                    size="small"
-                    style={{ padding: 0, height: 'auto' }}
-                    onClick={() => message.info('请联系企业管理员重置密码')}
-                  >
-                    忘记密码？
+                  <Form.Item name="password" rules={[{ required: true, message: t('请输入密码', 'Enter your password') }]} style={{ marginBottom: 4 }}>
+                    <Input.Password aria-label={t('密码', 'Password')} placeholder={t('密码', 'Password')} autoComplete="current-password" />
+                  </Form.Item>
+                  <div className="login-aux">
+                    <Form.Item name="remember" valuePropName="checked" noStyle>
+                      <Checkbox>{t('记住账号', 'Remember username')}</Checkbox>
+                    </Form.Item>
+                    <Button
+                      type="link"
+                      size="small"
+                      style={{ padding: 0, height: 'auto' }}
+                      onClick={() => message.info(t('请联系企业管理员重置密码', 'Contact your administrator to reset your password.'))}
+                    >
+                      {t('忘记密码？', 'Forgot password?')}
+                    </Button>
+                  </div>
+                  <Button type={vasiEnabled ? 'default' : 'primary'} htmlType="submit" block size="large" loading={loading}>
+                    {t('登录', 'Sign in')}
                   </Button>
-                </div>
-                <Button type="primary" htmlType="submit" block size="large" style={{ height: 42 }} loading={loading}>
-                  登 录
-                </Button>
-              </Form>
+                </Form>
 
-              {(wecomEnabled || dingtalkEnabled || feishuEnabled) && <div className="login-div">或</div>}
+              {(wecomEnabled || dingtalkEnabled || feishuEnabled) && <div className="login-div">{t('或', 'or')}</div>}
               {wecomEnabled && (
                 <Button
                   block
                   size="large"
-                  style={{ height: 42, fontSize: 14, marginBottom: dingtalkEnabled || feishuEnabled ? 8 : 0 }}
+                  style={{ marginBottom: dingtalkEnabled || feishuEnabled ? 8 : 0 }}
                   onClick={openWecomScan}
                 >
                   <WechatOutlined style={{ color: '#07c160', fontSize: 18 }} />
-                  企业微信扫码登录
+                  {t('企业微信扫码登录', 'Sign in with WeCom')}
                 </Button>
               )}
               {dingtalkEnabled && (
@@ -323,13 +329,13 @@ export default function Login() {
                   block
                   size="large"
                   title="跳转钉钉扫码页登录;平台未配置时后端会返回明确错误提示"
-                  style={{ height: 42, fontSize: 14, marginBottom: feishuEnabled ? 8 : 0 }}
+                  style={{ marginBottom: feishuEnabled ? 8 : 0 }}
                   onClick={() => {
                     window.location.href = DINGTALK_QR_URL
                   }}
                 >
                   <DingtalkOutlined style={{ color: '#0089ff', fontSize: 18 }} />
-                  钉钉扫码登录
+                  {t('钉钉扫码登录', 'Sign in with DingTalk')}
                 </Button>
               )}
               {feishuEnabled && (
@@ -337,13 +343,13 @@ export default function Login() {
                   block
                   size="large"
                   title="跳转飞书扫码页登录;平台未配置时后端会返回明确错误提示"
-                  style={{ height: 42, fontSize: 14 }}
+
                   onClick={() => {
                     window.location.href = FEISHU_QR_URL
                   }}
                 >
                   <FeishuIcon style={{ color: '#3370ff', fontSize: 18 }} />
-                  飞书扫码登录
+                  {t('飞书扫码登录', 'Sign in with Feishu')}
                 </Button>
               )}
             </>
@@ -352,36 +358,34 @@ export default function Login() {
               {scanStatus === 'loading' && (
                 <div style={{ padding: '32px 0' }}>
                   <Spin />
-                  <p className="login-qr-tip">正在生成二维码...</p>
+                  <p className="login-qr-tip">{t('正在生成二维码...', 'Generating QR code…')}</p>
                 </div>
               )}
               {scanStatus === 'waiting' && qrUrl && (
                 <>
                   <QRCodeSVG value={qrUrl} size={200} style={{ marginTop: 8 }} />
-                  <p className="login-qr-tip">请使用企业微信「扫一扫」</p>
+                  <p className="login-qr-tip">{t('请使用企业微信「扫一扫」', 'Scan with WeCom')}</p>
                 </>
               )}
               {scanStatus === 'expired' && (
                 <>
-                  <p style={{ color: 'var(--ant-color-text-tertiary)', margin: '24px 0' }}>二维码已过期</p>
+                  <p style={{ color: 'var(--ant-color-text-tertiary)', margin: '24px 0' }}>{t('二维码已过期', 'QR code expired')}</p>
                   <Button type="primary" onClick={openWecomScan}>
-                    刷新二维码
+                    {t('刷新二维码', 'Refresh QR code')}
                   </Button>
                 </>
               )}
               <Button type="text" style={{ marginTop: 8 }} onClick={closeScan}>
-                返回账号登录
+                {t('返回账号登录', 'Back to account sign-in')}
               </Button>
             </div>
           )}
 
-          <p className="login-foot">
-            © {new Date().getFullYear()} {siteName}
-            <br />
-            {icp || beian ? [icp, beian].filter(Boolean).join(' · ') : '私有化部署 · 数据安全可控'}
-          </p>
+            </div>
+          </section>
         </div>
+        <footer className="login-foot">{siteName} / Apeiron Lab{(icp || beian) && ' · ' + [icp, beian].filter(Boolean).join(' · ')}</footer>
       </main>
-    </div>
+    </ConfigProvider>
   )
 }

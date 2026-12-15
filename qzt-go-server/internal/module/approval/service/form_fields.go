@@ -3,9 +3,12 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"strconv"
 
 	apprmodel "qzt-go-server/internal/model/approval"
 	crmmodel "qzt-go-server/internal/model/crm"
+	hrm "qzt-go-server/internal/model/hrm"
+	"qzt-go-server/internal/repository"
 	crmrepo "qzt-go-server/internal/repository/crm"
 	oarepo "qzt-go-server/internal/repository/oa"
 )
@@ -198,6 +201,17 @@ func GetFormFields(ctx context.Context, formType, formKey string) ([]FieldMeta, 
 	out := make([]FieldMeta, 0)
 	// 1. 固定字段
 	out = append(out, formFixedFields[formType]...)
+	if formType == apprmodel.FormTypeLeave {
+		var departments []hrm.HrmDepartment
+		if err := repository.DBFrom(ctx).Where("status = 1").Order("sort, id").Find(&departments).Error; err != nil {
+			return nil, err
+		}
+		field := FieldMeta{Key: applicantDepartment, Label: "请假人所属部门", Type: FieldEnum, Source: SourceFixed}
+		for _, dept := range departments {
+			field.Options = append(field.Options, FieldOpt{Label: dept.Name, Value: strconv.Itoa(int(dept.ID))})
+		}
+		out = append(out, field)
+	}
 	// 2. CRM 自定义字段(仅 CONTRACT)
 	if formType == apprmodel.FormTypeContract {
 		out = append(out, loadCRMCustomFields(ctx, apprmodel.FormTypeContract)...)

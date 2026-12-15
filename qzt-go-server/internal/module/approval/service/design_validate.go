@@ -144,3 +144,45 @@ func hasNodeType(byNumber map[string]NodeDesign, nodeType string) bool {
 	}
 	return false
 }
+
+// orderExpenseNodes 在通用图校验后按连线设置顺序，退回审批时也使用该顺序。
+func orderExpenseNodes(req *SaveDesignRequest) error {
+	nodes := make(map[string]*NodeDesign, len(req.Nodes))
+	var start string
+	for i := range req.Nodes {
+		n := &req.Nodes[i]
+		nodes[n.Number] = n
+		switch n.NodeType {
+		case nodeTypeStart:
+			start = n.Number
+		case nodeTypeApprover:
+			if strings.TrimSpace(n.Name) == "" {
+				return errors.New("请填写报销审批节点名称")
+			}
+		case nodeTypeEnd:
+		default:
+			return errors.New("报销只支持串行审批节点")
+		}
+	}
+	next := make(map[string]string, len(req.Links))
+	for _, link := range req.Links {
+		next[link.FromNodeNumber] = link.ToNodeNumber
+	}
+	for i, key := 1, start; ; i, key = i+1, next[key] {
+		n := nodes[key]
+		if n == nil {
+			return errors.New("报销审批路径中断或存在循环，请检查连线")
+		}
+		delete(nodes, key)
+		n.Sort = i
+		if n.NodeType == nodeTypeEnd {
+			if len(nodes) != 0 {
+				return errors.New("请将全部报销审批节点串联在开始和结束之间")
+			}
+			if i < 3 {
+				return errors.New("报销至少需要一个审批节点")
+			}
+			return nil
+		}
+	}
+}

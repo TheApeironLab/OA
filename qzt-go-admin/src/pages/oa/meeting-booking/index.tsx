@@ -35,7 +35,7 @@ export default function MeetingBookingPage() {
   }
 
   const columns: ProColumns<OaMeetingBooking>[] = [
-    pageIndexColumn(actionRef, { width: 60 }),
+    pageIndexColumn({ width: 60 }),
     { title: '单号', dataIndex: 'booking_no', width: 160, search: false },
     { title: '标题', dataIndex: 'title', width: 200, ellipsis: true },
     {

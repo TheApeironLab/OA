@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -35,6 +36,9 @@ func StartMCP(r *gin.Engine) {
 	wireChatToolsBridge()
 
 	mcpServer := buildServer()
+	if os.Getenv("QZT_APEIRON_PILOT") == "1" {
+		configureApeironPilot(mcpServer)
+	}
 
 	// 用 Streamable HTTP transport(单端点 POST + GET)
 	// WithDisableLocalhostProtection: Nginx 反代时 Host 是域名不是 localhost,
@@ -180,7 +184,7 @@ func mcpAuthMiddleware() gin.HandlerFunc {
 			return
 		}
 
-		user, err := userRepo.GetByID(c.Request.Context(), apiKey.UserID)
+		user, err := userRepo.GetForAuthentication(c.Request.Context(), apiKey.UserID)
 
 		if err != nil || user.Status != 1 {
 			c.JSON(http.StatusForbidden, gin.H{"error": "API Key 关联的用户已禁用"})
@@ -328,7 +332,7 @@ func wireChatToolsBridge() {
 // 文本（isError=true）或 MCP 层 JSON-RPC 错误时 error 非 nil。
 // demo 角色在入口直接拒绝（同 MCP HTTP 口径）。
 func CallChatTool(ctx context.Context, userID uint, name, argsJSON string) (string, error) {
-	user, err := repository.NewUserRepo().GetByID(ctx, userID)
+	user, err := repository.NewUserRepo().GetForAuthentication(ctx, userID)
 	if err != nil || user == nil || user.Status != 1 {
 		return "", fmt.Errorf("当前用户不存在或已禁用，无法调用工具")
 	}

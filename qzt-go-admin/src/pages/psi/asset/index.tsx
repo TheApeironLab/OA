@@ -38,7 +38,7 @@ export default function AssetPage() {
   }
 
   const columns: ProColumns<PsiAsset>[] = [
-    pageIndexColumn(actionRef, { width: 60 }),
+    pageIndexColumn({ width: 60 }),
     { title: '资产编号', dataIndex: 'asset_no', width: 140 },
     { title: '名称', dataIndex: 'name', width: 160, ellipsis: true },
     { title: '类别', dataIndex: 'category', width: 80 },

@@ -83,7 +83,7 @@ export default function ApiPage() {
   }
 
   const columns: ProColumns<SysAPI>[] = [
-    pageIndexColumn(actionRef),
+    pageIndexColumn(),
     {
       title: '请求方式',
       dataIndex: 'method',

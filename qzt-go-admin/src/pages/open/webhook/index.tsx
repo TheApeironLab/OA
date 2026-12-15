@@ -105,7 +105,7 @@ export default function WebhookPage() {
   }
 
   const columns: ProColumns<OpenWebhook>[] = [
-    pageIndexColumn(actionRef),
+    pageIndexColumn(),
     { title: '名称', dataIndex: 'name', width: 160 },
     { title: '目标 URL', dataIndex: 'url', width: 300, ellipsis: true },
     {

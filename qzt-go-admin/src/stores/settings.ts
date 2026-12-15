@@ -35,8 +35,8 @@ interface SettingsState extends LayoutSettings {
 }
 
 export const DEFAULT_SETTINGS: LayoutSettings = {
-  colorPrimary: '#1677ff',
-  colorInfo: '#1677ff',
+  colorPrimary: '#315d9e',
+  colorInfo: '#315d9e',
   // 数据密集型后台更适合小圆角(6),更显紧凑专业;8 偏消费级 App
   borderRadius: 6,
   themeMode: 'light',
@@ -68,7 +68,7 @@ export const useSettingsStore = create<SettingsState>()(
     }),
     {
       name: 'qzt-go-admin:settings',
-      version: 7,
+      version: 8,
       // 只持久化用户设置本身;systemDark 是系统实时值,不入 localStorage
       partialize: (s) => ({
         colorPrimary: s.colorPrimary,
@@ -86,14 +86,16 @@ export const useSettingsStore = create<SettingsState>()(
       // v5 新增 multiTab(多页签模式),旧数据缺失字段补默认值;
       // v6 darkMode:boolean → themeMode:'light'|'dark'|'auto'(true→'dark',false→'light');
       // v7 新增 watermark(页面水印),旧数据缺失字段补默认值
+      // v8 更新默认蓝色; 保留自定义颜色
       migrate: (persisted: unknown) => {
         const s = { ...(persisted ?? {}) } as Partial<LayoutSettings> & { darkMode?: boolean }
         if (s.borderRadius === 8) s.borderRadius = DEFAULT_SETTINGS.borderRadius
         if (s.compactMode === undefined) s.compactMode = DEFAULT_SETTINGS.compactMode
         if (s.colorWeak === undefined) s.colorWeak = DEFAULT_SETTINGS.colorWeak
         if (s.multiTab === undefined) s.multiTab = DEFAULT_SETTINGS.multiTab
-        if (s.colorPrimary?.toLowerCase() === '#2f54eb') s.colorPrimary = DEFAULT_SETTINGS.colorPrimary
-        if (s.colorInfo?.toLowerCase() === '#2f54eb') s.colorInfo = DEFAULT_SETTINGS.colorInfo
+        const formerDefaults = ['#2f54eb', '#1677ff']
+        if (formerDefaults.includes(s.colorPrimary?.toLowerCase() ?? '')) s.colorPrimary = DEFAULT_SETTINGS.colorPrimary
+        if (formerDefaults.includes(s.colorInfo?.toLowerCase() ?? '')) s.colorInfo = DEFAULT_SETTINGS.colorInfo
         if (s.themeMode === undefined) {
           s.themeMode = s.darkMode ? 'dark' : DEFAULT_SETTINGS.themeMode
           delete s.darkMode

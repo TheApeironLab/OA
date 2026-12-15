@@ -123,6 +123,7 @@ var formTypeMeta = map[string]string{
 	apprmodel.FormTypePurchaseReturn: "采购退货审批",
 	apprmodel.FormTypeSalesReturn:    "销售退货审批",
 	apprmodel.FormTypeExpense:        "报销审批",
+	apprmodel.FormTypePayment:        "请款审批", apprmodel.FormTypePaymentRetry: "退回重付审批", apprmodel.FormTypeSeal: "用章审批",
 	apprmodel.FormTypeLeave:          "请假审批",
 	apprmodel.FormTypeTrip:           "出差审批",
 	apprmodel.FormTypeLoan:           "借款审批",
@@ -167,10 +168,11 @@ func (s *FlowService) GetByFormType(ctx context.Context, formType, formKey strin
 // 节点用 Number 字段作为前端标识,Links 的 FromNodeID/ToNodeID 填前端节点的 Number(转 uint)。
 // 也可以直接传已保存的真实 NodeID(编辑已有版本时)。
 type SaveDesignRequest struct {
-	Nodes      []NodeDesign       `json:"nodes" binding:"required"`
-	Approvers  []ApproversDesign  `json:"approvers"`
-	Conditions []ConditionsDesign `json:"conditions"`
-	Links      []LinkDesign       `json:"links"`
+	DuplicateApproverRule string             `json:"duplicate_approver_rule"`
+	Nodes                 []NodeDesign       `json:"nodes" binding:"required"`
+	Approvers             []ApproversDesign  `json:"approvers"`
+	Conditions            []ConditionsDesign `json:"conditions"`
+	Links                 []LinkDesign       `json:"links"`
 }
 
 // NodeDesign 节点设计(含临时标识 temp_id,供 links 引用)。
@@ -221,6 +223,28 @@ func (s *FlowService) SaveDesign(ctx context.Context, flowID uint, req *SaveDesi
 	flow, err := s.flowRepo.GetByID(ctx, flowID)
 	if err != nil {
 		return errors.New("流程不存在")
+	}
+	if flow.FormType == apprmodel.FormTypeLeave && req.DuplicateApproverRule != "" {
+		switch req.DuplicateApproverRule {
+		case apprmodel.DupRuleEach, apprmodel.DupRuleFirstOnly:
+			flow.DuplicateApproverRule = req.DuplicateApproverRule
+		default:
+			return errors.New("不支持的重复审批人规则")
+		}
+	}
+	if flow.FormType == apprmodel.FormTypeLeave && flow.DuplicateApproverRule == apprmodel.DupRuleFirstOnly {
+		for _, cfg := range req.Approvers {
+			if cfg.ApproverType == apprmodel.ApproverTypeMember || cfg.ApproverType == apprmodel.ApproverTypeLegacyUser {
+				if len(parseUintArray(cfg.ApproverList)) != 1 {
+					return errors.New("开启「重复审批人仅审一次」时，每个指定成员节点须选择一人")
+				}
+			}
+		}
+	}
+	if flow.FormType == apprmodel.FormTypeExpense {
+		if err := orderExpenseNodes(req); err != nil {
+			return err
+		}
 	}
 
 	return repository.Transaction(ctx, func(ctx context.Context) error {
@@ -337,7 +361,7 @@ func isValidFormType(t string) bool {
 		apprmodel.FormTypePurchaseOrder, apprmodel.FormTypeSalesOrder,
 		apprmodel.FormTypePurchaseReturn, apprmodel.FormTypeSalesReturn,
 		// OA 办公流程
-		apprmodel.FormTypeExpense,
+		apprmodel.FormTypeExpense, apprmodel.FormTypePayment, apprmodel.FormTypePaymentRetry,
 		apprmodel.FormTypeLeave,
 		apprmodel.FormTypeTrip,
 		apprmodel.FormTypeLoan,

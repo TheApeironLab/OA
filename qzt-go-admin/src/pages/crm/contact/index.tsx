@@ -99,7 +99,7 @@ export default function ContactPage() {
   }
 
   const columns: ProColumns<CrmContactListItem>[] = [
-    pageIndexColumn(actionRef),
+    pageIndexColumn(),
     {
       title: '关键词',
       dataIndex: 'keyword',

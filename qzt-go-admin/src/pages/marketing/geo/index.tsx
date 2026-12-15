@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   App,
   Button,
@@ -76,7 +76,9 @@ function useAsync<T>(fn: () => Promise<T>, deps: unknown[] = []) {
   // fn 引用不参与 run 的依赖(调用方常传内联箭头函数,每次渲染都是新引用,
   // 若直接依赖会无限重发请求);需要随某状态重新拉取时,显式把该状态放进 deps。
   const fnRef = useRef(fn)
-  fnRef.current = fn
+  useLayoutEffect(() => {
+    fnRef.current = fn
+  }, [fn])
   const run = useCallback(() => {
     setLoading(true)
     fnRef.current().then(setData).catch(() => setData(null)).finally(() => setLoading(false))

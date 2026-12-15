@@ -130,7 +130,7 @@ export default function StocktakePage() {
   }
 
   const columns: ProColumns<PsiStocktake>[] = [
-    pageIndexColumn(actionRef),
+    pageIndexColumn(),
     { title: '盘点单号', dataIndex: 'stocktake_no', width: 180, search: false },
     {
       title: '仓库',

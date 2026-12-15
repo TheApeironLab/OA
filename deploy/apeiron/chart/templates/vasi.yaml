@@ -1,0 +1,16 @@
+{{- if .Values.vasi.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-vasi
+  labels:
+    vasi.apeironlab.cn/contract: v1
+data:
+  vasi.yaml: |
+    apiVersion: vasi.apeironlab.cn/v1
+    endpoint:
+      publicUrl: {{ required "vasi.publicUrl is required" .Values.vasi.publicUrl | quote }}
+      ingress: {{ .Release.Name }}
+      service: {{ .Release.Name }}
+      tlsSecret: {{ .Values.vasi.tlsSecret }}
+{{- end }}

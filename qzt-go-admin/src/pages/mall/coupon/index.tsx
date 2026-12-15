@@ -69,7 +69,7 @@ export default function MallCouponPage() {
   }
 
   const columns: ProColumns<MallCoupon>[] = [
-    pageIndexColumn(actionRef, { width: 60 }),
+    pageIndexColumn({ width: 60 }),
     { title: '关键词', dataIndex: 'keyword', hideInTable: true, fieldProps: { placeholder: '搜索优惠券名称' } },
     { title: '名称', dataIndex: 'name', width: 180, ellipsis: true, search: false },
     {

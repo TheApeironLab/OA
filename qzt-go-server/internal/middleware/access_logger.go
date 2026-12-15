@@ -172,6 +172,9 @@ func Logger() gin.HandlerFunc {
 		startTime := time.Now()
 		path := c.Request.URL.Path
 		query := maskQuery(c.Request.URL.RawQuery)
+		if path == "/system/auth/vasi/callback" {
+			query = ""
+		}
 		method := c.Request.Method
 		traceID := xtrace.GetTraceID(c.Request.Context())
 
@@ -254,12 +257,19 @@ func Logger() gin.HandlerFunc {
 				xcolor.BizCodeColor(bizCode),
 				cost,
 				xcolor.MethodColor(method),
-				c.Request.URL.RequestURI(),
+				pathWithQuery(path, query),
 				c.ClientIP(),
 				bizMsg,
 			)
 		}
 	}
+}
+
+func pathWithQuery(path, query string) string {
+	if query == "" {
+		return path
+	}
+	return path + "?" + query
 }
 
 func isLoggableMIME(mimeType string) bool {

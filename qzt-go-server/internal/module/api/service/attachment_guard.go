@@ -42,6 +42,14 @@ var ErrAttachmentNotRegistered = errors.New("文件未登记附件记录,无法�
 // bizType/resourceID 指向附件关联的业务资源;uploaderID 为该附件的上传人
 // (未知时传 0,仅按资源归属与超管判定)。
 func CheckAttachmentAccess(ctx context.Context, bizType string, resourceID, uploaderID uint, isSuperAdmin bool) error {
+	if isOfficeEvidence(bizType) {
+		_, _, uid := datascope.GetScope(ctx)
+		allowed, err := canReadEvidence(ctx, bizType, resourceID, uid)
+		if err != nil || !allowed {
+			return ErrAttachmentDenied
+		}
+		return nil
+	}
 	rule, known := attachmentOwnerRules[bizType]
 	if known {
 		var owner sql.NullInt64
@@ -64,5 +72,10 @@ func CheckAttachmentAccess(ctx context.Context, bizType string, resourceID, uplo
 
 // FindByObjectKey 按 objectKey 反查附件记录(Sign 下载通道校验用)。
 func (s *AttachmentService) FindByObjectKey(ctx context.Context, objectKey string) (*model.SysAttachment, error) {
+	if reservedEvidenceKey(objectKey) {
+		var att model.SysAttachment
+		err := app.DB.WithContext(ctx).Where("object_key=? AND biz_type IN ?", objectKey, []string{"EXPENSE", "PAYMENT"}).First(&att).Error
+		return &att, err
+	}
 	return s.repo.GetByObjectKey(ctx, objectKey)
 }

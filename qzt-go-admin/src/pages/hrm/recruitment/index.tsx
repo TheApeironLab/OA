@@ -30,7 +30,7 @@ export default function RecruitmentPage() {
   }
 
   const columns: ProColumns<HrmJob>[] = [
-    pageIndexColumn(actionRef, { width: 60 }),
+    pageIndexColumn({ width: 60 }),
     { title: '职位编号', dataIndex: 'job_no', width: 140 },
     {
       title: '职位名称', dataIndex: 'title', width: 180,

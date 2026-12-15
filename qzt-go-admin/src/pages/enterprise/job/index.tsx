@@ -95,7 +95,7 @@ export default function JobPage() {
   }
 
   const columns: ProColumns<EntJob>[] = [
-    pageIndexColumn(actionRef),
+    pageIndexColumn(),
     { title: '任务名', dataIndex: 'job_name', width: 180 },
     {
       title: '处理器',
