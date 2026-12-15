@@ -168,6 +168,8 @@ export interface ReturnBackPayload {
 
 /** 审批操作记录 */
 export interface ApprovalRecord {
+  node_name?: string
+  approver_name?: string
   id: number
   instance_id: number
   task_id: number
@@ -230,6 +232,7 @@ export interface TransferPayload {
 
 /** 审批实例详情 */
 export interface ApprovalInstanceDetail extends ApprovalInstance {
+  submitter_name?: string
   office_snapshot?: boolean
   resource_title?: string
   form_type_label?: string
