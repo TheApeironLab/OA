@@ -119,7 +119,7 @@ export default function EmployeePage() {
     id ? (positionMap.get(id) ?? `#${id}`) : '-'
 
   const columns: ProColumns<HrmEmployee>[] = [
-    pageIndexColumn(actionRef),
+    pageIndexColumn(),
     { title: '工号', dataIndex: 'emp_no', width: 110, search: false },
     { title: '姓名', dataIndex: 'name', width: 110, search: false },
     {

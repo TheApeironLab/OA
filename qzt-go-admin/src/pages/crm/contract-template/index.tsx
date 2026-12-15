@@ -110,7 +110,7 @@ export default function ContractTemplatePage() {
   }
 
   const columns: ProColumns<CrmContractTemplate>[] = [
-    pageIndexColumn(actionRef),
+    pageIndexColumn(),
     { title: '模板名称', dataIndex: 'name', ellipsis: true },
     {
       title: '状态',

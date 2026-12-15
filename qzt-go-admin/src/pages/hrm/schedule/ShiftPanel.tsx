@@ -87,7 +87,7 @@ export default function ShiftPanel() {
   }
 
   const columns: ProColumns<HrmShift>[] = [
-    pageIndexColumn(actionRef),
+    pageIndexColumn(),
     { title: '名称', dataIndex: 'name', width: 140, search: false },
     { title: '上班时间', dataIndex: 'start_time', width: 110, search: false },
     { title: '下班时间', dataIndex: 'end_time', width: 110, search: false },

@@ -112,7 +112,7 @@ export default function UserPage() {
   }
 
   const columns: ProColumns<SysUser>[] = [
-    pageIndexColumn(actionRef),
+    pageIndexColumn(),
     { title: '用户名', dataIndex: 'username', width: 120 },
     { title: '昵称', dataIndex: 'nickname', width: 120 },
     {

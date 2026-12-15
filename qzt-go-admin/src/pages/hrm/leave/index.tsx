@@ -22,7 +22,7 @@ export default function LeavePage() {
   }
 
   const columns: ProColumns<HrmLeave>[] = [
-    pageIndexColumn(actionRef, { width: 60 }),
+    pageIndexColumn({ width: 60 }),
     { title: '单号', dataIndex: 'leave_no', width: 150 },
     {
       title: '请假类型',

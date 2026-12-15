@@ -30,7 +30,7 @@ export default function MovementPage() {
   )
 
   const columns: ProColumns<PsiStockMovement>[] = [
-    pageIndexColumn(actionRef),
+    pageIndexColumn(),
     { title: '单号', dataIndex: 'biz_order_no', width: 180, search: false },
     {
       title: '业务类型',

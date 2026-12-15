@@ -48,7 +48,7 @@ export default function LeadPoolPage() {
   }
 
   const columns: ProColumns<CrmLeadPool>[] = [
-    pageIndexColumn(actionRef),
+    pageIndexColumn(),
     {
       title: '名称',
       dataIndex: 'name',

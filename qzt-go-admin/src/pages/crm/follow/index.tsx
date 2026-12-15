@@ -213,7 +213,7 @@ export default function CrmFollowPage() {
   )
 
   const columns: ProColumns<CrmFollowPlan>[] = [
-    pageIndexColumn(actionRef),
+    pageIndexColumn(),
     {
       title: '类型',
       dataIndex: 'type',

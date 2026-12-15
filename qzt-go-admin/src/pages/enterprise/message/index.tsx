@@ -108,7 +108,7 @@ export default function MessagePage() {
   }
 
   const buildColumns = (box: BoxType): ProColumns<EntMessage>[] => [
-    pageIndexColumn(box === 'inbox' ? inboxRef : outboxRef),
+    pageIndexColumn(),
     {
       title: '标题',
       dataIndex: 'title',

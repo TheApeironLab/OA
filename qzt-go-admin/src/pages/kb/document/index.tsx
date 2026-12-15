@@ -69,7 +69,7 @@ export default function DocumentListPage() {
   }
 
   const columns: ProColumns<KbDocument>[] = [
-    pageIndexColumn(actionRef, { width: 60 }),
+    pageIndexColumn({ width: 60 }),
     {
       title: '标题',
       dataIndex: 'title',

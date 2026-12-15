@@ -65,7 +65,7 @@ export default function FormDataPage() {
   }
 
   const columns: ProColumns<OaFormData>[] = [
-    pageIndexColumn(actionRef, { width: 60 }),
+    pageIndexColumn({ width: 60 }),
     { title: '单号', dataIndex: 'data_no', width: 160, search: false },
     { title: '表单', dataIndex: 'template_name', width: 140 },
     {

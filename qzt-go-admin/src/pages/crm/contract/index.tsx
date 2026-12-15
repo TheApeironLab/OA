@@ -80,7 +80,7 @@ export default function ContractPage() {
   // ---------- 列表 ----------
 
   const columns: ProColumns<CrmContract>[] = [
-    pageIndexColumn(actionRef),
+    pageIndexColumn(),
     { title: '合同名称', dataIndex: 'keyword', hideInTable: true },
     {
       title: '客户',

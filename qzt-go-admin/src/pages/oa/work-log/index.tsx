@@ -39,7 +39,7 @@ export default function WorkLogPage() {
   }
 
   const columns: ProColumns<OaWorkLog>[] = [
-    pageIndexColumn(actionRef, { width: 60 }),
+    pageIndexColumn({ width: 60 }),
     { title: '单号', dataIndex: 'log_no', width: 150, search: false },
     {
       title: '类型',

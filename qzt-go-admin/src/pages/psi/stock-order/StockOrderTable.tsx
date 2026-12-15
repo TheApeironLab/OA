@@ -171,7 +171,7 @@ export default function StockOrderTable({ direction }: { direction: Direction })
   }
 
   const columns: ProColumns<PsiStockOrder>[] = [
-    pageIndexColumn(actionRef),
+    pageIndexColumn(),
     { title: '单号', dataIndex: 'order_no', width: 180, search: false },
     {
       title: '业务类型',

@@ -98,7 +98,7 @@ export default function SealPage() {
 
   // ---------- Tab1 印章台账 ----------
   const sealColumns: ProColumns<OaSeal>[] = [
-    pageIndexColumn(sealActionRef, { width: 60 }),
+    pageIndexColumn({ width: 60 }),
     { title: '印章名称', dataIndex: 'name', width: 160 },
     {
       title: '类型',
@@ -148,7 +148,7 @@ export default function SealPage() {
 
   // ---------- Tab2 用印申请 ----------
   const appColumns: ProColumns<OaSealApplication>[] = [
-    pageIndexColumn(appActionRef, { width: 60 }),
+    pageIndexColumn({ width: 60 }),
     { title: '单号', dataIndex: 'application_no', width: 150 },
     { title: '标题', dataIndex: 'title', width: 160, ellipsis: true },
     {

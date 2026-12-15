@@ -157,7 +157,7 @@ export default function ConfigTab() {
   }
 
   const columns: ProColumns<StorageConfig>[] = [
-    pageIndexColumn<StorageConfig>(actionRef, { width: 70 }),
+    pageIndexColumn<StorageConfig>({ width: 70 }),
     { title: '名称', dataIndex: 'name', width: 160, ellipsis: true },
     {
       title: '驱动',
@@ -185,7 +185,7 @@ export default function ConfigTab() {
       title: '是否生效',
       dataIndex: 'is_active',
       width: 100,
-      render: (_, r) => (!!r.is_active ? <Tag color="green">生效中</Tag> : <Tag>未生效</Tag>),
+      render: (_, r) => (r.is_active ? <Tag color="green">生效中</Tag> : <Tag>未生效</Tag>),
     },
     {
       title: '操作',

@@ -29,7 +29,7 @@ export default function FormTemplatePage() {
   }
 
   const columns: ProColumns<OaFormTemplate>[] = [
-    pageIndexColumn(actionRef, { width: 60 }),
+    pageIndexColumn({ width: 60 }),
     { title: '标识', dataIndex: 'form_key', width: 150, search: false },
     { title: '名称', dataIndex: 'name', width: 180 },
     {

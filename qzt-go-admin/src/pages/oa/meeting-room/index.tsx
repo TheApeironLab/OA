@@ -21,7 +21,7 @@ export default function MeetingRoomPage() {
   }
 
   const columns: ProColumns<OaMeetingRoom>[] = [
-    pageIndexColumn(actionRef, { width: 60 }),
+    pageIndexColumn({ width: 60 }),
     { title: '名称', dataIndex: 'name', width: 160 },
     { title: '位置', dataIndex: 'location', width: 180, search: false, ellipsis: true },
     { title: '容量(人)', dataIndex: 'capacity', width: 90, search: false },

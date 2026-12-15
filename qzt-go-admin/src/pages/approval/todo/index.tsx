@@ -73,7 +73,7 @@ export default function ApprovalTodoPage() {
   }
 
   const columns: ProColumns<ApprovalTask>[] = [
-    pageIndexColumn(actionRef),
+    pageIndexColumn(),
     {
       title: '类型',
       width: 100,

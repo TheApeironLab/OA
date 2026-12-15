@@ -48,7 +48,7 @@ export default function PoolPage() {
   }
 
   const columns: ProColumns<CrmCustomerPool>[] = [
-    pageIndexColumn(actionRef),
+    pageIndexColumn(),
     {
       title: '名称',
       dataIndex: 'name',

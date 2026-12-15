@@ -108,7 +108,7 @@ export default function MarketingAccountPage() {
   }
 
   const columns: ProColumns<MarketingAccount>[] = [
-    pageIndexColumn(actionRef, { title: '序号' }),
+    pageIndexColumn({ title: '序号' }),
     { title: '账号名称', dataIndex: 'name', search: false, width: 140 },
     {
       title: '渠道',

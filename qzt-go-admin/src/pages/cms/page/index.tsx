@@ -99,7 +99,7 @@ export default function CmsPagePage() {
   }
 
   const columns: ProColumns<CmsPage>[] = [
-    pageIndexColumn(actionRef),
+    pageIndexColumn(),
     { title: '标题/别名', dataIndex: 'keyword', hideInTable: true },
     { title: '标题', dataIndex: 'title', width: 240, search: false },
     { title: '类型', dataIndex: 'link_type', width: 80, search: false,

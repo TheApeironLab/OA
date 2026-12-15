@@ -148,7 +148,7 @@ export default function StockTransferPage() {
   }
 
   const columns: ProColumns<PsiStockTransfer>[] = [
-    pageIndexColumn(actionRef),
+    pageIndexColumn(),
     { title: '调拨单号', dataIndex: 'transfer_no', width: 180, search: false },
     {
       title: '调出仓库',

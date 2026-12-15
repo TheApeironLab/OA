@@ -20,7 +20,7 @@ export default function StockPage() {
   )
 
   const columns: ProColumns<PsiStock>[] = [
-    pageIndexColumn(actionRef),
+    pageIndexColumn(),
     {
       title: '商品',
       dataIndex: 'product_name',

@@ -170,7 +170,7 @@ export default function ProductPage() {
   }
 
   const columns: ProColumns<CrmProduct>[] = [
-    pageIndexColumn(actionRef),
+    pageIndexColumn(),
     { title: '产品名称', dataIndex: 'keyword', hideInTable: true },
     {
       title: '分类',

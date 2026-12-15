@@ -54,7 +54,7 @@ export default function ExpensePage() {
   }
 
   const columns: ProColumns<OaExpense>[] = [
-    pageIndexColumn(actionRef, { width: 60 }),
+    pageIndexColumn({ width: 60 }),
     {
       title: '报销单号',
       dataIndex: 'expense_no',

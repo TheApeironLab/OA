@@ -89,7 +89,7 @@ export default function NoticePage() {
   }
 
   const columns: ProColumns<OaNotice>[] = [
-    pageIndexColumn(actionRef),
+    pageIndexColumn(),
     { title: '标题', dataIndex: 'title', width: 240, ellipsis: true },
     {
       title: '类型',

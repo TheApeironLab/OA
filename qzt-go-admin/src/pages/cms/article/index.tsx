@@ -248,7 +248,7 @@ export default function ArticlePage() {
   }
 
   const columns: ProColumns<CmsArticle>[] = [
-    pageIndexColumn(actionRef),
+    pageIndexColumn(),
     { title: '标题/别名', dataIndex: 'keyword', hideInTable: true },
     {
       title: '分类',

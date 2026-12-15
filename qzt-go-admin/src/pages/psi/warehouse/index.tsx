@@ -98,7 +98,7 @@ export default function WarehousePage() {
   }
 
   const columns: ProColumns<PsiWarehouse>[] = [
-    pageIndexColumn(actionRef),
+    pageIndexColumn(),
     { title: '编码', dataIndex: 'code', width: 120, search: false },
     { title: '名称', dataIndex: 'name', width: 160, search: false },
     { title: '地址', dataIndex: 'address', width: 200, search: false },

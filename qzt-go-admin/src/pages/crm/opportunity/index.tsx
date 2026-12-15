@@ -148,7 +148,7 @@ export default function OpportunityPage() {
   }
 
   const columns: ProColumns<CrmOpportunity>[] = [
-    pageIndexColumn(actionRef),
+    pageIndexColumn(),
     { title: '关键词', dataIndex: 'keyword', hideInTable: true },
     {
       title: '客户',
