@@ -9,6 +9,8 @@ import InstanceDrawer from '../../approval/InstanceDrawer'
 import { useAuthStore } from '../../../stores/auth'
 import { useUserStore } from '../../../stores/users'
 
+const sectionTitleStyle = { marginTop: 24, marginBottom: 12 }
+
 const evidenceHint: Record<string, string> = {
   OFFICE: '请上传采购申请、发票和货物销售清单，并在明细中填写发票号码。',
   COMMUNICATION: '请上传通讯费发票，并在明细中填写发票号码。',
@@ -84,19 +86,20 @@ export default function ExpenseDetailDrawer({ open, expenseId, onOpenChange }: D
             </Descriptions.Item>
             <Descriptions.Item label="创建时间">{e.created_at}</Descriptions.Item>
             <Descriptions.Item label="更新时间">{e.updated_at}</Descriptions.Item>
-            {e.description && (
+            {!!e.description?.trim() && (
               <Descriptions.Item label="说明" span={2}>{e.description}</Descriptions.Item>
             )}
           </Descriptions>
 
-          {detail.payment && <Descriptions title="付款登记" column={2} bordered size="small" style={{ marginTop: 20 }}>
+          {detail.payment && <h3 style={sectionTitleStyle}>付款登记</h3>}
+          {detail.payment && <Descriptions column={2} bordered size="small">
             <Descriptions.Item label="付款日期">{detail.payment.payment_date.slice(0, 10)}</Descriptions.Item>
             <Descriptions.Item label="记账凭证">{detail.payment.voucher_no}</Descriptions.Item>
             <Descriptions.Item label="登记出纳">{users.find((u) => u.id === detail.payment?.cashier_id)?.nickname || '#' + detail.payment.cashier_id}</Descriptions.Item>
             <Descriptions.Item label="登记时间">{detail.payment.recorded_at}</Descriptions.Item>
           </Descriptions>}
 
-          <h3 style={{ marginTop: 24, marginBottom: 12 }}>费用明细</h3>
+          <h3 style={sectionTitleStyle}>费用明细</h3>
           <Table
             size="small"
             rowKey="id"
@@ -105,13 +108,13 @@ export default function ExpenseDetailDrawer({ open, expenseId, onOpenChange }: D
             pagination={false}
             scroll={{ x: 'max-content' }}
           />
-          <h3>报销凭证</h3>
+          <h3 style={sectionTitleStyle}>报销凭证</h3>
           {viewer === e.applicant_id && canResubmitApproval(e.approval_status) && evidenceHint[e.expense_type] &&
             <Alert type="info" message={evidenceHint[e.expense_type]} style={{ marginBottom: 12 }} />}
           <OAEvidencePanel key={e.id} bizType="EXPENSE" resourceId={e.id}
             editable={viewer === e.applicant_id && canResubmitApproval(e.approval_status)} />
           {!!detail.approval_ids?.length && <>
-            <h3>审批记录</h3>
+            <h3 style={sectionTitleStyle}>审批记录</h3>
             <Space wrap>{detail.approval_ids.map((id) => (
               <Button key={id} onClick={() => setInstance(id)}>查看审批 #{id}</Button>
             ))}</Space>
