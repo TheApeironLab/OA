@@ -1,3 +1,4 @@
+import { useAuthStore } from '../stores/auth'
 /**
  * ImportButton — 通用导入按钮组件。
  *
@@ -40,7 +41,7 @@ export default function ImportButton({ bizType, label = '导入', onImported, ..
     // 加 token
     fetch(`/prod-api/crm/import/template?biz_type=${bizType}`, {
       headers: {
-        Authorization: `Bearer ${JSON.parse(localStorage.getItem('qzt-go-admin:tokens') || '{}').accessToken || ''}`,
+        Authorization: `Bearer ${useAuthStore.getState().accessToken}`,
       },
     })
       .then((res) => res.blob())

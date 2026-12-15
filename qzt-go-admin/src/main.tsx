@@ -8,8 +8,16 @@ import App from './App'
 
 dayjs.locale('zh-cn')
 
-createRoot(document.getElementById('root')!).render(
+const mount = () => createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
   </StrictMode>,
 )
+
+if (window.parent !== window || window.location.pathname === '/auth/apeiron') {
+  void import('./apeiron').then(({ connectApeiron }) => connectApeiron(mount)).catch(() => {
+    document.getElementById('root')!.textContent = '无法建立 OA 会话，请从 Apeiron 重新打开应用。'
+  })
+} else {
+  mount()
+}

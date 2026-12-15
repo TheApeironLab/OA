@@ -8,6 +8,7 @@ import (
 	"mime"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -171,9 +172,12 @@ func Logger() gin.HandlerFunc {
 		cfg := config.Get()
 		startTime := time.Now()
 		path := c.Request.URL.Path
-		query := maskQuery(c.Request.URL.RawQuery)
-		if path == "/system/auth/vasi/callback" {
-			query = ""
+		// SSO exchanges carry authorization codes, PKCE verifiers and
+		// nested sessions. Keep request metadata, never capture these bodies.
+		authFlow := strings.HasPrefix(path, "/system/auth/vasi/")
+		query := ""
+		if !authFlow {
+			query = maskQuery(c.Request.URL.RawQuery)
 		}
 		method := c.Request.Method
 		traceID := xtrace.GetTraceID(c.Request.Context())
@@ -193,7 +197,7 @@ func Logger() gin.HandlerFunc {
 		var reqBody []byte
 		var writer *responseWriter
 
-		if cfg.Application.EnableAccessLog {
+		if cfg.Application.EnableAccessLog && !authFlow {
 			allowedCT := map[string]bool{
 				"application/json":                  true,
 				"application/x-www-form-urlencoded": true,

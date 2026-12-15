@@ -32,25 +32,30 @@ const (
 )
 
 type VasiAuth struct {
-	origin string
-	issuer string
-	role   string
-	oauth  oauth2.Config
-	client *http.Client
-	mu     sync.Mutex
-	idp    *oidc.Provider
+	origins []string
+	origin  string
+	issuer  string
+	role    string
+	oauth   oauth2.Config
+	client  *http.Client
+	mu      sync.Mutex
+	idp     *oidc.Provider
 }
 
 type vasiFlow struct {
 	Nonce    string
 	Verifier string
 	Popup    bool
+	CLI      *cliLaunch
+	Embed    *embedLaunch
 }
 
 type vasiClaims struct {
-	Nonce    string `json:"nonce"`
-	Name     string `json:"name"`
-	Username string `json:"preferred_username"`
+	Nonce    string   `json:"nonce"`
+	Roles    []string `json:"roles"`
+	Tenant   string   `json:"tenant"`
+	Name     string   `json:"name"`
+	Username string   `json:"preferred_username"`
 	Realm    struct {
 		Roles []string `json:"roles"`
 	} `json:"realm_access"`
@@ -79,12 +84,30 @@ func RegisterVasiAuth(rg *gin.RouterGroup) {
 		issuer.Scheme == "https" && issuer.Host != "" && issuer.User == nil && issuer.RawQuery == "" && issuer.Fragment == "" &&
 		auth.oauth.ClientID != "" && auth.oauth.ClientSecret != "" && auth.role != "" && app.Redis != nil
 
+	pilot := enabled && os.Getenv("QZT_APEIRON_PILOT") == "1"
+	appID := os.Getenv("VASI_EMBED_APP_ID")
+	if pilot && appID != "" && os.Getenv("VASI_OIDC_TENANT") != "" {
+		for _, v := range strings.Fields(os.Getenv("VASI_EMBED_ORIGINS")) {
+			u, err := url.Parse(v)
+			if err == nil && u.Scheme == "https" && u.Host != "" && u.User == nil && "https://"+u.Host == v {
+				auth.origins = append(auth.origins, v)
+			}
+		}
+		if len(auth.origins) > 0 {
+			rg.POST("/auth/vasi/embed/start", auth.startEmbed)
+		}
+	}
 	rg.GET("/auth/vasi/config", func(c *gin.Context) {
 		c.Header("Cache-Control", "no-store")
-		xresponse.OK(c, gin.H{"enabled": enabled})
+		xresponse.OK(c, gin.H{"enabled": enabled, "cli_enabled": pilot, "embed_app": appID, "embed_origins": auth.origins})
 	})
 	if enabled {
 		rg.GET("/auth/vasi/start", auth.start)
+		if os.Getenv("QZT_APEIRON_PILOT") == "1" {
+			rg.GET("/auth/vasi/cli/start", auth.startCLI)
+			rg.POST("/auth/vasi/cli/exchange", exchangeCLI)
+			rg.POST("/auth/vasi/cli/logout", logoutCLI)
+		}
 		rg.GET("/auth/vasi/callback", auth.callback)
 		rg.POST("/auth/vasi/exchange", auth.exchange)
 	}
@@ -104,31 +127,43 @@ func (a *VasiAuth) provider(ctx context.Context) (*oidc.Provider, error) {
 }
 
 func (a *VasiAuth) start(c *gin.Context) {
+	a.begin(c, vasiFlow{Popup: c.Query("popup") == "1"})
+}
+
+func (a *VasiAuth) begin(c *gin.Context, flow vasiFlow) {
 	c.Header("Cache-Control", "no-store")
 	c.Header("Referrer-Policy", "no-referrer")
 	ctx := oidc.ClientContext(c.Request.Context(), a.client)
-	popup := c.Query("popup") == "1"
+
 	state := oauth2.GenerateVerifier()
-	flow := vasiFlow{Nonce: oauth2.GenerateVerifier(), Verifier: oauth2.GenerateVerifier(), Popup: popup}
+	flow.Nonce, flow.Verifier = oauth2.GenerateVerifier(), oauth2.GenerateVerifier()
 	data, err := json.Marshal(flow)
 	if err == nil {
 		err = app.Redis.Set(ctx, "auth:vasi:state:"+state, data, vasiFlowTTL).Err()
 	}
 	if err != nil {
-		a.finish(c, "error", popup, "")
+		a.fail(c, flow, "error")
 		return
 	}
 	p, err := a.provider(ctx)
 	if err != nil {
 		xlogger.ErrorfCtx(ctx, "Vasi OIDC discovery failed")
-		a.finish(c, "error", popup, "")
+		a.fail(c, flow, "error")
 		return
 	}
 	// Use a host-only, Secure cookie so another subdomain cannot set one for OA.
 	setVasiCookie(c, "__Host-qzt-vasi-state-"+state, state, vasiFlowTTL)
 	oauth := a.oauth
 	oauth.Endpoint = p.Endpoint()
-	c.Redirect(http.StatusSeeOther, oauth.AuthCodeURL(state, oauth2.S256ChallengeOption(flow.Verifier), oidc.Nonce(flow.Nonce)))
+	options := []oauth2.AuthCodeOption{oauth2.S256ChallengeOption(flow.Verifier), oidc.Nonce(flow.Nonce)}
+	if flow.Embed != nil {
+		if flow.Embed.Embed.Presentation == "embedded" {
+			options = append(options, oauth2.SetAuthURLParam("prompt", "none"))
+		}
+		c.JSON(http.StatusOK, gin.H{"status": "authorize", "authorization_url": oauth.AuthCodeURL(state, options...)})
+		return
+	}
+	c.Redirect(http.StatusSeeOther, oauth.AuthCodeURL(state, options...))
 }
 
 func (a *VasiAuth) callback(c *gin.Context) {
@@ -154,12 +189,16 @@ func (a *VasiAuth) callback(c *gin.Context) {
 		return
 	}
 	if c.Query("code") == "" {
-		a.finish(c, "error", flow.Popup, "")
+		if flow.Embed != nil && slices.Contains([]string{"login_required", "interaction_required", "consent_required", "account_selection_required"}, c.Query("error")) {
+			flow.Embed.finish(c, "APP_INTERACTION_REQUIRED")
+			return
+		}
+		a.fail(c, flow, "error")
 		return
 	}
 	p, err := a.provider(ctx)
 	if err != nil {
-		a.finish(c, "error", flow.Popup, "")
+		a.fail(c, flow, "error")
 		return
 	}
 	oauth := a.oauth
@@ -167,22 +206,34 @@ func (a *VasiAuth) callback(c *gin.Context) {
 	tokens, err := oauth.Exchange(ctx, c.Query("code"), oauth2.VerifierOption(flow.Verifier))
 	if err != nil {
 		xlogger.ErrorfCtx(ctx, "Vasi OIDC code exchange failed")
-		a.finish(c, "error", flow.Popup, "")
+		a.fail(c, flow, "error")
 		return
 	}
 	rawID, _ := tokens.Extra("id_token").(string)
 	id, err := p.Verifier(&oidc.Config{ClientID: oauth.ClientID}).Verify(ctx, rawID)
 	if err != nil {
-		a.finish(c, "error", flow.Popup, "")
+		a.fail(c, flow, "error")
 		return
 	}
 	var claims vasiClaims
 	if id.Subject == "" || id.Claims(&claims) != nil || subtle.ConstantTimeCompare([]byte(claims.Nonce), []byte(flow.Nonce)) != 1 {
-		a.finish(c, "error", flow.Popup, "")
+		a.fail(c, flow, "error")
 		return
 	}
-	if !slices.Contains(claims.Realm.Roles, a.role) {
-		a.finish(c, "denied", flow.Popup, "")
+	// Managed Vasi releases use flat claims. Keep the legacy mapper
+	// only for installations that did not configure a managed tenant.
+	tenant := os.Getenv("VASI_OIDC_TENANT")
+	member := slices.Contains(claims.Roles, a.role)
+	if tenant == "" {
+		member = member || slices.Contains(claims.Realm.Roles, a.role)
+	}
+	if !member || (tenant != "" && claims.Tenant != tenant) {
+		a.fail(c, flow, "denied")
+		return
+	}
+	if flow.Embed != nil && (flow.Embed.Expected.Subject != id.Subject || flow.Embed.Expected.Issuer != id.Issuer ||
+		flow.Embed.Expected.Tenant != claims.Tenant || !flow.Embed.valid(a.origins)) {
+		flow.Embed.finish(c, "APP_IDENTITY_MISMATCH")
 		return
 	}
 	displayName := strings.TrimSpace(claims.Name)
@@ -197,12 +248,20 @@ func (a *VasiAuth) callback(c *gin.Context) {
 		} else {
 			xlogger.ErrorfCtx(ctx, "Vasi OA account provisioning failed")
 		}
-		a.finish(c, status, flow.Popup, "")
+		a.fail(c, flow, status)
+		return
+	}
+	if flow.Embed != nil {
+		flow.Embed.complete(c, user.ID, user.TokenVersion)
+		return
+	}
+	if flow.CLI != nil {
+		flow.CLI.finish(c, user)
 		return
 	}
 	grant := oauth2.GenerateVerifier()
 	if err := app.Redis.Set(ctx, "auth:vasi:grant:"+grant, user.ID, vasiGrantTTL).Err(); err != nil {
-		a.finish(c, "error", flow.Popup, "")
+		a.fail(c, flow, "error")
 		return
 	}
 	setVasiCookie(c, "__Host-qzt-vasi-grant-"+state, grant, vasiGrantTTL)
@@ -266,4 +325,26 @@ func setVasiCookie(c *gin.Context, name, value string, ttl time.Duration) {
 		seconds = -1
 	}
 	c.SetCookie(name, value, seconds, "/", "", true, true)
+}
+
+func (a *VasiAuth) fail(c *gin.Context, flow vasiFlow, status string) {
+	if flow.Embed != nil {
+		code := "OIDC_LOGIN_FAILED"
+		if status == "denied" {
+			code = "APP_ACCESS_DENIED"
+		}
+		if c.Request.Method == "POST" {
+			c.JSON(http.StatusOK, gin.H{"status": "failed", "code": "IDENTITY_PROVIDER_UNAVAILABLE"})
+		} else {
+			flow.Embed.finish(c, code)
+		}
+		return
+	}
+	if flow.CLI != nil {
+		u := flow.CLI.callback()
+		u.RawQuery = url.Values{"state": {flow.CLI.State}, "error": {status}}.Encode()
+		c.Redirect(http.StatusSeeOther, u.String())
+		return
+	}
+	a.finish(c, status, flow.Popup, "")
 }

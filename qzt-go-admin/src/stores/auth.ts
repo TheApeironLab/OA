@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import type { LoginResult, SysMenu, SysUser } from '../types'
 import { useTabsStore } from './tabs'
 
+export let apeironFrame = window.parent !== window
 const TOKEN_KEY = 'qzt-go-admin:tokens'
 
 interface TokenCache {
@@ -12,7 +13,7 @@ interface TokenCache {
 
 function loadTokens(): TokenCache {
   try {
-    const raw = localStorage.getItem(TOKEN_KEY)
+    const raw = apeironFrame ? null : localStorage.getItem(TOKEN_KEY)
     if (raw) return JSON.parse(raw) as TokenCache
   } catch {
     // ignore
@@ -45,7 +46,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       refreshToken: t.refresh_token,
       accessExpire: t.access_expire,
     }
-    localStorage.setItem(TOKEN_KEY, JSON.stringify(cache))
+    if (!apeironFrame) localStorage.setItem(TOKEN_KEY, JSON.stringify(cache))
     set(cache)
   },
 
@@ -53,7 +54,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     set({ profile, permissions: permissions ?? [], menus: menus ?? [], userLoaded: true }),
 
   clearAuth: () => {
-    localStorage.removeItem(TOKEN_KEY)
+    if (!apeironFrame) localStorage.removeItem(TOKEN_KEY)
     // 同步清空多 Tab,避免换账号后残留上一个账号无权限页面的 Tab
     useTabsStore.getState().reset()
     set({
@@ -73,3 +74,10 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     return permissions.includes('*') || permissions.includes(code)
   },
 }))
+
+// Legacy deployments use the standalone login inside a frame. Restore it
+// only after the OA server confirms that managed embedding is disabled.
+export function enableLegacyFrame() {
+  apeironFrame = false
+  useAuthStore.setState(loadTokens())
+}

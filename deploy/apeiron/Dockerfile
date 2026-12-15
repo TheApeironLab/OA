@@ -20,10 +20,18 @@ RUN mkdir /seed && awk '/^INSERT INTO `sys_user(_role)?` / {skip=1} !skip {print
       docs/sql/oa-rbac-seed-20261116.sql > /seed/20-oa-rbac.sql && \
     sed -n '/^CREATE TABLE IF NOT EXISTS/,/^).*;$/p' docs/sql/workflow.sql > /seed/30-workflow.sql
 
+FROM rust:alpine AS oa-cli
+RUN apk add --no-cache musl-dev
+WORKDIR /src
+COPY cli/Cargo.toml cli/Cargo.lock ./
+COPY cli/src/ src/
+RUN cargo build --release --locked --bin oa && ./target/release/oa --version
+
 FROM nginx:alpine
 RUN apk add --no-cache tzdata && rm /etc/nginx/conf.d/default.conf && \
     mkdir -p /app/storage/public /app/storage/private /app/logs
 WORKDIR /app
+COPY --from=oa-cli /src/target/release/oa /app/bin/oa
 COPY --from=backend /out/qzt-server /app/qzt-server
 COPY --from=backend /seed /app/seed
 COPY --from=ui /src/dist /usr/share/nginx/html
@@ -35,3 +43,7 @@ RUN chmod 0644 /app/seed/90-bootstrap.sh
 COPY deploy/apeiron/migrations/ /app/migrations/
 COPY LICENSE /app/LICENSE
 ENV ENV=prod TZ=Asia/Shanghai QZT_APEIRON_PILOT=1
+
+# Apeiron also uses this image as a non-root CLI init container.
+RUN sed -i 's|/run/nginx.pid|/tmp/nginx.pid|; /^user /d' /etc/nginx/nginx.conf && chown -R 101:101 /etc/nginx/conf.d /var/cache/nginx
+USER 101:101

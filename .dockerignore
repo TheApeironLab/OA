@@ -5,3 +5,4 @@
 **/.env.local
 **/logs
 qzt-go-server/storage
+cli/target
