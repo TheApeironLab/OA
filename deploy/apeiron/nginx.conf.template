@@ -29,6 +29,10 @@ server {
     location = /healthz {
         proxy_pass http://${QZT_UPSTREAM}/api/health;
     }
+    location = /api/file/dl {
+        access_log off;
+        proxy_pass http://${QZT_UPSTREAM}/api/file/dl;
+    }
     location = /mcp {
         proxy_buffering off;
         proxy_pass http://${QZT_UPSTREAM}/mcp;

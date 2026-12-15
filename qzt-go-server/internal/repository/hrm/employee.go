@@ -24,7 +24,7 @@ func (r *EmployeeRepo) Update(ctx context.Context, m *hrmmodel.HrmEmployee) erro
 }
 
 // PageList 分页查询(支持 keyword 姓名/工号模糊 + 部门/岗位/状态过滤)。
-func (r *EmployeeRepo) PageList(ctx context.Context, page, pageSize int, keyword string, deptID, positionID uint, status int8) ([]hrmmodel.HrmEmployee, int64, error) {
+func (r *EmployeeRepo) PageList(ctx context.Context, page, pageSize int, keyword string, deptID, positionID uint, status int8, unlinkedOnly ...bool) ([]hrmmodel.HrmEmployee, int64, error) {
 	q := &repository.QueryOptions{Order: []string{"id DESC"}}
 	where := map[string]any{}
 	if deptID > 0 {
@@ -46,13 +46,16 @@ func (r *EmployeeRepo) PageList(ctx context.Context, page, pageSize int, keyword
 			Args:  []any{"%" + keyword + "%", "%" + keyword + "%"},
 		}}
 	}
+	if len(unlinkedOnly) > 0 && unlinkedOnly[0] {
+		q.Conds = append(q.Conds, repository.Cond{Query: "(user_id IS NULL OR user_id=0) AND status <> ?", Args: []any{hrmmodel.EmployeeStatusLeft}})
+	}
 	return r.BaseRepo.PageList(ctx, page, pageSize, q)
 }
 
 // GetByUserID 按关联系统用户ID查员工档案(user_id 已有索引)。用于打卡等场景从登录态推导 employee_id。
 func (r *EmployeeRepo) GetByUserID(ctx context.Context, userID uint) (*hrmmodel.HrmEmployee, error) {
 	var m hrmmodel.HrmEmployee
-	err := repository.DBFrom(ctx).Where("user_id = ?", userID).First(&m).Error
+	err := repository.DBFrom(ctx).Where("user_id = ? AND status <> ?", userID, hrmmodel.EmployeeStatusLeft).First(&m).Error
 	return &m, err
 }
 
@@ -93,7 +96,7 @@ func WecomEmpMap(ctx context.Context) (map[string]uint, error) {
 	var emps []emp
 	if err := db.Table("hrm_employee").
 		Select("id, user_id").
-		Where("user_id IN ? AND deleted_at IS NULL", userIDs).
+		Where("user_id IN ? AND status <> ? AND deleted_at IS NULL", userIDs, hrmmodel.EmployeeStatusLeft).
 		Find(&emps).Error; err != nil {
 		return nil, err
 	}

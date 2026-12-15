@@ -32,5 +32,6 @@ COPY deploy/apeiron/config.prod.yaml /app/config/config.prod.yaml
 COPY deploy/apeiron/nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY deploy/apeiron/bootstrap.sh /app/seed/90-bootstrap.sh
 RUN chmod 0644 /app/seed/90-bootstrap.sh
+COPY deploy/apeiron/migrations/ /app/migrations/
 COPY LICENSE /app/LICENSE
 ENV ENV=prod TZ=Asia/Shanghai QZT_APEIRON_PILOT=1

@@ -127,6 +127,8 @@ export default function NodeConfigPanel({ node, formType, formKey, onChange }: N
   const data = node.data
   const isApprover = data.nodeType === 'APPROVER'
   const isCondition = data.nodeType === 'CONDITION'
+  const isLeave = formType === 'LEAVE'
+  const isManual = formType === 'EXPENSE' || formType === 'PAYMENT' || isLeave
   const isStart = data.nodeType === 'START'
 
   // 条件字段元数据(仅 CONDITION 节点加载)
@@ -248,7 +250,9 @@ export default function NodeConfigPanel({ node, formType, formKey, onChange }: N
             <>
               <Form.Item label="审批人类型" name="approver_type">
                 <Select
-                  options={APPROVER_TYPE_OPTIONS}
+                  options={isLeave
+                    ? APPROVER_TYPE_OPTIONS.filter(item => ['MEMBER', 'SUPERIOR', 'DEPT_HEAD'].includes(item.value))
+                    : APPROVER_TYPE_OPTIONS}
                   onChange={(v) => onApproverFieldChange('approver_type', v)}
                 />
               </Form.Item>
@@ -287,13 +291,19 @@ export default function NodeConfigPanel({ node, formType, formKey, onChange }: N
                   }}
                 />
               </Form.Item>
-              <Form.Item label="空审批人处理" name="empty_approver_action">
-                <Select
-                  options={EMPTY_ACTION_OPTIONS}
-                  onChange={(v) => onApproverFieldChange('empty_approver_action', v)}
-                />
-              </Form.Item>
-              {emptyAction === 'ASSIGN_SPECIFIC' && (
+              {isManual ? (
+                <Form.Item label="空审批人处理">
+                  <span>阻止提交，请先配置审批人</span>
+                </Form.Item>
+              ) : (
+                <Form.Item label="空审批人处理" name="empty_approver_action">
+                  <Select
+                    options={EMPTY_ACTION_OPTIONS}
+                    onChange={(v) => onApproverFieldChange('empty_approver_action', v)}
+                  />
+                </Form.Item>
+              )}
+              {!isManual && emptyAction === 'ASSIGN_SPECIFIC' && (
                 <Form.Item label="兜底审批人" name="fallback_approver">
                   <UserSelect
                     placeholder="空审批人转交的用户"
@@ -301,12 +311,14 @@ export default function NodeConfigPanel({ node, formType, formKey, onChange }: N
                   />
                 </Form.Item>
               )}
-              <Form.Item label="提交人本人" name="same_submitter_action">
-                <Select
-                  options={SAME_SUBMITTER_OPTIONS}
-                  onChange={(v) => onApproverFieldChange('same_submitter_action', v)}
-                />
-              </Form.Item>
+              {!isLeave && (
+                <Form.Item label="提交人本人" name="same_submitter_action">
+                  <Select
+                    options={SAME_SUBMITTER_OPTIONS}
+                    onChange={(v) => onApproverFieldChange('same_submitter_action', v)}
+                  />
+                </Form.Item>
+              )}
             </>
           )}
 

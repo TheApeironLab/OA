@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
-import { Plus_Jakarta_Sans, Noto_Sans_SC } from "next/font/google";
+import "@fontsource-variable/plus-jakarta-sans";
+import "@fontsource-variable/noto-sans-sc";
 // 官网主题样式(全局 CSS;跨境主题已随独立站下线删除)
 import "../globals.css";
 import { Header } from "@/components/Header";
@@ -8,22 +9,6 @@ import { Analytics } from "@/components/Analytics";
 import { Tracker } from "@/components/Tracker";
 import { SITE } from "@/lib/site";
 import { getSiteConfig } from "@/lib/api";
-
-// 标题字体: 几何感无衬线, 有个性且专业 (非烂大街的 Inter/Roboto)
-const displayFont = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  weight: ["500", "600", "700", "800"],
-  variable: "--font-display",
-  display: "swap",
-});
-
-// 正文字体: 中文优化, 可读性好
-const sansFont = Noto_Sans_SC({
-  subsets: ["latin"],
-  weight: ["400", "500", "700"],
-  variable: "--font-sans",
-  display: "swap",
-});
 
 // 浏览器 chrome 配色: 深浅主题各取对应画布色
 export const viewport: Viewport = {
@@ -213,7 +198,7 @@ export default async function RootLayout({
   };
 
   return (
-    <html lang="zh-CN" data-theme={theme} className={`${displayFont.variable} ${sansFont.variable}`}>
+    <html lang="zh-CN" data-theme={theme}>
       <body className="font-sans">
         {/* 组织级结构化数据,提升搜索引擎理解 */}
         <script

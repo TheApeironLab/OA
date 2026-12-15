@@ -55,7 +55,7 @@ export default function MallOrderPage() {
   }
 
   const columns: ProColumns<MallOrder>[] = [
-    pageIndexColumn(actionRef, { width: 60 }),
+    pageIndexColumn({ width: 60 }),
     { title: '订单号', dataIndex: 'order_no', width: 200, render: (_, r) => <a onClick={() => loadDetail(r.id)}>{r.order_no}</a> },
     { title: '收货人', dataIndex: 'contact_name', width: 100, search: false },
     { title: '联系电话', dataIndex: 'contact_phone', width: 130 },

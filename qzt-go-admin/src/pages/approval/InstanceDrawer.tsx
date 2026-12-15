@@ -1,3 +1,6 @@
+import ExpenseApprovalSnapshot from '../oa/expense/ExpenseApprovalSnapshot'
+import PaymentApprovalSnapshot from '../oa/payment/PaymentApprovalSnapshot'
+import SealApprovalDocument from '../oa/seal/SealApprovalDocument'
 import { useEffect, useState, type ReactNode } from 'react'
 import {
   App,
@@ -62,6 +65,9 @@ const RESULT_TAG: Record<string, { color: string; text: string }> = {
   APPROVE: { color: 'success', text: '通过' },
   REJECT: { color: 'error', text: '已驳回' },
   AUTO_PASS: { color: 'default', text: '自动通过' },
+  RETURN_BACK: { color: 'orange', text: '退回重审' },
+  ADD_SIGN: { color: 'blue', text: '加签' },
+  REMOVE_SIGN: { color: 'default', text: '减签' },
   TRANSFER: { color: 'gold', text: '转办' },
   DELEGATE: { color: 'purple', text: '委托' },
 }
@@ -221,7 +227,7 @@ export default function InstanceDrawer({
       color: 'blue',
       children: (
         <>
-          <div>提交审批</div>
+          <div>提交审批 · {detail.submitter_name || nickname(detail.submitter_id)}</div>
           <Typography.Text type="secondary">{detail.submit_time}</Typography.Text>
         </>
       ),
@@ -234,7 +240,8 @@ export default function InstanceDrawer({
       children: (
         <>
           <div>
-            第 {r.node_round} 轮审批{' '}
+            {r.node_name || '审批'}{r.approver_name && ' · ' + r.approver_name}{' '}
+            {r.node_round > 1 && <Typography.Text type="secondary">（第 {r.node_round} 轮）</Typography.Text>}
             {tag ? <Tag color={tag.color}>{tag.text}</Tag> : <Tag>{r.result}</Tag>}
           </div>
           {r.comment ? <div>意见:{r.comment}</div> : null}
@@ -285,7 +292,10 @@ export default function InstanceDrawer({
                 </Tooltip>
               </Space>
             )}
-            <ResourceSummarySection summary={summary} />
+            {detail?.office_snapshot && detail.type === 'EXPENSE' ? <ExpenseApprovalSnapshot resourceId={detail.resource_id} instanceId={detail.id} />
+              : detail?.office_snapshot && (detail.type === 'PAYMENT' || detail.type === 'PAYMENT_RETRY') ? <PaymentApprovalSnapshot resourceId={detail.resource_id} instanceId={detail.id} />
+              : detail?.office_snapshot && detail.type === 'SEAL' ? <SealApprovalDocument resourceId={detail.resource_id} instanceId={detail.id} />
+              : <ResourceSummarySection summary={summary} />}
             {graph && (
               <Collapse
                 ghost

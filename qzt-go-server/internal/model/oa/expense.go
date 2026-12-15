@@ -97,6 +97,19 @@ func (OaExpenseItem) TableName() string { return "oa_expense_item" }
 
 // ExpenseDetail 报销单详情(主表 + 明细行)。
 type ExpenseDetail struct {
-	Expense OaExpense       `json:"expense"`
-	Items   []OaExpenseItem `json:"items"`
+	ApprovalIDs []uint            `json:"approval_ids"`
+	Expense     OaExpense         `json:"expense"`
+	Items       []OaExpenseItem   `json:"items"`
+	Payment     *OaExpensePayment `json:"payment,omitempty"`
 }
+
+// OaExpensePayment records the cashier's acknowledgement of a bank payment.
+type OaExpensePayment struct {
+	ExpenseID   uint           `gorm:"primaryKey;autoIncrement:false" json:"expense_id"`
+	CashierID   uint           `json:"cashier_id"`
+	PaymentDate xtime.DateTime `gorm:"type:date" json:"payment_date"`
+	VoucherNo   string         `json:"voucher_no"`
+	RecordedAt  xtime.DateTime `json:"recorded_at"`
+}
+
+func (OaExpensePayment) TableName() string { return "oa_expense_payment" }

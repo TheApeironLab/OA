@@ -1,6 +1,7 @@
 /** 附件(通用多态: biz_type + resource_id 关联任意业务实体) */
 
 export interface Attachment {
+  kind?: string
   id: number
   /** 业务类型,如 CUSTOMER/CONTRACT/OPPORTUNITY */
   biz_type: string

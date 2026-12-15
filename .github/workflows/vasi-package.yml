@@ -1,0 +1,51 @@
+name: OA Vasi package
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 新的 Chart 版本（例如 0.5.1）
+        required: true
+        type: string
+      arch:
+        description: Linux 目标架构
+        type: choice
+        options: [arm64, amd64]
+        default: arm64
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: docker/setup-qemu-action@v3
+        if: inputs.arch == 'arm64'
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@v3
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.17.3
+      - run: python -m pip install -r release/vasi/requirements.txt
+      - name: 构建并校验离线包
+        env:
+          VERSION: ${{ inputs.version }}
+          ARCH: ${{ inputs.arch }}
+        run: |
+          python release/vasi/package.py build --ref "$GITHUB_SHA" --version "$VERSION" --arch "$ARCH" --output packages
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qzt-${{ inputs.version }}-linux-${{ inputs.arch }}
+          path: packages/qzt-*.tar.gz*
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7

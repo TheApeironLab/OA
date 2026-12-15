@@ -73,7 +73,9 @@ func registerOaExpenseTools(s *server.MCPServer) {
 	)
 	s.AddTool(
 		mcp.NewTool("oa_expense_mark_paid",
-			mcp.WithDescription("标记报销单已打款(仅审批通过可标记)"),
+			mcp.WithDescription("出纳登记已完成的报销打款"),
+			mcp.WithString("payment_date", mcp.Required(), mcp.Description("实际付款日期 YYYY-MM-DD")),
+			mcp.WithString("voucher_no", mcp.Required(), mcp.Description("记账凭证编号")),
 			mcp.WithNumber("id", mcp.Required(), mcp.Description("报销单ID")),
 		),
 		handleOaExpenseMarkPaid,
@@ -91,7 +93,7 @@ func handleOaExpenseList(ctx context.Context, req mcp.CallToolRequest) (*mcp.Cal
 		req.GetString("title", ""),
 		req.GetString("expense_type", ""),
 		req.GetString("approval_status", ""),
-		int8(req.GetFloat("payment_status", 0)),
+		int8(req.GetFloat("payment_status", -1)),
 	)
 	if err != nil {
 		return resultError(fmt.Sprintf("查询报销单列表失败: %v", err))
@@ -210,7 +212,7 @@ func handleOaExpenseMarkPaid(ctx context.Context, req mcp.CallToolRequest) (*mcp
 	if id == 0 {
 		return resultError("报销单ID(id)必填")
 	}
-	if err := svc.MarkPaid(ctx, id); err != nil {
+	if err := svc.MarkPaid(ctx, id, userIDFromContext(ctx), oasvc.ExpensePaymentRequest{PaymentDate: req.GetString("payment_date", ""), VoucherNo: req.GetString("voucher_no", "")}); err != nil {
 		return resultError(fmt.Sprintf("标记打款失败: %v", err))
 	}
 	return resultText(map[string]any{"message": "报销单已标记打款", "id": id})

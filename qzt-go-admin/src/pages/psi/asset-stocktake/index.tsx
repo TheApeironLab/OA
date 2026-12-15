@@ -72,7 +72,7 @@ export default function AssetStocktakePage() {
   }
 
   const columns: ProColumns<PsiAssetStocktake>[] = [
-    pageIndexColumn(actionRef, { width: 60 }),
+    pageIndexColumn({ width: 60 }),
     { title: '盘点单号', dataIndex: 'stocktake_no', width: 180, search: false },
     {
       title: '范围',

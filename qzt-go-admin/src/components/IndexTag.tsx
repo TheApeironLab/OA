@@ -1,5 +1,4 @@
-import type { RefObject } from 'react'
-import type { ActionType, ProColumns } from '@ant-design/pro-components'
+import type { ProColumns } from '@ant-design/pro-components'
 
 /**
  * 序号/排名胶囊,复刻 ProTable valueType="indexBorder" 的样式(前三名深色高亮,之后灰色)。
@@ -34,7 +33,6 @@ export default function IndexTag({ index }: { index: number }) {
  * 胶囊样式与 valueType="indexBorder" 一致。树状表格勿用(子行编号无意义)。
  */
 export function pageIndexColumn<T extends object>(
-  actionRef: RefObject<ActionType | null | undefined>,
   overrides?: ProColumns<T>,
 ): ProColumns<T> {
   return {
@@ -42,8 +40,8 @@ export function pageIndexColumn<T extends object>(
     width: 70,
     search: false,
     ...overrides,
-    render: (_dom, _record, index) => {
-      const { current = 1, pageSize = 10 } = actionRef.current?.pageInfo ?? {}
+    render: (_dom, _record, index, action) => {
+      const { current = 1, pageSize = 10 } = action?.pageInfo ?? {}
       return <IndexTag index={(current - 1) * pageSize + index} />
     },
   }

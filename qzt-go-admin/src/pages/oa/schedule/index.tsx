@@ -80,7 +80,7 @@ export default function SchedulePage() {
   }
 
   const columns: ProColumns<OaSchedule>[] = [
-    pageIndexColumn(actionRef, { width: 60 }),
+    pageIndexColumn({ width: 60 }),
     { title: '单号', dataIndex: 'schedule_no', width: 150, search: false },
     { title: '标题', dataIndex: 'title', width: 200, ellipsis: true },
     {

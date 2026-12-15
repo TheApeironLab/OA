@@ -96,7 +96,7 @@ export default function SupplierPage() {
   }
 
   const columns: ProColumns<PsiSupplier>[] = [
-    pageIndexColumn(actionRef),
+    pageIndexColumn(),
     { title: '名称', dataIndex: 'name', width: 180, search: false },
     { title: '编号', dataIndex: 'supplier_no', width: 140, search: false },
     { title: '联系人', dataIndex: 'contact_person', width: 110, search: false },

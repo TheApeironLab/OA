@@ -13,6 +13,16 @@ package mcp
 // 维护:新增工具时必须同步在此登记,否则该工具对非超管用户不可用。
 
 var toolPermMap = map[string]toolPerm{
+	"oa_review_snapshot":  {"GET", "/approval/instances/:id/resource"},
+	"oa_workflow_preview": {"GET", "/approval/office/preview"},
+	"oa_workflow_submit":  {"POST", "/approval/actions/push"},
+	"oa_payment_save":     {"POST", "/oa/payment-requests"},
+	"oa_payment_get":      {"GET", "/oa/payment-requests/:id"},
+	"oa_seal_get":         {"GET", "/oa/seal-applications/:id"},
+	"oa_seal_list":        {"GET", "/oa/seals"},
+	"oa_seal_save":        {"POST", "/oa/seal-applications"},
+	"oa_document_upload":  {"POST", "/oa/evidence/:type/:id"},
+
 	// ── CRM:联系人 ──
 	"crm_contact_create": {"POST", "/crm/customers/:id/contacts"},
 	"crm_contact_delete": {"DELETE", "/crm/contacts/:id"},
@@ -392,6 +402,8 @@ var toolPermMap = map[string]toolPerm{
 // 这些工具的 HTTP 路由本就不挂 CasbinRBAC(如个人收件箱/公告流/库存查询/BI 报表),
 // MCP 层保持一致:有合法 API Key 身份即放行,不做 Casbin 校验。
 var authOnlyTools = map[string]bool{
+	"oa_review_snapshot":  true,
+	"oa_workflow_preview": true, "oa_workflow_submit": true,
 	// CRM/system 中挂在 authenticated 组的查询
 	"crm_contract_payment_summary": true,
 	"crm_dedup":                    true,

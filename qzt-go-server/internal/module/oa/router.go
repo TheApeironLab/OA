@@ -57,9 +57,13 @@ func (m *Module) RegisterRoutes(rg *gin.RouterGroup) {
 	// 受保护路由(JWT + 操作日志 + Casbin RBAC)
 	auth := rg.Group("", middleware.Auth(app.JwtManager), middleware.OperationLog(), middleware.CasbinRBAC())
 	{
+		registerPaymentRoutes(auth)
+		auth.POST("/evidence/:type/:id", handler.UploadOfficeEvidence)
 		// 报销单
 		auth.GET("/expenses", expenseHandler.List)
 		auth.POST("/expenses", expenseHandler.Create)
+		auth.GET("/expenses/:id/submissions/:instance/evidence/:attachment/sign", expenseHandler.SignSubmissionEvidence)
+		auth.GET("/expenses/:id/submissions/:instance", expenseHandler.Submission)
 		auth.GET("/expenses/:id", expenseHandler.GetByID)
 		auth.PUT("/expenses/:id", expenseHandler.Update)
 		auth.DELETE("/expenses/:id", expenseHandler.Delete)
@@ -160,5 +164,9 @@ func (m *Module) RegisterRoutes(rg *gin.RouterGroup) {
 		auth.GET("/seal-applications/:id", sealAppHandler.GetByID)
 		auth.PUT("/seal-applications/:id", sealAppHandler.Update)
 		auth.DELETE("/seal-applications/:id", sealAppHandler.Delete)
+		auth.POST("/seal-applications/:id/documents", sealAppHandler.UploadDocument)
+		auth.GET("/seal-applications/:id/submissions/:instance", sealAppHandler.Submission)
+		auth.GET("/seal-applications/:id/documents/:version", sealAppHandler.DownloadDocument)
+		auth.POST("/seal-applications/:id/complete", sealAppHandler.Complete)
 	}
 }

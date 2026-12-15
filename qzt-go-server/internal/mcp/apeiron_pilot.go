@@ -15,11 +15,12 @@ import (
 func configureApeironPilot(s *server.MCPServer) {
 	for name := range s.ListTools() {
 		switch name {
-		case "oa_expense_create", "approval_todo_list", "approval_approve", "approval_reject":
+		case "oa_expense_list", "oa_expense_get", "oa_expense_update", "approval_initiated_list", "approval_processed_list", "oa_expense_create", "approval_todo_list", "approval_approve", "approval_reject":
 		default:
 			s.DeleteTools(name)
 		}
 	}
+	registerOfficeWorkflow(s)
 	s.AddTool(mcp.NewTool("oa_expense_submit",
 		mcp.WithDescription("将当前用户的报销单提交给系统配置的审批人"),
 		mcp.WithNumber("expense_id", mcp.Required(), mcp.Description("报销单 ID")),

@@ -8,7 +8,7 @@ export default function AttendancePage() {
   const actionRef = useRef<ActionType>(null)
 
   const columns: ProColumns<HrmAttendanceSummary>[] = [
-    pageIndexColumn(actionRef, { width: 60 }),
+    pageIndexColumn({ width: 60 }),
     { title: '工号', dataIndex: 'emp_no', width: 100, search: false },
     { title: '姓名', dataIndex: 'emp_name', width: 100 },
     { title: '部门', dataIndex: 'dept_name', width: 120, search: false },

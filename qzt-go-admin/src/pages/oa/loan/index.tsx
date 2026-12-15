@@ -37,7 +37,7 @@ export default function LoanPage() {
   }
 
   const columns: ProColumns<OaLoan>[] = [
-    pageIndexColumn(actionRef, { width: 60 }),
+    pageIndexColumn({ width: 60 }),
     { title: '单号', dataIndex: 'loan_no', width: 150 },
     { title: '标题', dataIndex: 'title', width: 180, ellipsis: true },
     { title: '类型', dataIndex: 'loan_type', width: 100 },

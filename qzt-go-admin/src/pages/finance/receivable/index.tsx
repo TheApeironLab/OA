@@ -36,7 +36,7 @@ export default function ReceivablePage() {
   }
 
   const columns: ProColumns<FinReceivable>[] = [
-    pageIndexColumn(actionRef, { width: 60 }),
+    pageIndexColumn({ width: 60 }),
     { title: '单号', dataIndex: 'doc_no', width: 150 },
     {
       title: '方向',

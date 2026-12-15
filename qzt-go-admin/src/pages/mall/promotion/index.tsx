@@ -55,7 +55,7 @@ export default function MallPromotionPage() {
   }
 
   const columns: ProColumns<MallPromotion>[] = [
-    pageIndexColumn(actionRef, { width: 60 }),
+    pageIndexColumn({ width: 60 }),
     { title: '活动名', dataIndex: 'name', width: 180, ellipsis: true, search: false },
     { title: '商品名', dataIndex: 'product_name', width: 200, ellipsis: true, search: false },
     {

@@ -180,24 +180,9 @@ func (s *AttendanceService) ApplyLeave(ctx context.Context, req *LeaveRequest, u
 	return leave, nil
 }
 
-// ApproveLeave 审批请假。
+// ApproveLeave 为旧客户端保留明确的提示，网页和 MCP 都须通过审批任务处理。
 func (s *AttendanceService) ApproveLeave(ctx context.Context, id, approverID uint, approved bool, remark string) error {
-	leave, err := s.leaveRepo.GetByID(ctx, id)
-	if err != nil {
-		return errors.New("请假单不存在")
-	}
-	if leave.Status != hrmmodel.LeaveStatusPending {
-		return errors.New("请假单已处理")
-	}
-	if approved {
-		leave.Status = hrmmodel.LeaveStatusApproved
-	} else {
-		leave.Status = hrmmodel.LeaveStatusRejected
-	}
-	leave.ApproverID = &approverID
-	leave.ApproveTime = xtime.NewNullDateTimeFromTime(time.Now())
-	leave.ApproveRemark = remark
-	return s.leaveRepo.Update(ctx, leave)
+	return errors.New("请假单须通过审批中心的待办任务处理")
 }
 
 // LeaveList 请假单列表(按员工/单号/类型/审批状态过滤)。

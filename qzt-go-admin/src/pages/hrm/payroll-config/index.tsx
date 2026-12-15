@@ -89,7 +89,7 @@ function PlanPanel() {
   }
 
   const columns: ProColumns<PlanRow>[] = [
-    pageIndexColumn(actionRef),
+    pageIndexColumn(),
     { title: '方案名称', dataIndex: 'name', search: false },
     { title: '养老', dataIndex: 'pension_rate', width: 80, search: false, render: (v) => `${(Number(v) * 100).toFixed(1)}%` },
     { title: '医疗', dataIndex: 'medical_rate', width: 80, search: false, render: (v) => `${(Number(v) * 100).toFixed(1)}%` },
@@ -234,7 +234,7 @@ function ItemPanel() {
   }
 
   const columns: ProColumns<ItemRow>[] = [
-    pageIndexColumn(actionRef),
+    pageIndexColumn(),
     { title: '编码', dataIndex: 'code', width: 180, search: false },
     { title: '名称', dataIndex: 'name', width: 140, search: false },
     {

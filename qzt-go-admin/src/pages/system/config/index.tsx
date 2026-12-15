@@ -118,7 +118,7 @@ export default function ConfigPage() {
   }
 
   const columns: ProColumns<SysConfig>[] = [
-    pageIndexColumn(actionRef),
+    pageIndexColumn(),
     { title: '配置名称', dataIndex: 'name', width: 160 },
     { title: '键', dataIndex: 'key', width: 220, copyable: true, ellipsis: true },
     {

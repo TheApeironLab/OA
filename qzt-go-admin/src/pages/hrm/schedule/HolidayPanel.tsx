@@ -73,7 +73,7 @@ export default function HolidayPanel() {
   }
 
   const columns: ProColumns<HrmHoliday>[] = [
-    pageIndexColumn(actionRef),
+    pageIndexColumn(),
     { title: '日期', dataIndex: 'holiday_date', width: 130, search: false },
     { title: '名称', dataIndex: 'name', width: 160, search: false },
     {

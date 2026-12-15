@@ -4,7 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"gorm.io/gorm"
+	"qzt-go-server/internal/model"
+	"qzt-go-server/internal/pkg/datascope"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/shopspring/decimal"
 
@@ -48,98 +53,134 @@ type ExpenseItemInput struct {
 	Remark    string `json:"remark"`
 }
 
-// validateExpenseItems 校验明细行:至少一行、每行金额必须大于 0(防 0 元/负数明细冲抵)。
-func validateExpenseItems(items []ExpenseItemInput) error {
-	if len(items) == 0 {
-		return errors.New("请至少添加一行费用明细")
+func parseExpenseDate(value string) (xtime.DateTime, error) {
+	if value == "" {
+		return xtime.DateTime{}, nil
 	}
-	for i, it := range items {
-		amt, err := decimal.NewFromString(it.Amount)
-		if err != nil {
-			return fmt.Errorf("第%d行明细金额格式错误", i+1)
-		}
-		if !amt.IsPositive() {
-			return fmt.Errorf("第%d行明细金额必须大于0", i+1)
-		}
+	d, err := time.ParseInLocation(time.DateOnly, value, time.Local)
+	if err != nil {
+		return xtime.DateTime{}, errors.New("日期格式应为 YYYY-MM-DD")
 	}
-	return nil
+	return xtime.NewDateTime(d), nil
 }
 
-// Create 新建报销单(含明细行)。
-func (s *ExpenseService) Create(ctx context.Context, req *CreateExpenseRequest, userID uint) (*oamodel.OaExpense, error) {
-	if req.ApplicantID == 0 {
-		req.ApplicantID = userID
+func checkedExpenseItems(total decimal.Decimal, inputs []ExpenseItemInput) ([]oamodel.OaExpenseItem, error) {
+	if len(inputs) == 0 {
+		return nil, errors.New("请至少添加一行费用明细")
 	}
-	if err := validateExpenseItems(req.Items); err != nil {
-		return nil, err
+	if !total.IsPositive() || total.GreaterThan(decimal.New(99999999999999, -2)) {
+		return nil, errors.New("报销总额须大于零且在金额范围内")
+	}
+	items := make([]oamodel.OaExpenseItem, 0, len(inputs))
+	sum := decimal.Zero
+	for i, input := range inputs {
+		amount, err := decimal.NewFromString(input.Amount)
+		if err != nil || !amount.IsPositive() || amount.GreaterThan(total) || !amount.Equal(amount.Truncate(2)) {
+			return nil, fmt.Errorf("第%d行金额须大于零、最多两位小数且不超过总额", i+1)
+		}
+		d, err := parseExpenseDate(input.OccurDate)
+		if err != nil {
+			return nil, fmt.Errorf("第%d行: %w", i+1, err)
+		}
+		items = append(items, oamodel.OaExpenseItem{ItemType: strings.TrimSpace(input.ItemType), Amount: amount, InvoiceNo: strings.TrimSpace(input.InvoiceNo), Remark: input.Remark, OccurDate: xtime.NullDateTime(d)})
+		sum = sum.Add(amount)
+	}
+	if !sum.Equal(total) {
+		return nil, errors.New("报销总额必须等于费用明细合计")
+	}
+	return items, nil
+}
+
+func (s *ExpenseService) Create(ctx context.Context, req *CreateExpenseRequest, userID uint) (*oamodel.OaExpense, error) {
+	if userID == 0 || (req.ApplicantID != 0 && req.ApplicantID != userID) {
+		return nil, errors.New("只能为本人创建报销单")
 	}
 	amount, err := decimal.NewFromString(req.Amount)
 	if err != nil {
 		return nil, errors.New("金额格式错误")
 	}
-	if !amount.IsPositive() {
-		return nil, errors.New("报销总金额必须大于0")
-	}
-	expenseNo, _ := numbergen.Generate(ctx, "expense")
-
-	occurDate := xtime.DateTime{}
-	if req.OccurDate != "" {
-		if t, err := time.ParseInLocation("2006-01-02", req.OccurDate, time.Local); err == nil {
-			occurDate = xtime.NewDateTime(t)
-		}
-	}
-
-	expense := &oamodel.OaExpense{
-		ExpenseNo:      expenseNo,
-		Title:          req.Title,
-		ApplicantID:    req.ApplicantID,
-		DeptID:         req.DeptID,
-		ExpenseType:    req.ExpenseType,
-		Amount:         amount,
-		OccurDate:      occurDate,
-		Description:    req.Description,
-		ApprovalStatus: oamodel.ApprovalStatusNone,
-	}
-
-	err = repository.Transaction(ctx, func(ctx context.Context) error {
-		if err := s.repo.Create(ctx, expense); err != nil {
-			return err
-		}
-		items := make([]oamodel.OaExpenseItem, 0, len(req.Items))
-		for _, it := range req.Items {
-			amt, e := decimal.NewFromString(it.Amount)
-			if e != nil {
-				return fmt.Errorf("明细金额格式错误: %v", e)
-			}
-			item := oamodel.OaExpenseItem{
-				ExpenseID: expense.ID,
-				ItemType:  it.ItemType,
-				Amount:    amt,
-				InvoiceNo: it.InvoiceNo,
-				Remark:    it.Remark,
-			}
-			if it.OccurDate != "" {
-				if t, e := time.ParseInLocation("2006-01-02", it.OccurDate, time.Local); e == nil {
-					item.OccurDate = xtime.NewNullDateTimeFromTime(t)
-				}
-			}
-			items = append(items, item)
-		}
-		return s.itemRepo.BatchCreate(ctx, items)
-	})
+	items, err := checkedExpenseItems(amount, req.Items)
 	if err != nil {
 		return nil, err
 	}
-	return expense, nil
+	d, err := parseExpenseDate(req.OccurDate)
+	if err != nil {
+		return nil, err
+	}
+	var user model.SysUser
+	if err := repository.DBFrom(ctx).Select("id", "dept_id").First(&user, userID).Error; err != nil {
+		return nil, err
+	}
+	if req.DeptID != nil && (user.DeptID == nil || *req.DeptID != *user.DeptID) {
+		return nil, errors.New("部门须与申请人所属部门一致")
+	}
+	number, err := numbergen.Generate(ctx, "expense")
+	if err != nil {
+		return nil, err
+	}
+	row := &oamodel.OaExpense{ExpenseNo: number, Title: req.Title, ApplicantID: userID, DeptID: user.DeptID, ExpenseType: req.ExpenseType, Amount: amount, OccurDate: d, Description: req.Description, ApprovalStatus: oamodel.ApprovalStatusNone}
+	err = repository.Transaction(ctx, func(ctx context.Context) error {
+		if err := s.repo.Create(ctx, row); err != nil {
+			return err
+		}
+		for i := range items {
+			items[i].ExpenseID = row.ID
+		}
+		return s.itemRepo.BatchCreate(ctx, items)
+	})
+	return row, err
+}
+
+func IsOACashier(ctx context.Context, userID uint) (bool, error) {
+	if userID == 0 {
+		return false, nil
+	}
+	var count int64
+	err := repository.DBFrom(ctx).Model(&model.SysRole{}).
+		Joins("JOIN sys_user_role ur ON ur.sys_role_id = sys_role.id").
+		Joins("JOIN sys_user u ON u.id = ur.sys_user_id AND u.status = 1 AND u.deleted_at IS NULL").
+		Where("ur.sys_user_id = ? AND sys_role.code = ? AND sys_role.status = 1", userID, "oa_cashier").Count(&count).Error
+	return count > 0, err
+}
+
+func CanViewExpense(ctx context.Context, id, userID uint) (bool, error) {
+	cashier, err := IsOACashier(ctx, userID)
+	if err != nil {
+		return false, err
+	}
+	return oarepo.NewExpenseRepo().CanView(ctx, id, userID, cashier)
 }
 
 // List 报销单列表(分页)。
 func (s *ExpenseService) List(ctx context.Context, page, pageSize int, applicantID uint, expenseNo, title, expenseType, approvalStatus string, paymentStatus int8) ([]oamodel.OaExpense, int64, error) {
-	return s.repo.PageList(ctx, page, pageSize, applicantID, expenseNo, title, expenseType, approvalStatus, paymentStatus)
+	_, _, viewer := datascope.GetScope(ctx)
+	cashier, err := IsOACashier(ctx, viewer)
+	if err != nil {
+		return nil, 0, err
+	}
+	return s.repo.PageList(ctx, page, pageSize, applicantID, expenseNo, title, expenseType, approvalStatus, paymentStatus, viewer, cashier)
 }
 
 // GetByID 报销单详情(含明细行)。
 func (s *ExpenseService) GetByID(ctx context.Context, id uint) (*oamodel.ExpenseDetail, error) {
+	var detail *oamodel.ExpenseDetail
+	err := repository.Transaction(ctx, func(ctx context.Context) error {
+		var err error
+		detail, err = s.loadVisibleDetail(ctx, id)
+		return err
+	})
+	return detail, err
+}
+
+func (s *ExpenseService) loadVisibleDetail(ctx context.Context, id uint) (*oamodel.ExpenseDetail, error) {
+	_, _, viewer := datascope.GetScope(ctx)
+	visible, err := CanViewExpense(ctx, id, viewer)
+	if err != nil {
+		return nil, err
+	}
+	if !visible {
+		return nil, errors.New("报销单不存在或无权查看")
+	}
 	expense, err := s.repo.GetByID(ctx, id)
 	if err != nil {
 		return nil, repository.NotFoundOr(err, "报销单不存在")
@@ -148,7 +189,34 @@ func (s *ExpenseService) GetByID(ctx context.Context, id uint) (*oamodel.Expense
 	if err != nil {
 		return nil, err
 	}
-	return &oamodel.ExpenseDetail{Expense: *expense, Items: items}, nil
+	detail := &oamodel.ExpenseDetail{Expense: *expense, Items: items}
+	db := repository.DBFrom(ctx)
+	history := db.Table("approval_instance").Where("type = ? AND resource_id = ? AND deleted_at IS NULL", "EXPENSE", id)
+	if viewer != expense.ApplicantID {
+		assigned := db.Table("approval_task").Select("instance_id").Where("approver_id = ? AND deleted_at IS NULL", viewer)
+		access := db.Where("id IN (?)", assigned)
+		cashier, err := IsOACashier(ctx, viewer)
+		if err != nil {
+			return nil, err
+		}
+		if cashier {
+			access = access.Or("approval_status = ?", oamodel.ApprovalStatusApproved)
+		}
+		history = history.Where(access)
+	}
+	if err := history.Order("id DESC").Pluck("id", &detail.ApprovalIDs).Error; err != nil {
+		return nil, err
+	}
+	if expense.PaymentStatus == oamodel.PaymentStatusPaid {
+		var payment oamodel.OaExpensePayment
+		err := repository.DBFrom(ctx).First(&payment, "expense_id = ?", id).Error
+		if err == nil {
+			detail.Payment = &payment
+		} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, err
+		}
+	}
+	return detail, nil
 }
 
 // UpdateExpenseRequest 编辑报销单(仅 NONE/REJECTED 状态可改)。
@@ -162,83 +230,64 @@ type UpdateExpenseRequest struct {
 	Items       []ExpenseItemInput `json:"items"`
 }
 
-// Update 编辑报销单(含明细行重建)。
+// Update replaces both header and lines under the same lock used at submission.
 func (s *ExpenseService) Update(ctx context.Context, id uint, req *UpdateExpenseRequest) error {
-	expense, err := s.repo.GetByID(ctx, id)
-	if err != nil {
-		return repository.NotFoundOr(err, "报销单不存在")
-	}
-	if !oamodel.CanEditApproval(expense.ApprovalStatus) {
-		return errors.New("仅未提交或已驳回的报销单可编辑")
-	}
-	if err := validateExpenseItems(req.Items); err != nil {
-		return err
-	}
-
-	if req.ExpenseType != "" {
-		expense.ExpenseType = req.ExpenseType
-	}
-	expense.Title = req.Title
-	expense.DeptID = req.DeptID
-	expense.Description = req.Description
-	if req.Amount != "" {
-		amount, err := decimal.NewFromString(req.Amount)
-		if err != nil {
-			return errors.New("金额格式错误")
-		}
-		if !amount.IsPositive() {
-			return errors.New("报销总金额必须大于0")
-		}
-		expense.Amount = amount
-	}
-	if req.OccurDate != "" {
-		if t, err := time.ParseInLocation("2006-01-02", req.OccurDate, time.Local); err == nil {
-			expense.OccurDate = xtime.NewDateTime(t)
-		}
-	}
-
+	_, _, actor := datascope.GetScope(ctx)
 	return repository.Transaction(ctx, func(ctx context.Context) error {
-		if err := s.repo.Update(ctx, expense); err != nil {
+		row, err := s.repo.Lock(ctx, id)
+		if err != nil {
 			return err
 		}
-		// 重建明细行:先删后建
+		if row.ApplicantID != actor || actor == 0 || !oamodel.CanEditApproval(row.ApprovalStatus) {
+			return errors.New("仅申请人可编辑尚未送审或已退回的报销单")
+		}
+		if req.DeptID != nil && (row.DeptID == nil || *req.DeptID != *row.DeptID) {
+			return errors.New("不能修改报销单部门")
+		}
+		if req.Amount != "" {
+			row.Amount, err = decimal.NewFromString(req.Amount)
+			if err != nil {
+				return errors.New("金额格式错误")
+			}
+		}
+		items, err := checkedExpenseItems(row.Amount, req.Items)
+		if err != nil {
+			return err
+		}
+		if req.ExpenseType != "" {
+			row.ExpenseType = req.ExpenseType
+		}
+		row.Title = req.Title
+		row.Description = req.Description
+		if req.OccurDate != "" {
+			row.OccurDate, err = parseExpenseDate(req.OccurDate)
+			if err != nil {
+				return err
+			}
+		}
+		if err := s.repo.Update(ctx, row); err != nil {
+			return err
+		}
 		if err := s.itemRepo.DeleteByExpense(ctx, id); err != nil {
 			return err
 		}
-		items := make([]oamodel.OaExpenseItem, 0, len(req.Items))
-		for _, it := range req.Items {
-			amt, e := decimal.NewFromString(it.Amount)
-			if e != nil {
-				continue
-			}
-			item := oamodel.OaExpenseItem{
-				ExpenseID: id,
-				ItemType:  it.ItemType,
-				Amount:    amt,
-				InvoiceNo: it.InvoiceNo,
-				Remark:    it.Remark,
-			}
-			if it.OccurDate != "" {
-				if t, e := time.ParseInLocation("2006-01-02", it.OccurDate, time.Local); e == nil {
-					item.OccurDate = xtime.NewNullDateTimeFromTime(t)
-				}
-			}
-			items = append(items, item)
+		for i := range items {
+			items[i].ExpenseID = id
 		}
 		return s.itemRepo.BatchCreate(ctx, items)
 	})
 }
 
-// Delete 删除报销单(仅 NONE 状态)。
 func (s *ExpenseService) Delete(ctx context.Context, id uint) error {
-	expense, err := s.repo.GetByID(ctx, id)
-	if err != nil {
-		return repository.NotFoundOr(err, "报销单不存在")
-	}
-	if expense.ApprovalStatus != oamodel.ApprovalStatusNone {
-		return errors.New("仅未提交审批的报销单可删除")
-	}
+	_, _, actor := datascope.GetScope(ctx)
 	return repository.Transaction(ctx, func(ctx context.Context) error {
+		row, err := s.repo.Lock(ctx, id)
+		if err != nil {
+			return err
+		}
+		if actor == 0 || row.ApplicantID != actor || row.ApprovalStatus != oamodel.ApprovalStatusNone {
+			return errors.New("仅申请人可删除未提交的报销单")
+		}
 		if err := s.itemRepo.DeleteByExpense(ctx, id); err != nil {
 			return err
 		}
@@ -246,15 +295,120 @@ func (s *ExpenseService) Delete(ctx context.Context, id uint) error {
 	})
 }
 
-// MarkPaid 标记已打款。
-func (s *ExpenseService) MarkPaid(ctx context.Context, id uint) error {
-	expense, err := s.repo.GetByID(ctx, id)
+type ExpensePaymentRequest struct {
+	PaymentDate string `json:"payment_date" binding:"required"`
+	VoucherNo   string `json:"voucher_no" binding:"required"`
+}
+
+func (s *ExpenseService) MarkPaid(ctx context.Context, id, actor uint, req ExpensePaymentRequest) error {
+	cashier, err := IsOACashier(ctx, actor)
 	if err != nil {
-		return repository.NotFoundOr(err, "报销单不存在")
+		return err
 	}
-	if expense.ApprovalStatus != oamodel.ApprovalStatusApproved {
-		return errors.New("仅审批通过的报销单可标记打款")
+	if !cashier {
+		return errors.New("仅指定出纳可登记付款")
 	}
-	expense.PaymentStatus = oamodel.PaymentStatusPaid
-	return s.repo.Update(ctx, expense)
+	date, err := parseExpenseDate(req.PaymentDate)
+	voucher := strings.TrimSpace(req.VoucherNo)
+	if err != nil || date.IsZero() || voucher == "" || utf8.RuneCountInString(voucher) > 100 {
+		return errors.New("请填写付款日期和有效的记账凭证编号（最多100字）")
+	}
+	return repository.Transaction(ctx, func(ctx context.Context) error {
+		row, err := s.repo.Lock(ctx, id)
+		if err != nil {
+			return err
+		}
+		if row.ApprovalStatus != oamodel.ApprovalStatusApproved {
+			return errors.New("审批通过后才可登记付款")
+		}
+		db := repository.DBFrom(ctx)
+		if row.PaymentStatus == oamodel.PaymentStatusPaid {
+			var prev oamodel.OaExpensePayment
+			err := db.First(&prev, "expense_id = ?", id).Error
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return errors.New("历史报销单已打款")
+			}
+			if err != nil {
+				return err
+			}
+			if prev.CashierID == actor && prev.VoucherNo == voucher && prev.PaymentDate.Time().Format(time.DateOnly) == req.PaymentDate {
+				return nil
+			}
+			return errors.New("本单已登记付款，请核对原记录")
+		}
+		payment := oamodel.OaExpensePayment{ExpenseID: id, CashierID: actor, PaymentDate: date, VoucherNo: voucher, RecordedAt: xtime.Now()}
+		if err := db.Create(&payment).Error; err != nil {
+			return err
+		}
+		return db.Model(row).Update("payment_status", oamodel.PaymentStatusPaid).Error
+	})
+}
+
+// ValidateExpenseSubmission runs inside the approval engine's transaction.
+func ValidateExpenseSubmission(ctx context.Context, id, actor uint) error {
+	svc := NewExpenseService()
+	row, err := svc.repo.Lock(ctx, id)
+	if err != nil {
+		return err
+	}
+	if actor == 0 || row.ApplicantID != actor || !oamodel.CanEditApproval(row.ApprovalStatus) {
+		return errors.New("仅申请人可提交可编辑的报销单")
+	}
+	if strings.TrimSpace(row.Title) == "" || row.OccurDate.IsZero() {
+		return errors.New("报销标题和费用发生日期必填")
+	}
+	items, err := svc.itemRepo.ListByExpense(ctx, id)
+	if err != nil {
+		return err
+	}
+	attachments, err := repository.NewAttachmentRepo().ListByResource(ctx, "EXPENSE", id)
+	if err != nil {
+		return err
+	}
+	evidence := map[string]bool{}
+	for _, att := range attachments {
+		if att.Visibility == "private" && att.Size > 0 && att.ObjectKey != "" && att.UploaderID == actor {
+			evidence[att.Kind] = true
+		}
+	}
+	return validateExpenseSubmission(*row, items, evidence)
+}
+
+func validateExpenseSubmission(row oamodel.OaExpense, items []oamodel.OaExpenseItem, evidence map[string]bool) error {
+	switch row.ExpenseType {
+	case oamodel.ExpenseTypeOffice:
+		if !evidence["PURCHASE_APPROVAL"] || !evidence["SALES_LIST"] || !evidence["INVOICE"] {
+			return errors.New("办公用品须附采购申请、发票及货物销售清单")
+		}
+	case oamodel.ExpenseTypeCommunication:
+		if !evidence["INVOICE"] {
+			return errors.New("通讯费须附发票")
+		}
+	case oamodel.ExpenseTypeTransport:
+		if !evidence["VOUCHER"] && !evidence["INVOICE"] {
+			return errors.New("市内交通须附车票或发票")
+		}
+	default:
+		return errors.New("当前试点仅受理办公用品、通讯费、市内交通")
+	}
+	if len(items) == 0 {
+		return errors.New("请添加费用明细")
+	}
+	sum := decimal.Zero
+	for i, it := range items {
+		if !it.Amount.IsPositive() || !it.Amount.Equal(it.Amount.Truncate(2)) {
+			return fmt.Errorf("第%d行金额无效", i+1)
+		}
+		if strings.TrimSpace(it.ItemType) == "" {
+			return fmt.Errorf("请填写第%d行费用名称", i+1)
+		}
+		if row.ExpenseType != oamodel.ExpenseTypeTransport && strings.TrimSpace(it.InvoiceNo) == "" {
+			return fmt.Errorf("请填写第%d行的发票号码", i+1)
+		}
+		sum = sum.Add(it.Amount)
+	}
+	if !sum.Equal(row.Amount) {
+		return errors.New("报销总额必须等于费用明细合计")
+	}
+	return nil
 }

@@ -31,7 +31,7 @@ export default function TripPage() {
   }
 
   const columns: ProColumns<OaBusinessTrip>[] = [
-    pageIndexColumn(actionRef, { width: 60 }),
+    pageIndexColumn({ width: 60 }),
     { title: '单号', dataIndex: 'trip_no', width: 150 },
     { title: '标题', dataIndex: 'title', width: 180, ellipsis: true },
     { title: '目的地', dataIndex: 'destination', width: 120 },

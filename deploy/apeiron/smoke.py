@@ -3,6 +3,7 @@
 import json
 import os
 import secrets
+import sys
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -64,94 +65,65 @@ def login(username, password):
 def test_user(admin, label, role_id, toolsets):
     username = "pilot_" + label + "_" + secrets.token_hex(3)
     password = secrets.token_urlsafe(24)
-    api("/system/users", {"username": username, "password": password, "role_ids": [role_id]}, admin)
+    api("/system/users", {"username": username, "password": password, "role_ids": role_id if isinstance(role_id, list) else [role_id]}, admin)
     identity = login(username, password)
     key = api("/system/api-keys", {"name": "Apeiron local smoke", "toolsets": toolsets}, identity["access_token"])
     return identity, key["api_key"]
 
 
-def expense():
-    return {
-        "title": "交通费 · Apeiron 本地验收",
-        "expense_type": "TRANSPORT",
-        "occur_date": "2026-12-07",
-        "amount": "128.00",
-        "items": json.dumps([{"item_type": "TRANSPORT", "amount": "128.00", "occur_date": "2026-12-07"}]),
-    }
+def api_error(path, data, token, method=None):
+    try:
+        envelope = request("/prod-api" + path, data, token, method)
+    except urllib.error.HTTPError as err:
+        assert err.code in (400, 401, 403, 404, 409, 422), err.code
+        return
+    assert envelope["code"] != 0, path
+
+
+def configure(form_type, reviewer_ids):
+    flow = api("/approval/flows/by-type?form_type=" + form_type, token=admin)
+    template = api("/approval/office/template?form_type=" + form_type, token=admin)
+    for node, uid in zip(template["approvers"], reviewer_ids, strict=True):
+        node.update(approver_type="MEMBER", approver_list=json.dumps([uid] if uid else []))
+    api(f"/approval/flows/{flow['id']}/design", template, admin, "PUT")
+    api(f"/approval/flows/{flow['id']}/enable", {"enable": 1}, admin, "PUT")
+
+
+def decide(action, instance_id, identity, key):
+    tasks = call("approval_todo_list", {"page_size": 100}, key)["list"]
+    task = next(t for t in tasks if t["instance_id"] == instance_id)
+    assert task["approver_id"] == identity["user_id"]
+    call(action, {"task_id": task["id"], "comment": "本地验收"}, key)
+
+
+def approve(instance_id, identity, key):
+    decide("approval_approve", instance_id, identity, key)
+
+
+def reject(instance_id, identity, key):
+    decide("approval_reject", instance_id, identity, key)
 
 
 def main():
+    global admin, applicant, applicant_key, reviewer, reviewer_key, cashier, cashier_key, manager, manager_key
+    import smoke_expense, smoke_payment, smoke_seal
+
     assert request("/healthz")["data"]["status"] == "ok"
-    try:
-        rpc("tools/list", {}, None)
-    except urllib.error.HTTPError as error:
-        assert error.code == 401
-    else:
-        raise AssertionError("MCP required no authentication")
-    print("健康检查通过，匿名 MCP 被拒绝")
-
     admin = login("admin", os.environ["QZT_ADMIN_PASSWORD"])["access_token"]
-    roles = api("/system/roles?page=1&page_size=100", token=admin)
-    role_rows = roles if isinstance(roles, list) else roles["list"]
-    employee_role = next(role["id"] for role in role_rows if role["code"] == "employee")
-    applicant, applicant_key = test_user(admin, "applicant", employee_role, ["oa", "approval"])
-    approver, approver_key = test_user(admin, "approver", employee_role, ["oa", "approval"])
-    _, read_scope_key = test_user(admin, "scoped", employee_role, ["approval"])
-
-    flow = api("/approval/flows/by-type?form_type=EXPENSE", token=admin)
-    api(
-        f"/approval/flows/{flow['id']}/design",
-        {
-            "nodes": [
-                {"number": "start", "name": "提交", "node_type": "START", "execute_timing": "CREATE"},
-                {"number": "manager", "name": "审批", "node_type": "APPROVER", "execute_timing": "CREATE"},
-                {"number": "end", "name": "结束", "node_type": "END", "execute_timing": "CREATE"},
-            ],
-            "approvers": [{
-                "node_number": "manager",
-                "approver_type": "MEMBER",
-                "approver_list": json.dumps([approver["user_id"]]),
-                "multi_approver_mode": "ALL",
-            }],
-            "links": [
-                {"from_node_number": "start", "to_node_number": "manager"},
-                {"from_node_number": "manager", "to_node_number": "end"},
-            ],
-        },
-        admin,
-        "PUT",
-    )
-    api(f"/approval/flows/{flow['id']}/enable", {"enable": 1}, admin, "PUT")
-
-    all_tools = rpc("tools/list", {}, applicant_key)["result"]["tools"]
-    assert {tool["name"] for tool in all_tools} == {
-        "oa_expense_create", "oa_expense_submit", "approval_todo_list", "approval_approve", "approval_reject",
-    }
-    call("oa_expense_create", expense(), read_scope_key, expect_error=True)
-    call("oa_expense_create", {**expense(), "applicant_id": approver["user_id"]}, applicant_key, expect_error=True)
-    print("MCP 仅列出五项试点工具，密钥范围与冒用申请人检查通过")
-
-    draft = call("oa_expense_create", expense(), applicant_key)
-    assert draft["applicant_id"] == applicant["user_id"]
-    call("oa_expense_submit", {"expense_id": draft["id"]}, approver_key, expect_error=True)
-    instance = call("oa_expense_submit", {"expense_id": draft["id"]}, applicant_key)
-    call("oa_expense_submit", {"expense_id": draft["id"]}, applicant_key, expect_error=True)
-    todos = call("approval_todo_list", {}, approver_key)["list"]
-    row = next(todo for todo in todos if todo["instance_id"] == instance["id"])
-    action = {"task_id": row["id"], "comment": "试点确认"}
-    call("approval_approve", action, applicant_key, expect_error=True)
-    call("approval_approve", action, approver_key)
-
-    updated = api(f"/oa/expenses/{draft['id']}", token=applicant["access_token"])
-    assert updated["expense"]["approval_status"] == "APPROVED", updated
-    rejected = call("oa_expense_create", expense(), applicant_key)
-    rejected_instance = call("oa_expense_submit", {"expense_id": rejected["id"]}, applicant_key)
-    todos = call("approval_todo_list", {}, approver_key)["list"]
-    row = next(todo for todo in todos if todo["instance_id"] == rejected_instance["id"])
-    call("approval_reject", {"task_id": row["id"], "comment": "试点驳回"}, approver_key)
-    updated = api(f"/oa/expenses/{rejected['id']}", token=applicant["access_token"])
-    assert updated["expense"]["approval_status"] == "UNAPPROVED", updated
-    print("报销建单、本人提交、审批人待办、越权拒绝、通过和驳回后回写均验证通过")
+    rows = api("/system/roles?page=1&page_size=100", token=admin)
+    roles = {r["code"]: r["id"] for r in (rows if isinstance(rows, list) else rows["list"])}
+    scopes = ["oa", "approval"]
+    applicant, applicant_key = test_user(admin, "applicant", roles["employee"], scopes)
+    reviewer, reviewer_key = test_user(admin, "reviewer", roles["employee"], scopes)
+    manager, manager_key = test_user(admin, "manager", roles["employee"], scopes)
+    cashier, cashier_key = test_user(admin, "cashier", [roles["employee"], roles["oa_cashier"]], scopes)
+    _, approval_only = test_user(admin, "scope", roles["employee"], ["approval"])
+    call("oa_payment_save", {"purpose": "scope check"}, approval_only, expect_error=True)
+    configure("EXPENSE", [reviewer["user_id"], 0, reviewer["user_id"], manager["user_id"]])
+    call("oa_workflow_preview", {"form_type":"EXPENSE"}, applicant_key, expect_error=True)
+    for suite in (smoke_expense, smoke_payment, smoke_seal):
+        suite.run(sys.modules[__name__])
+        print(suite.__name__ + " passed", flush=True)
 
 
 if __name__ == "__main__":

@@ -9,7 +9,7 @@ export default function LoginLogPage() {
   const actionRef = useRef<ActionType>(null)
 
   const columns: ProColumns<SysLoginLog>[] = [
-    pageIndexColumn(actionRef),
+    pageIndexColumn(),
     { title: '用户名', dataIndex: 'username', width: 140 },
     { title: '动作', dataIndex: 'action', width: 120, search: false },
     {

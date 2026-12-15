@@ -47,7 +47,7 @@ export default function UserEditModal({ open, editing, deptTree, prefillDept, on
           username: editing.username,
           nickname: editing.nickname,
           dept_id: editing.dept_id ?? undefined,
-          leader_id: (editing as any).leader_id ?? undefined,
+          leader_id: editing.leader_id ?? undefined,
           password: undefined,
           email: editing.email,
           phone: editing.phone,
@@ -75,6 +75,8 @@ export default function UserEditModal({ open, editing, deptTree, prefillDept, on
     if (editing) {
       await updateUser(editing.id, {
         ...payload,
+        dept_id: payload.dept_id === (editing.dept_id ?? null) ? undefined : payload.dept_id,
+        leader_id: payload.leader_id === (editing.leader_id ?? null) ? undefined : payload.leader_id,
         password: values.password || undefined,
       })
       message.success('用户已更新')

@@ -80,7 +80,7 @@ export default function AiModelPage() {
   }
 
   const columns: ProColumns<AiModel>[] = [
-    pageIndexColumn<AiModel>(actionRef, { width: 70 }),
+    pageIndexColumn<AiModel>({ width: 70 }),
     { title: '名称', dataIndex: 'name', width: 160, ellipsis: true },
     {
       title: '端点',
@@ -110,7 +110,7 @@ export default function AiModelPage() {
       title: '默认',
       dataIndex: 'is_default',
       width: 80,
-      render: (_, r) => (!!r.is_default ? <Tag color="green">默认</Tag> : '-'),
+      render: (_, r) => (r.is_default ? <Tag color="green">默认</Tag> : '-'),
     },
     {
       title: '启用',

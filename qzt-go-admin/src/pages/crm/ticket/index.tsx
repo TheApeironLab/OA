@@ -26,7 +26,7 @@ export default function TicketPage() {
   }
 
   const columns: ProColumns<CrmTicket>[] = [
-    pageIndexColumn(actionRef, { width: 60 }),
+    pageIndexColumn({ width: 60 }),
     {
       title: '工单号', dataIndex: 'ticket_no', width: 140,
       render: (_, r) => <Button type="link" size="small" style={{ padding: 0 }} onClick={() => openDetail(r.id)}>{r.ticket_no}</Button>,

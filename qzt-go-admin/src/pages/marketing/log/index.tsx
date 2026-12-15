@@ -44,7 +44,7 @@ export default function MarketingLogPage() {
   }
 
   const columns: ProColumns<MarketingLeadLog>[] = [
-    pageIndexColumn(actionRef, { title: '序号' }),
+    pageIndexColumn({ title: '序号' }),
     {
       title: '关键词',
       dataIndex: 'keyword',

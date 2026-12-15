@@ -1,7 +1,9 @@
 package handler
 
 import (
+	"qzt-go-server/internal/app"
 	"strconv"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -163,9 +165,64 @@ func (h *ExpenseHandler) MarkPaid(c *gin.Context) {
 		response.Fail(c, errcode.ErrParam, "参数错误")
 		return
 	}
-	if err := h.svc.MarkPaid(c.Request.Context(), uint(id)); err != nil {
+	var req service.ExpensePaymentRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Fail(c, errcode.ErrParam, "付款日期和记账凭证编号必填")
+		return
+	}
+	if err := h.svc.MarkPaid(c.Request.Context(), uint(id), middleware.GetUserID(c), req); err != nil {
 		response.Fail(c, errcode.ErrServer, err.Error())
 		return
 	}
 	response.OK(c, nil)
+}
+
+func (h *ExpenseHandler) Submission(c *gin.Context) {
+	expenseID, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	instanceID, instanceErr := strconv.ParseUint(c.Param("instance"), 10, 64)
+	if err != nil || instanceErr != nil || expenseID == 0 || instanceID == 0 {
+		response.Fail(c, errcode.ErrParam, "报销单和审批版本必填")
+		return
+	}
+	snapshot, err := service.ExpenseSubmissionForUser(c.Request.Context(), uint(expenseID), uint(instanceID), middleware.GetUserID(c))
+	if err != nil {
+		response.Fail(c, errcode.ErrNotFound, err.Error())
+		return
+	}
+	response.OK(c, snapshot)
+}
+
+// SignSubmissionEvidence authorizes the exact archived version and attachment, even
+// after a later revision removed that attachment from the editable draft.
+func (h *ExpenseHandler) SignSubmissionEvidence(c *gin.Context) {
+	expenseID, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	instanceID, instErr := strconv.ParseUint(c.Param("instance"), 10, 64)
+	attachmentID, attErr := strconv.ParseUint(c.Param("attachment"), 10, 64)
+	if err != nil || instErr != nil || attErr != nil || expenseID == 0 || instanceID == 0 || attachmentID == 0 {
+		response.Fail(c, errcode.ErrParam, "无效的审批版本或凭证编号")
+		return
+	}
+	snapshot, err := service.ExpenseSubmissionForUser(c.Request.Context(), uint(expenseID), uint(instanceID), middleware.GetUserID(c))
+	if err != nil {
+		response.Fail(c, errcode.ErrForbidden, err.Error())
+		return
+	}
+	for _, f := range snapshot.Evidence {
+		if f.ID != uint(attachmentID) || f.BizType != "EXPENSE" || f.ResourceID != uint(expenseID) || f.Visibility != "private" || f.ObjectKey == "" {
+			continue
+		}
+		storage := app.GetUploader()
+		if storage == nil {
+			response.Fail(c, errcode.ErrServer, "私有文件存储尚未就绪")
+			return
+		}
+		signed, err := storage.SignURL(f.ObjectKey, 10*time.Minute)
+		if err != nil {
+			response.Fail(c, errcode.ErrServer, "无法生成凭证下载链接")
+			return
+		}
+		response.OK(c, gin.H{"url": signed})
+		return
+	}
+	response.Fail(c, errcode.ErrNotFound, "该凭证不属于本次审批")
 }

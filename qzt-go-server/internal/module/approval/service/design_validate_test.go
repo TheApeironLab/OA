@@ -204,3 +204,37 @@ func TestValidateDesignGraph_StructureRules(t *testing.T) {
 		t.Fatal("坏 JSON 条件配置未被拒绝")
 	}
 }
+
+func TestOrderExpenseNodes(t *testing.T) {
+	// 设计器将新插入的中间节点追加在数组末尾。
+	req := mkReq([]NodeDesign{
+		{Number: "s", NodeType: nodeTypeStart},
+		{Number: "a", NodeType: nodeTypeApprover, Name: "项目复核"},
+		{Number: "c", NodeType: nodeTypeApprover, Name: "终审"},
+		{Number: "e", NodeType: nodeTypeEnd},
+		{Number: "b", NodeType: nodeTypeApprover, Name: "费用审核"},
+	}, nil, []LinkDesign{
+		{FromNodeNumber: "s", ToNodeNumber: "a"},
+		{FromNodeNumber: "c", ToNodeNumber: "e"},
+		{FromNodeNumber: "a", ToNodeNumber: "b"},
+		{FromNodeNumber: "b", ToNodeNumber: "c"},
+	})
+	if err := orderExpenseNodes(req); err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []int{1, 2, 4, 5, 3} {
+		if req.Nodes[i].Sort != want {
+			t.Fatalf("节点 %s 顺序应为 %d", req.Nodes[i].Number, want)
+		}
+	}
+	for _, target := range []string{"a", "e", ""} {
+		req.Links[2].ToNodeNumber = target
+		if err := orderExpenseNodes(req); err == nil {
+			t.Fatalf("不应允许 a 连到 %q", target)
+		}
+	}
+	empty := mkReq([]NodeDesign{req.Nodes[0], req.Nodes[3]}, nil, []LinkDesign{{FromNodeNumber: "s", ToNodeNumber: "e"}})
+	if err := orderExpenseNodes(empty); err == nil {
+		t.Fatal("不应允许没有审批人的报销路径")
+	}
+}

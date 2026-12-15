@@ -166,7 +166,7 @@ func (s *AuthService) Refresh(ctx context.Context, req *RefreshRequest) (*LoginR
 			_ = cache.BlacklistToken(req.RefreshToken, ttl)
 		}
 	}
-	user, err := s.userRepo.GetByID(ctx, uint(claims.UserId))
+	user, err := s.userRepo.GetForAuthentication(ctx, uint(claims.UserId))
 	if err != nil {
 		return nil, errors.New("用户不存在")
 	}

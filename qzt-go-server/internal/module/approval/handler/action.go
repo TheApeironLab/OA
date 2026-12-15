@@ -207,3 +207,31 @@ func (h *ActionHandler) Revoke(c *gin.Context) {
 	}
 	response.OK(c, nil)
 }
+
+func (h *ActionHandler) OfficePreview(c *gin.Context) {
+	steps, err := h.svc.OfficePreview(c.Request.Context(), c.Query("form_type"), middleware.GetUserID(c))
+	if err != nil {
+		response.Fail(c, errcode.ErrParam, err.Error())
+		return
+	}
+	response.OK(c, steps)
+}
+
+func (h *ActionHandler) OfficeTemplate(c *gin.Context) {
+	d, err := service.OfficeTemplate(c.Query("form_type"))
+	if err != nil {
+		response.Fail(c, errcode.ErrParam, err.Error())
+		return
+	}
+	response.OK(c, d)
+}
+
+func CheckOfficeInstance(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil || service.CheckOfficeInstanceAccess(c.Request.Context(), uint(id), middleware.GetUserID(c)) != nil {
+		response.Fail(c, errcode.ErrForbidden, "无权查看该审批实例")
+		c.Abort()
+		return
+	}
+	c.Next()
+}

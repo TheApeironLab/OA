@@ -62,6 +62,7 @@ export interface SysUser {
   nickname: string
   /** 部门ID(关联hrm_department) */
   dept_id: number | null
+  leader_id?: number | null
   avatar: string
   email: string
   phone: string
@@ -259,6 +260,7 @@ export interface CreateUserRequest {
   nickname: string
   password: string
   dept_id?: number | null
+  leader_id?: number | null
   email?: string
   phone?: string
   status: number
@@ -268,6 +270,7 @@ export interface CreateUserRequest {
 export interface UpdateUserRequest {
   nickname?: string
   dept_id?: number | null
+  leader_id?: number | null
   password?: string
   avatar?: string
   email?: string

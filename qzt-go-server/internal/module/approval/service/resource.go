@@ -10,6 +10,8 @@ import (
 	"time"
 
 	apprmodel "qzt-go-server/internal/model/approval"
+	oasvc "qzt-go-server/internal/module/oa/service"
+	"qzt-go-server/internal/pkg/datascope"
 	apprrepo "qzt-go-server/internal/repository/approval"
 )
 
@@ -309,6 +311,35 @@ func (s *TodoService) GetResourceSummary(ctx context.Context, instanceID uint) (
 		Fields:        []SummaryField{},
 	}
 
+	// Historical office instances describe only their submitted version.
+	if strictOfficeInstance(ctx, instance) {
+		_, _, uid := datascope.GetScope(ctx)
+		switch instance.Type {
+		case apprmodel.FormTypeExpense:
+			snap, err := oasvc.ExpenseSubmissionForUser(ctx, instance.ResourceID, instanceID, uid)
+			if err != nil {
+				return summary, nil
+			}
+			summary.Title = snap.Expense.Title
+			summary.Fields = []SummaryField{{Label: "报销金额", Value: snap.Expense.Amount.String()}, {Label: "凭证数", Value: strconv.Itoa(len(snap.Evidence))}}
+		case apprmodel.FormTypeSeal:
+			snap, err := oasvc.NewSealApplicationService().Submission(ctx, instance.ResourceID, instanceID, uid)
+			if err != nil {
+				return summary, nil
+			}
+			summary.Title = snap.FileName
+			summary.Fields = []SummaryField{{Label: "定稿版本", Value: fmt.Sprint(snap.Version)}, {Label: "用印份数", Value: fmt.Sprint(snap.Copies)}}
+		default:
+			snap, err := oasvc.GetPaymentSubmission(ctx, instance.ResourceID, instanceID, uid)
+			if err != nil {
+				return summary, nil
+			}
+			summary.Title = snap.Terms.Purpose
+			summary.Fields = []SummaryField{{Label: "收款单位", Value: snap.Terms.Beneficiary}, {Label: "金额", Value: snap.Terms.Amount}}
+		}
+		summary.Found = true
+		return summary, nil
+	}
 	// 标题复用列表 enrichment 的取数逻辑
 	single := []apprmodel.ApprovalInstance{*instance}
 	titleMap := fetchResourceTitles(ctx, single)

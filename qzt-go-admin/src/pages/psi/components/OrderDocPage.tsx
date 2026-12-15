@@ -358,7 +358,7 @@ export default function OrderDocPage<T extends OrderDocRecord>({
   }
 
   const columns: ProColumns<T>[] = [
-    pageIndexColumn(actionRef),
+    pageIndexColumn(),
     {
       title: '单号',
       dataIndex: 'order_no',

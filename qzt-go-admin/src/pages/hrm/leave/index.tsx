@@ -4,7 +4,7 @@ import { PlusOutlined } from '@ant-design/icons'
 import { ProTable, type ActionType, type ProColumns } from '@ant-design/pro-components'
 import Auth from '../../../components/Auth'
 import DictSelect, { DictTag } from '../../../components/DictSelect'
-import { approveLeave, listLeaves, submitLeaveApproval } from '../../../services/hrm'
+import { listLeaves, submitLeaveApproval } from '../../../services/hrm'
 import { LEAVE_APPROVAL_STATUS, type HrmLeave } from '../../../types/hrm'
 import LeaveEditModal from './EditModal'
 import ApprovalFlowSetup from '../../../components/ApprovalFlowSetup'
@@ -21,14 +21,8 @@ export default function LeavePage() {
     actionRef.current?.reload()
   }
 
-  const handleQuickApprove = async (record: HrmLeave) => {
-    await approveLeave(record.id, true, '快速通过')
-    message.success('已通过')
-    actionRef.current?.reload()
-  }
-
   const columns: ProColumns<HrmLeave>[] = [
-    pageIndexColumn(actionRef, { width: 60 }),
+    pageIndexColumn({ width: 60 }),
     { title: '单号', dataIndex: 'leave_no', width: 150 },
     {
       title: '请假类型',
@@ -58,7 +52,7 @@ export default function LeavePage() {
       fixed: 'right',
       render: (_, record) => (
         <Space>
-          {record.approval_status === 'NONE' && (
+          {['NONE', 'UNAPPROVED', 'REVOKED'].includes(record.approval_status) && (
             <Popconfirm
               title="提交审批?"
               okText="提交"
@@ -69,11 +63,6 @@ export default function LeavePage() {
                 提交审批
               </Button>
             </Popconfirm>
-          )}
-          {record.approval_status === 'NONE' && (
-            <Button type="link" size="small" onClick={() => handleQuickApprove(record)}>
-              快速通过
-            </Button>
           )}
         </Space>
       ),

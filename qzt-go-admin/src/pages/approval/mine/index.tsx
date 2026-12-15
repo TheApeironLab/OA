@@ -25,7 +25,7 @@ export default function ApprovalMinePage() {
   }
 
   const columns: ProColumns<ApprovalInstance>[] = [
-    pageIndexColumn(actionRef),
+    pageIndexColumn(),
     {
       title: '类型',
       dataIndex: 'form_type_label',

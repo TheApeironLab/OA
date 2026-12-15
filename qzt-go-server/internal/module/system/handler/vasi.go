@@ -189,7 +189,7 @@ func (a *VasiAuth) callback(c *gin.Context) {
 	if displayName == "" {
 		displayName = claims.Username
 	}
-	user, err := service.ResolveVasiUser(ctx, id.Issuer, id.Subject, displayName)
+	user, err := service.ResolveVasiLogin(ctx, id.Issuer, id.Subject, displayName)
 	if err != nil {
 		status := "error"
 		if errors.Is(err, service.ErrVasiAccountUnavailable) {

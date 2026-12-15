@@ -138,7 +138,7 @@ export default function WorkflowDefinitionPage() {
         config: cfg,
       },
     }
-    let newEdge: WFEdge = { id: `e_${src.id}_${num}`, source: src.id, target: num }
+    const newEdge: WFEdge = { id: `e_${src.id}_${num}`, source: src.id, target: num }
     // 从 CONDITION 出发:已有分支边数 < 分支数 → 分支边(when=序号),否则兜底(when='')
     if (src.data.nodeType === 'CONDITION') {
       const cfg2 = src.data.config as { branches?: unknown[] }

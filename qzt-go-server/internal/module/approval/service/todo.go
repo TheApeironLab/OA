@@ -25,7 +25,7 @@ var formTypeLabel = map[string]string{
 	"SALES_ORDER":     "销售单",
 	"PURCHASE_RETURN": "采购退货",
 	"SALES_RETURN":    "销售退货",
-	"EXPENSE":         "报销单",
+	"EXPENSE":         "报销单", "PAYMENT": "请款单", "PAYMENT_RETRY": "退回重付单",
 	"LEAVE":           "请假单",
 	"TRIP":            "出差申请",
 	"LOAN":            "借款单",
@@ -37,15 +37,15 @@ var formTypeLabel = map[string]string{
 
 // resourceTitleColumn 每种业务表的标题列(服务端常量,可为列名或 SQL 表达式)。
 var resourceTitleColumn = map[string]string{
-	"crm_contract":           "name",
-	"crm_quotation":          "title",
-	"crm_order":              "order_no",
-	"fin_invoice":            "invoice_no",
-	"psi_purchase_order":     "order_no",
-	"psi_sales_order":        "order_no",
-	"psi_purchase_return":    "return_no",
-	"psi_sales_return":       "return_no",
-	"oa_expense":             "title",
+	"crm_contract":        "name",
+	"crm_quotation":       "title",
+	"crm_order":           "order_no",
+	"fin_invoice":         "invoice_no",
+	"psi_purchase_order":  "order_no",
+	"psi_sales_order":     "order_no",
+	"psi_purchase_return": "return_no",
+	"psi_sales_return":    "return_no",
+	"oa_expense":          "title", "oa_payment_request": "request_no",
 	"hrm_leave":              "CONCAT_WS(' ', NULLIF(reason, ''), NULLIF(leave_no, ''))",
 	"oa_business_trip":       "title",
 	"oa_loan":                "title",
@@ -266,6 +266,12 @@ type detailTask struct {
 	AddSignByName string `json:"add_sign_by_name,omitempty"`
 }
 
+type detailRecord struct {
+	apprmodel.ApprovalRecord
+	NodeName     string `json:"node_name,omitempty"`
+	ApproverName string `json:"approver_name,omitempty"`
+}
+
 // ReturnableNode 可退回节点(已完成审批节点,供退回下拉)。
 type ReturnableNode struct {
 	ID   uint   `json:"id"`
@@ -274,11 +280,13 @@ type ReturnableNode struct {
 
 // GetDetail 审批详情(实例 + 任务列表 + 审批记录 + 加签信息 + 可退回节点)。
 type InstanceDetail struct {
+	OfficeSnapshot bool `json:"office_snapshot"`
 	apprmodel.ApprovalInstance
-	ResourceTitle string                     `json:"resource_title"`
-	FormTypeLabel string                     `json:"form_type_label"`
-	Tasks         []detailTask               `json:"tasks"`
-	Records       []apprmodel.ApprovalRecord `json:"records"`
+	ResourceTitle string         `json:"resource_title"`
+	FormTypeLabel string         `json:"form_type_label"`
+	Tasks         []detailTask   `json:"tasks"`
+	SubmitterName string         `json:"submitter_name"`
+	Records       []detailRecord `json:"records"`
 	// 可退回节点列表:已完成(已到访)审批节点 id+名称,排除当前节点(向后兼容:仅新增字段)
 	ReturnableNodes []ReturnableNode `json:"returnable_nodes"`
 }
@@ -289,6 +297,8 @@ func (s *TodoService) GetDetail(ctx context.Context, instanceID uint) (*Instance
 		return nil, err
 	}
 	detail := &InstanceDetail{
+		OfficeSnapshot:   strictOfficeInstance(ctx, instance),
+		SubmitterName:    userDisplayName(ctx, s.userRepo, instance.SubmitterID),
 		ApprovalInstance: *instance,
 		FormTypeLabel:    formTypeLabel[instance.Type],
 	}
@@ -302,10 +312,22 @@ func (s *TodoService) GetDetail(ctx context.Context, instanceID uint) (*Instance
 	tasks, _ := s.taskRepo.ListByInstance(ctx, instanceID)
 	detail.Tasks = s.enrichTasksWithAddSign(ctx, tasks)
 
-	records, _ := s.recordRepo.ListByInstance(ctx, instanceID)
-	detail.Records = records
+	// 已办任务的 node_round 会被重置为 -1，按记录的任务 ID 关联。
+	// 转办、委托和加减签会改变任务归属，操作人沿用原审计意见。
+	err = repository.DBFrom(ctx).Model(&apprmodel.ApprovalRecord{}).
+		Select("approval_record.*, n.name AS node_name, COALESCE(NULLIF(u.nickname, ''), u.username) AS approver_name").
+		Joins("LEFT JOIN approval_node n ON n.id = approval_record.node_id AND n.flow_version_id = ?", instance.FlowVersionID).
+		Joins("LEFT JOIN approval_task t ON t.id = approval_record.task_id AND t.instance_id = approval_record.instance_id AND approval_record.result IN ?", []string{
+			apprmodel.ActionApprove, apprmodel.ActionReject, apprmodel.ActionReturnBack,
+		}).
+		Joins("LEFT JOIN sys_user u ON u.id = t.approver_id").
+		Where("approval_record.instance_id = ?", instanceID).
+		Order("approval_record.id ASC").Find(&detail.Records).Error
+	if err != nil {
+		return nil, err
+	}
 
-	detail.ReturnableNodes = s.returnableNodes(ctx, instance, detail.Tasks, records)
+	detail.ReturnableNodes = s.returnableNodes(ctx, instance, detail.Tasks, detail.Records)
 	return detail, nil
 }
 
@@ -341,7 +363,7 @@ func (s *TodoService) enrichTasksWithAddSign(ctx context.Context, tasks []apprmo
 // returnableNodes 当前实例的可退回节点:当前节点**前序**(sort 更小)且已完成(已到访)的审批节点,
 // 排除当前节点。仅限前序:与 validateReturnTarget 的 D2 修复同口径——此前退回链产生的「后序已访
 // 节点」不进可退回列表,否则当前审批人可跳过自己的重审把流程弹回下游(R63 实例 252 复现)。
-func (s *TodoService) returnableNodes(ctx context.Context, instance *apprmodel.ApprovalInstance, tasks []detailTask, records []apprmodel.ApprovalRecord) []ReturnableNode {
+func (s *TodoService) returnableNodes(ctx context.Context, instance *apprmodel.ApprovalInstance, tasks []detailTask, records []detailRecord) []ReturnableNode {
 	visited := make(map[uint]bool)
 	for _, t := range tasks {
 		if t.NodeID > 0 {

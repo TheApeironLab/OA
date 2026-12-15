@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	oamodel "qzt-go-server/internal/model/oa"
 	"qzt-go-server/internal/repository"
@@ -34,9 +35,9 @@ type ExpenseRepo struct {
 func NewExpenseRepo() *ExpenseRepo { return &ExpenseRepo{} }
 
 // PageList 分页查询(支持单号/标题模糊 + 申请人/类型/审批状态/打款状态过滤)。
-func (r *ExpenseRepo) PageList(ctx context.Context, page, pageSize int, applicantID uint, expenseNo, title, expenseType, approvalStatus string, paymentStatus int8) ([]oamodel.OaExpense, int64, error) {
+func (r *ExpenseRepo) PageList(ctx context.Context, page, pageSize int, applicantID uint, expenseNo, title, expenseType, approvalStatus string, paymentStatus int8, viewerID uint, cashier bool) ([]oamodel.OaExpense, int64, error) {
 	var list []oamodel.OaExpense
-	q := repoDB(ctx).Model(&oamodel.OaExpense{})
+	q := visibleExpenses(ctx, viewerID, cashier)
 	if expenseNo != "" {
 		q = q.Where("expense_no LIKE ?", "%"+expenseNo+"%")
 	}
@@ -64,7 +65,7 @@ func (r *ExpenseRepo) PageList(ctx context.Context, page, pageSize int, applican
 }
 
 func (r *ExpenseRepo) Update(ctx context.Context, m *oamodel.OaExpense) error {
-	return r.BaseRepo.Update(ctx, m, "Title", "ApplicantID", "DeptID", "ExpenseType", "Amount", "OccurDate", "Description", "ApprovalStatus", "PaymentStatus")
+	return r.BaseRepo.Update(ctx, m, "Title", "DeptID", "ExpenseType", "Amount", "OccurDate", "Description")
 }
 
 // ── 明细行 ──
@@ -90,4 +91,33 @@ func (r *ExpenseItemRepo) BatchCreate(ctx context.Context, items []oamodel.OaExp
 		return nil
 	}
 	return repoDB(ctx).Create(&items).Error
+}
+
+func visibleExpenses(ctx context.Context, viewerID uint, cashier bool) *gorm.DB {
+	q := repoDB(ctx).Model(&oamodel.OaExpense{})
+	if viewerID == 0 {
+		return q.Where("1=0")
+	}
+	assigned := repoDB(ctx).Table("approval_instance ai").Select("ai.resource_id").
+		Joins("JOIN approval_task t ON t.instance_id = ai.id AND t.deleted_at IS NULL").
+		Where("ai.type = 'EXPENSE' AND ai.deleted_at IS NULL AND t.approver_id = ?", viewerID).
+		Where("((ai.approval_status = ? AND oa_expense.approval_status = ?) OR (ai.approval_status = ? AND oa_expense.approval_status = ?))", "APPROVING", "APPROVING", "APPROVED", "APPROVED").
+		Where("ai.id = (SELECT MAX(latest.id) FROM approval_instance latest WHERE latest.type = ai.type AND latest.resource_id = ai.resource_id AND latest.deleted_at IS NULL)")
+	visible := repoDB(ctx).Where("applicant_id = ? OR id IN (?)", viewerID, assigned)
+	if cashier {
+		visible = visible.Or("approval_status = ?", oamodel.ApprovalStatusApproved)
+	}
+	return q.Where(visible)
+}
+
+func (r *ExpenseRepo) CanView(ctx context.Context, id, viewerID uint, cashier bool) (bool, error) {
+	var n int64
+	err := visibleExpenses(ctx, viewerID, cashier).Where("id = ?", id).Count(&n).Error
+	return n != 0, err
+}
+
+func (r *ExpenseRepo) Lock(ctx context.Context, id uint) (*oamodel.OaExpense, error) {
+	var row oamodel.OaExpense
+	err := repoDB(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).First(&row, id).Error
+	return &row, repository.NotFoundOr(err, "报销单不存在")
 }

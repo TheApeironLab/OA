@@ -16,9 +16,34 @@ import (
 
 var ErrVasiAccountUnavailable = errors.New("OA 账号不可用")
 
-func ResolveVasiUser(ctx context.Context, issuer, subject, displayName string) (*model.SysUser, error) {
+func vasiExternalID(issuer, subject string) string {
 	identity := sha256.Sum256([]byte(issuer + "\x00" + subject))
-	externalID := hex.EncodeToString(identity[:])
+	return hex.EncodeToString(identity[:])
+}
+
+func ResolveVasiLogin(ctx context.Context, issuer, subject, displayName string) (*model.SysUser, error) {
+	if !repository.VasiDirectoryEnabled() {
+		return ResolveVasiUser(ctx, issuer, subject, displayName)
+	}
+	user, err := repository.NewUserRepo().GetVasiIdentity(ctx, vasiExternalID(issuer, subject))
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, ErrVasiAccountUnavailable
+	}
+	if err != nil {
+		return nil, err
+	}
+	ok, err := repository.VasiMemberAllowed(ctx, user)
+	if err != nil {
+		return nil, err
+	}
+	if !ok || user.ID == RootAccountID {
+		return nil, ErrVasiAccountUnavailable
+	}
+	return user, nil
+}
+
+func ResolveVasiUser(ctx context.Context, issuer, subject, displayName string) (*model.SysUser, error) {
+	externalID := vasiExternalID(issuer, subject)
 	repo := repository.NewUserRepo()
 	user, err := repo.GetVasiIdentity(ctx, externalID)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -40,7 +65,7 @@ func ResolveVasiUser(ctx context.Context, issuer, subject, displayName string) (
 				return err
 			}
 			if role.Status != 1 {
-				return ErrVasiAccountUnavailable
+				return errors.New("员工角色已停用")
 			}
 			if err := repo.Create(ctx, user); err != nil {
 				return err
@@ -62,7 +87,7 @@ func ResolveVasiUser(ctx context.Context, issuer, subject, displayName string) (
 }
 
 func IssueVasiSession(ctx context.Context, userID uint) (*LoginResponse, error) {
-	user, err := repository.NewUserRepo().GetByID(ctx, userID)
+	user, err := repository.NewUserRepo().GetForAuthentication(ctx, userID)
 	if err != nil {
 		return nil, err
 	}

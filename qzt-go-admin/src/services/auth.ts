@@ -32,7 +32,10 @@ export const vasiLoginUrl = '/prod-api/system/auth/vasi/start'
 
 export async function isVasiLoginEnabled(): Promise<boolean> {
   const res = await rawRequest.get<ApiResponse<{ enabled: boolean }>>('/system/auth/vasi/config')
-  return res.data.data?.enabled === true
+  if (res.data.code !== 0 || typeof res.data.data?.enabled !== 'boolean') {
+    throw new Error('无法读取统一登录配置')
+  }
+  return res.data.data.enabled
 }
 
 export async function exchangeVasiLogin(flow: string): Promise<void> {

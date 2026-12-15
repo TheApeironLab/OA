@@ -156,7 +156,7 @@ export default function InvoicePage() {
   }
 
   const columns: ProColumns<FinInvoice>[] = [
-    pageIndexColumn(actionRef),
+    pageIndexColumn(),
     { title: '发票号', dataIndex: 'invoice_no', width: 170, search: false },
     {
       title: '方向',

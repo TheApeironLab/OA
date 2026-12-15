@@ -2,11 +2,15 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+
 	"qzt-go-server/internal/model"
+	hrm "qzt-go-server/internal/model/hrm"
 	"qzt-go-server/internal/pkg/cache"
 	"qzt-go-server/internal/repository"
 	"qzt-go-server/pkg/xcryption"
@@ -41,15 +45,87 @@ type CreateUserRequest struct {
 }
 
 type UpdateUserRequest struct {
-	Nickname string `json:"nickname"`
-	Email    string `json:"email"`
-	Phone    string `json:"phone"`
-	Avatar   string `json:"avatar"`
-	DeptID   *uint  `json:"dept_id"`
-	LeaderID *uint  `json:"leader_id"`
-	Status   *int8  `json:"status"`
-	Password string `json:"password" binding:"omitempty,min=6,max=72"`
-	RoleIDs  []uint `json:"role_ids"`
+	clearDept   bool
+	clearLeader bool
+	Nickname    string `json:"nickname"`
+	Email       string `json:"email"`
+	Phone       string `json:"phone"`
+	Avatar      string `json:"avatar"`
+	DeptID      *uint  `json:"dept_id"`
+	LeaderID    *uint  `json:"leader_id"`
+	Status      *int8  `json:"status"`
+	Password    string `json:"password" binding:"omitempty,min=6,max=72"`
+	RoleIDs     []uint `json:"role_ids"`
+}
+
+// Null explicitly clears an organization field. Omitted fields belong to the
+// current HR assignment even when a caller replaces roles or profile details.
+func (r *UpdateUserRequest) UnmarshalJSON(b []byte) error {
+	type fields UpdateUserRequest
+	var f fields
+	if err := json.Unmarshal(b, &f); err != nil {
+		return err
+	}
+	var keys map[string]json.RawMessage
+	if err := json.Unmarshal(b, &keys); err != nil {
+		return err
+	}
+	*r = UpdateUserRequest(f)
+	_, deptPresent := keys["dept_id"]
+	_, leaderPresent := keys["leader_id"]
+	r.clearDept = deptPresent && r.DeptID == nil
+	r.clearLeader = leaderPresent && r.LeaderID == nil
+	return nil
+}
+
+func (r *UpdateUserRequest) updateOrg(ctx context.Context, id uint) error {
+	if r.DeptID == nil && !r.clearDept && r.LeaderID == nil && !r.clearLeader {
+		return nil
+	}
+	db := repository.DBFrom(ctx)
+	var current model.SysUser
+	if err := db.Clauses(clause.Locking{Strength: "UPDATE"}).First(&current, id).Error; err != nil {
+		return repository.NotFoundOr(err, "用户不存在")
+	}
+	updates := map[string]any{}
+	if r.DeptID != nil || r.clearDept {
+		var requested uint
+		if r.DeptID != nil {
+			requested = *r.DeptID
+		}
+		var departments []uint
+		if err := db.Model(&hrm.HrmEmployee{}).Distinct("department_id").Where("user_id=? AND status<>?", id, hrm.EmployeeStatusLeft).Limit(2).Pluck("department_id", &departments).Error; err != nil {
+			return err
+		}
+		if len(departments) > 0 && (len(departments) != 1 || requested == 0 || requested != departments[0]) {
+			return errors.New("此账号已关联在职员工，请在「人力资源 → 员工档案」修改部门")
+		}
+		if requested == 0 {
+			updates["dept_id"] = nil
+		} else {
+			updates["dept_id"] = requested
+		}
+	}
+	if r.LeaderID != nil || r.clearLeader {
+		var next uint
+		if r.LeaderID != nil {
+			next = *r.LeaderID
+		}
+		if current.LeaderID == nil || *current.LeaderID != next {
+			if err := repository.ValidateUserLeader(ctx, id, next); err != nil {
+				return err
+			}
+			if next == 0 {
+				updates["leader_id"] = nil
+			} else {
+				updates["leader_id"] = next
+			}
+		}
+	}
+	if len(updates) == 0 {
+		return nil
+	}
+	return db.Model(&current).Updates(updates).Error
 }
 
 func (s *UserService) Create(ctx context.Context, req *CreateUserRequest) error {
@@ -164,8 +240,6 @@ func (s *UserService) Update(ctx context.Context, id uint, req *UpdateUserReques
 	if req.Avatar != "" {
 		user.Avatar = req.Avatar
 	}
-	user.DeptID = req.DeptID
-	user.LeaderID = req.LeaderID
 	if req.Status != nil {
 		user.Status = *req.Status
 	}
@@ -184,6 +258,9 @@ func (s *UserService) Update(ctx context.Context, id uint, req *UpdateUserReques
 	}
 
 	return repository.Transaction(ctx, func(ctx context.Context) error {
+		if err := req.updateOrg(ctx, id); err != nil {
+			return err
+		}
 		if err := s.userRepo.Update(ctx, user); err != nil {
 			return err
 		}
