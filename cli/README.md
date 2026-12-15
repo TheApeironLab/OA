@@ -31,6 +31,17 @@ oa approval todo
 - `--dry-run` 仅在本地构造请求，不验证服务器权限和业务规则。预览隐藏附件内容，但会显示表单内容，注意保护账号和单据信息。
 - `create`、`update` 和 `upload` 会立即保存。送审、通过和驳回必须显式加 `--yes`。请先核对单据、审批人和任务 ID。
 
+## 在 Codex 中使用
+
+安装命令行后，从仓库根目录将 [oa-cli 技能](skills/oa-cli/SKILL.md) 安装到用户技能目录。若已有同名技能，请先检查本地自定义配置。
+
+```sh
+mkdir -p ~/.agents/skills
+test -e ~/.agents/skills/oa-cli || cp -R cli/skills/oa-cli ~/.agents/skills/
+```
+
+在能访问站点配置与个人密钥的 Codex 会话中输入「$oa-cli 查一下我最近的 5 条审批待办」。也可以直接试「$oa-cli 演示一笔 8 元地铁报销，只预览，不保存」，无需密钥。若技能列表尚未刷新，重新打开 Codex 后再试。
+
 ## 从报销草稿到送审
 
 将下面的示例保存为 `expense.json`。金额使用十进制字符串，明细合计须与总额一致。文件也可用 `-` 替代，从标准输入读取。

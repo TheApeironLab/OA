@@ -1,0 +1,4 @@
+interface:
+  display_name: "OA 办公助手"
+  short_description: "用 OA 命令行查报销与审批待办、准备请款和用章材料、预览送审"
+  default_prompt: "用 $oa-cli 列出我最近的 5 条审批待办和报销单，先只查询。"
