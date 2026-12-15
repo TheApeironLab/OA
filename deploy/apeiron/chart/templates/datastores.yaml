@@ -28,6 +28,9 @@ spec:
         app.kubernetes.io/instance: {{ $name }}
         app.kubernetes.io/component: mysql
     spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{ . | toJson }}
+      {{- end }}
       automountServiceAccountToken: false
       initContainers:
         - name: prepare-seed
@@ -94,6 +97,9 @@ spec:
         app.kubernetes.io/instance: {{ $name }}
         app.kubernetes.io/component: redis
     spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{ . | toJson }}
+      {{- end }}
       automountServiceAccountToken: false
       containers:
         - name: redis

@@ -12,7 +12,27 @@ oa --help
 oa expense list --dry-run
 ```
 
-在网页「个人中心 → API Key」创建个人密钥，按需勾选「OA 办公」和「审批中心」。将下面的示例域名换成自己的 OA 地址。在 zsh 或 Bash 中可隐藏输入密钥。
+### 在电脑上使用 Vasi 单点登录
+
+将示例域名换成自己的 OA 站点，执行以下命令。在默认浏览器核对用户，确认本机登录。已有 Vasi 网页会话时可复用，无需安装 Vasi CLI。请只确认本人刚发起的请求。
+
+```sh
+export OA_URL=https://oa.example.com
+oa login
+oa tools
+oa approval todo --page-size 5
+oa logout
+```
+
+OA 站点需已发布 CLI 登录入口并启用 Vasi。登录时命令行在本机回环地址等待最多 5 分钟，使用一次性授权码和 PKCE 换取 15 分钟的 OA 会话。会话按站点保存在 `$XDG_CONFIG_HOME/oa-cli`（默认 `~/.config/oa-cli`，Unix 文件权限 0600）。过期后重新运行 `oa login`。`oa logout` 清除并撤销本站的当前 CLI 会话，浏览器登录不受影响。
+
+### 在 Apeiron Agent 中使用
+
+从应用目录打开 OA，直接执行 `oa tools`。平台注入 `OA_API_URL` 和 `OA_TOKEN_FILE`，命令每次调用都从文件读取当前的应用令牌。任一变量存在即启用此模式，缺少另一项或令牌失效时停止，重新进入 OA 后再试。请勿自行读取或复制文件，也无需运行 `oa login` 或配置自定义 MCP。CLI 直接访问 OA 的 `/mcp`。
+
+### 兼容个人密钥
+
+尚未升级的站点可在网页「个人中心 → API Key」创建个人密钥，按需勾选「OA 办公」和「审批中心」。在 zsh 或 Bash 中可隐藏输入密钥。显式设置的 `OA_API_KEY` 优先于本机浏览器会话，切回浏览器登录前执行 `unset OA_API_KEY`。
 
 ```sh
 export OA_URL=https://oa.example.com
@@ -40,7 +60,7 @@ mkdir -p ~/.agents/skills
 test -e ~/.agents/skills/oa-cli || cp -R cli/skills/oa-cli ~/.agents/skills/
 ```
 
-在能访问站点配置与个人密钥的 Codex 会话中输入「$oa-cli 查一下我最近的 5 条审批待办」。也可以直接试「$oa-cli 演示一笔 8 元地铁报销，只预览，不保存」，无需密钥。若技能列表尚未刷新，重新打开 Codex 后再试。
+登录后，在可运行命令行的 Codex 会话中输入「$oa-cli 查一下我最近的 5 条审批待办」。也可以直接试「$oa-cli 演示一笔 8 元地铁报销，只预览，不保存」，无需密钥。若技能列表尚未刷新，重新打开 Codex 后再试。
 
 ## 从报销草稿到送审
 
@@ -135,5 +155,7 @@ cargo fmt --manifest-path cli/Cargo.toml --check
 cargo clippy --manifest-path cli/Cargo.toml --locked --all-targets -- -D warnings
 cargo test --manifest-path cli/Cargo.toml --locked
 cargo build --manifest-path cli/Cargo.toml --locked
-(cd qzt-go-server && OA_CLI_BIN="$PWD/../cli/target/debug/oa" go test -count=1 ./internal/mcp -run '^TestOACLI$')
+(cd qzt-go-server && OA_CLI_BIN="$PWD/../cli/target/debug/oa" go test -count=1 ./internal/mcp -run '^Test(OACLI|Vasi)')
 ```
+
+设置 `OA_TEST_REDIS=127.0.0.1:<端口>` 指向一次性 Redis 7 实例后，上面的 Go 测试还会覆盖模拟 Vasi 授权、嵌入登录、兑换重放和退出撤销。

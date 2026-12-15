@@ -11,7 +11,11 @@ const KEY: &str = "qzt_test_only";
 
 fn oa(args: &[&str]) -> Command {
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_oa"));
-    cmd.env_remove("OA_URL").env_remove("OA_API_KEY").args(args);
+    cmd.env_remove("OA_TOKEN_FILE")
+        .env_remove("OA_API_URL")
+        .env_remove("OA_URL")
+        .env_remove("OA_API_KEY")
+        .args(args);
     cmd
 }
 
@@ -269,4 +273,135 @@ fn payment_and_seal_saves_never_take_id_from_file() {
     seal["id"] = json!(3);
     assert_eq!(update["params"]["arguments"], seal);
     assert!(!draft(&["seal", "create"], seal).status.success());
+}
+
+#[test]
+fn agent_credentials_never_fall_back() {
+    for missing in ["OA_API_URL", "OA_TOKEN_FILE"] {
+        let out = oa(&["tools"])
+            .env("OA_API_KEY", KEY)
+            .env("OA_API_URL", "https://oa.example.com/mcp")
+            .env("OA_TOKEN_FILE", "/unused")
+            .env_remove(missing)
+            .output()
+            .unwrap();
+        assert!(!out.status.success());
+        assert!(String::from_utf8_lossy(&out.stderr).contains(missing));
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn browser_session_round_trip() {
+    use base64::prelude::BASE64_URL_SAFE_NO_PAD;
+    use sha2::{Digest, Sha256};
+    use std::{fs, os::unix::fs::PermissionsExt, thread};
+    let server = Server::http("127.0.0.1:0").unwrap();
+    let dir = std::env::temp_dir().join(format!(
+        "oa-login-{}-{}",
+        std::process::id(),
+        server.server_addr().to_ip().unwrap().port()
+    ));
+    fs::create_dir(&dir).unwrap();
+    let opener = dir.join(if cfg!(target_os = "macos") {
+        "open"
+    } else {
+        "xdg-open"
+    });
+    fs::write(
+        &opener,
+        "#!/bin/sh\necho \"$1\" > \"$XDG_CONFIG_HOME/link\"\n",
+    )
+    .unwrap();
+    fs::set_permissions(&opener, fs::Permissions::from_mode(0o700)).unwrap();
+    let spawn = |command| {
+        oa(&[command])
+            .env("OA_URL", format!("http://{}", server.server_addr()))
+            .env("PATH", &dir)
+            .env("XDG_CONFIG_HOME", &dir)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap()
+    };
+    let next = || {
+        server
+            .recv_timeout(Duration::from_secs(8))
+            .unwrap()
+            .expect("missing request")
+    };
+    let login = spawn("login");
+    let config = next();
+    assert_eq!(config.url(), "/prod-api/system/auth/vasi/config");
+    config
+        .respond(Response::from_string(r#"{"data":{"cli_enabled":true}}"#))
+        .unwrap();
+    let start = (0..200)
+        .find_map(|_| {
+            thread::sleep(Duration::from_millis(20));
+            reqwest::Url::parse(fs::read_to_string(dir.join("link")).ok()?.trim()).ok()
+        })
+        .expect("missing browser request");
+    assert_eq!(start.path(), "/prod-api/system/auth/vasi/cli/start");
+    let param = |name: &str| {
+        start
+            .query_pairs()
+            .find(|(key, _)| key == name)
+            .unwrap()
+            .1
+            .into_owned()
+    };
+    let code = "a".repeat(43);
+    let client = reqwest::blocking::Client::builder()
+        .no_proxy()
+        .build()
+        .unwrap();
+    for (state, status) in [("wrong".to_owned(), 400), (param("state"), 200)] {
+        let cb = format!(
+            "http://127.0.0.1:{}/callback?code={code}&state={state}",
+            param("port")
+        );
+        assert_eq!(client.get(cb).send().unwrap().status(), status);
+    }
+    let mut exchange = next();
+    assert_eq!(exchange.url(), "/prod-api/system/auth/vasi/cli/exchange");
+    let body: Value = serde_json::from_reader(exchange.as_reader()).unwrap();
+    assert_eq!(body["code"], code);
+    assert_eq!(
+        param("code_challenge"),
+        BASE64_URL_SAFE_NO_PAD.encode(Sha256::digest(body["code_verifier"].as_str().unwrap()))
+    );
+    let token = format!("oa_cli_{}", "x".repeat(43));
+    exchange
+        .respond(Response::from_string(
+            json!({"access_token":token,"expires_in":900}).to_string(),
+        ))
+        .unwrap();
+    let out = login.wait_with_output().unwrap();
+    assert!(!String::from_utf8_lossy(&out.stderr).contains(&token));
+    let result = output_json(out);
+    assert_eq!(result["logged_in"], true);
+    assert!(!result.to_string().contains(&token));
+    let file = fs::read_dir(dir.join("oa-cli"))
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    assert_eq!(file.metadata().unwrap().permissions().mode() & 0o777, 0o600);
+    let logout = spawn("logout");
+    let request = next();
+    assert_eq!(request.url(), "/prod-api/system/auth/vasi/cli/logout");
+    assert!(
+        request.headers().iter().any(
+            |h| h.field.equiv("Authorization") && h.value.as_str() == format!("Bearer {token}")
+        )
+    );
+    request.respond(Response::empty(204)).unwrap();
+    assert_eq!(
+        output_json(logout.wait_with_output().unwrap())["logged_in"],
+        false
+    );
+    assert!(!file.exists());
+    fs::remove_dir_all(dir).unwrap();
 }

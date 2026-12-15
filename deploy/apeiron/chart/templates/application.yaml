@@ -1,6 +1,18 @@
 {{- $name := .Release.Name }}
-{{- $directory := .Values.sso.directory | default dict }}
-{{- if and $directory.enabled (not .Values.sso.enabled) }}{{ fail "sso.directory.enabled requires sso.enabled" }}{{- end }}
+{{- $managed := eq .Values.auth.mode "oidc" }}
+{{- $sso := deepCopy .Values.sso }}
+{{- $embed := .Values.apeironOrigin }}
+{{- if $managed }}
+{{- $sso = mergeOverwrite $sso .Values.auth.oidc (dict "enabled" true "memberRole" "qzt-user" "caConfigMap" .Values.caConfigMap) }}
+{{- $_ := required "auth.oidc.tenant is required" $sso.tenant }}
+{{- if and $sso.directory.enabled (ne $sso.directory.tenant $sso.tenant) }}{{ fail "Directory and OIDC tenants must match" }}{{ end }}
+{{- range .Values.auth.embedAllowedOrigins }}
+{{- if not (regexMatch "^https://[A-Za-z0-9.-]+(:[0-9]+)?$" .) }}{{ fail "Invalid Apeiron origin" }}{{ end }}
+{{- end }}
+{{- $embed = join " " .Values.auth.embedAllowedOrigins }}
+{{- end }}
+{{- $directory := $sso.directory | default dict }}
+{{- if and $directory.enabled (not $sso.enabled) }}{{ fail "sso.directory.enabled requires sso.enabled" }}{{- end }}
 {{- $origin := ternary .Values.vasi.publicUrl .Values.publicUrl .Values.vasi.enabled }}
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -29,6 +41,9 @@ spec:
         app.kubernetes.io/instance: {{ $name }}
         app.kubernetes.io/component: app
     spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{ . | toJson }}
+      {{- end }}
       automountServiceAccountToken: false
       securityContext: { fsGroup: 101 }
       initContainers:
@@ -78,23 +93,29 @@ spec:
               valueFrom: { secretKeyRef: { name: {{ .Values.existingSecret }}, key: redis-password } }
             - name: JWT_SECRET
               valueFrom: { secretKeyRef: { name: {{ .Values.existingSecret }}, key: jwt-secret } }
-            {{- if .Values.sso.enabled }}
+            {{- if $sso.enabled }}
+            {{- if $managed }}
+            - { name: VASI_OIDC_TENANT, value: {{ $sso.tenant | quote }} }
+            - { name: VASI_BEARER_CLIENT_IDS, value: {{ join " " .Values.auth.bearerClientIds | quote }} }
+            - { name: VASI_EMBED_ORIGINS, value: {{ $embed | quote }} }
+            - { name: VASI_EMBED_APP_ID, value: {{ .Values.auth.embedAppId | default .Release.Name | quote }} }
+            {{- end }}
             - name: VASI_OIDC_ISSUER
-              value: {{ required "sso.issuer is required" .Values.sso.issuer | quote }}
+              value: {{ required "sso.issuer is required" $sso.issuer | quote }}
             - name: VASI_OIDC_CLIENT_ID
-              value: {{ required "sso.clientId is required" .Values.sso.clientId | quote }}
+              value: {{ required "sso.clientId is required" $sso.clientId | quote }}
             - name: VASI_OIDC_ROLE
-              value: {{ required "sso.memberRole is required" .Values.sso.memberRole | quote }}
+              value: {{ required "sso.memberRole is required" $sso.memberRole | quote }}
             - name: VASI_OIDC_CLIENT_SECRET
               valueFrom:
                 secretKeyRef:
-                  name: {{ required "sso.existingSecret is required" .Values.sso.existingSecret | quote }}
+                  name: {{ required "sso.existingSecret is required" $sso.existingSecret | quote }}
                   key: client-secret
             {{- if $directory.enabled }}
             - { name: VASI_DIRECTORY_ENABLED, value: "true" }
-            - { name: VASI_DIRECTORY_TENANT, value: {{ required "sso.directory.tenant is required" .Values.sso.directory.tenant | quote }} }
+            - { name: VASI_DIRECTORY_TENANT, value: {{ required "sso.directory.tenant is required" $sso.directory.tenant | quote }} }
             - { name: VASI_DIRECTORY_INTERVAL, value: {{ $directory.interval | default "5m" | quote }} }
-            {{- $secret := required "sso.directory.existingSecret is required" .Values.sso.directory.existingSecret }}
+            {{- $secret := required "sso.directory.existingSecret is required" $sso.directory.existingSecret }}
             - name: VASI_DIRECTORY_ISSUER
               valueFrom: { secretKeyRef: { name: {{ $secret | quote }}, key: issuer } }
             - name: VASI_DIRECTORY_CLIENT_ID
@@ -102,7 +123,7 @@ spec:
             - name: VASI_DIRECTORY_CLIENT_SECRET
               valueFrom: { secretKeyRef: { name: {{ $secret | quote }}, key: client-secret } }
             {{- end }}
-            {{- if .Values.sso.caConfigMap }}
+            {{- if $sso.caConfigMap }}
             - name: SSL_CERT_DIR
               value: /etc/ssl/certs:/app/oidc-ca
             {{- end }}
@@ -110,7 +131,7 @@ spec:
           volumeMounts:
             - { name: files, mountPath: /app/storage }
             - { name: logs, mountPath: /app/logs }
-            {{- if and .Values.sso.enabled .Values.sso.caConfigMap }}
+            {{- if and $sso.enabled $sso.caConfigMap }}
             - { name: oidc-ca, mountPath: /app/oidc-ca, readOnly: true }
             {{- end }}
           resources:
@@ -121,7 +142,7 @@ spec:
           imagePullPolicy: IfNotPresent
           env:
             - { name: QZT_UPSTREAM, value: "127.0.0.1:9000" }
-            - { name: APEIRON_ORIGIN, value: {{ .Values.apeironOrigin | quote }} }
+            - { name: APEIRON_ORIGIN, value: {{ $embed | quote }} }
           ports:
             - { name: http, containerPort: 8080 }
           startupProbe:
@@ -142,10 +163,10 @@ spec:
           persistentVolumeClaim: { claimName: {{ $name }}-files }
         - name: logs
           emptyDir: {}
-        {{- if and .Values.sso.enabled .Values.sso.caConfigMap }}
+        {{- if and $sso.enabled $sso.caConfigMap }}
         - name: oidc-ca
           configMap:
-            name: {{ .Values.sso.caConfigMap | quote }}
+            name: {{ $sso.caConfigMap | quote }}
             items:
               - { key: ca.crt, path: ca.crt }
         {{- end }}

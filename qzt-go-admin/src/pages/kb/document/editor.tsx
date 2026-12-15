@@ -1,3 +1,4 @@
+import { useAuthStore } from '../../../stores/auth'
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { App, Button, Card, Drawer, Space, Timeline, Input } from 'antd'
@@ -101,14 +102,10 @@ export default function DocumentEditorPage() {
       wsRef.current = null
     }
 
-    let token = ''
-    try {
-      const raw = localStorage.getItem('qzt-go-admin:tokens')
-      if (raw) token = (JSON.parse(raw) as { accessToken?: string }).accessToken || ''
-    } catch { /* ignore */ }
+    const { accessToken: token } = useAuthStore.getState()
     if (!token) return
 
-    const wsUrl = `wss://admin.devlovecode.com/prod-api/kb/documents/${id}/collab?token=${token}`
+    const wsUrl = `wss://${window.location.host}/prod-api/kb/documents/${id}/collab?token=${token}`
     const ws = new WebSocket(wsUrl)
     wsRef.current = ws
 

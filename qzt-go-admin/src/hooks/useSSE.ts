@@ -1,3 +1,4 @@
+import { useAuthStore } from '../stores/auth'
 import { useEffect, useRef, useState, useCallback } from 'react'
 
 export interface SSEMessage {
@@ -38,13 +39,7 @@ export function useSSE(url: string, options?: UseSSEOptions) {
 
   const connect = useCallback(() => {
     // 获取 token
-    let token = ''
-    try {
-      const raw = localStorage.getItem('qzt-go-admin:tokens')
-      if (raw) token = (JSON.parse(raw) as { accessToken?: string }).accessToken || ''
-    } catch {
-      // ignore
-    }
+    const { accessToken: token } = useAuthStore.getState()
     if (!token) return
 
     const controller = new AbortController()

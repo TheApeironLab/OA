@@ -1,7 +1,7 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { message } from 'antd'
 import type { ApiResponse, LoginResult } from '../types'
-import { useAuthStore } from '../stores/auth'
+import { apeironFrame, useAuthStore } from '../stores/auth'
 
 /** 静默模式:失败不弹全局提示,由调用方自行降级(如首页无权限图表区块整体隐藏) */
 declare module 'axios' {
@@ -53,6 +53,10 @@ function tryRefresh(): Promise<boolean> {
 
 function toLogin() {
   useAuthStore.getState().clearAuth()
+  if (apeironFrame) {
+    window.location.replace('/auth/apeiron')
+    return
+  }
   if (window.location.pathname !== '/login') {
     window.location.href = '/login'
   }

@@ -16,6 +16,10 @@ fn id_parser() -> clap::builder::RangedU64ValueParser {
 
 #[derive(Subcommand)]
 pub enum Command {
+    /// 用默认浏览器通过 Vasi 登录，建立本站 OA CLI 会话
+    Login,
+    /// 撤销并清除本站 OA CLI 会话
+    Logout,
     /// 检查连接并列出当前密钥可见的工具
     Tools,
     /// 报销单
@@ -161,6 +165,7 @@ fn call(name: &str, mut args: Value) -> Value {
 impl Command {
     pub fn request(self) -> Result<Value> {
         Ok(match self {
+            Self::Login | Self::Logout => unreachable!(),
             Self::Tools => json!({"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}),
             Self::Expense(Expense::List {
                 page,

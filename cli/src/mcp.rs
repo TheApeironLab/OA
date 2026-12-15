@@ -4,7 +4,7 @@ use anyhow::{Context, Result, bail, ensure};
 use reqwest::{Url, blocking::Client, header, redirect, retry};
 use serde_json::{Value, json};
 
-fn endpoint(site: &str) -> Result<Url> {
+pub fn endpoint(site: &str) -> Result<Url> {
     let mut url = Url::parse(site).context("OA_URL 应为 OA 站点地址")?;
     let local = matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"));
     ensure!(
@@ -26,20 +26,26 @@ fn endpoint(site: &str) -> Result<Url> {
     Ok(url)
 }
 
-pub fn execute(request: &Value) -> Result<Value> {
-    let url = endpoint(&env::var("OA_URL").context("请设置 OA_URL 为 OA 站点地址")?)?;
-    let key = env::var("OA_API_KEY").context("请设置个人 OA_API_KEY（个人中心 → API Key）")?;
-    let key = key.trim();
-    ensure!(
-        key.starts_with("qzt_") && key.len() > 4 && key.bytes().all(|c| c.is_ascii_graphic()),
-        "OA_API_KEY 应为 qzt_ 开头的个人 API Key"
-    );
-    let client = Client::builder()
+pub fn client() -> Result<Client> {
+    let mut builder = Client::builder()
         .redirect(redirect::Policy::none())
         .retry(retry::never())
         .connect_timeout(Duration::from_secs(10))
-        .timeout(Duration::from_secs(60))
-        .build()?;
+        .timeout(Duration::from_secs(60));
+    if let Some(path) = env::var_os("SSL_CERT_FILE") {
+        for cert in reqwest::Certificate::from_pem_bundle(
+            &std::fs::read(path).context("无法读取 SSL_CERT_FILE")?,
+        )? {
+            builder = builder.add_root_certificate(cert);
+        }
+    }
+    Ok(builder.build()?)
+}
+
+pub fn execute(request: &Value) -> Result<Value> {
+    let (url, token) = crate::auth::credentials()?;
+    let key = token.as_str();
+    let client = client()?;
     let response = client
         .post(url)
         .header(header::ACCEPT, "application/json, text/event-stream")
@@ -49,7 +55,9 @@ pub fn execute(request: &Value) -> Result<Value> {
         .context("OA 请求失败。如为写操作，请先核对单据状态再重试")?;
     let status = response.status();
     match status.as_u16() {
-        401 => bail!("HTTP 401，请检查 OA_API_KEY 是否有效或已过期"),
+        401 if key.starts_with("qzt_") => bail!("HTTP 401，请检查 OA_API_KEY 是否有效或已过期"),
+        401 if key.starts_with("oa_cli_") => bail!("HTTP 401，请重新执行 oa login"),
+        401 => bail!("HTTP 401，应用令牌无效，请在 Apeiron 中重新进入 OA"),
         403 => bail!("HTTP 403，请检查账号状态和操作权限"),
         _ => ensure!(status.is_success(), "OA 返回 HTTP {status}"),
     }

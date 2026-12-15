@@ -18,7 +18,7 @@
 
 ## OA 命令行
 
-在仓库根目录运行 `cargo install --locked --path cli` 安装 [Rust CLI](cli/README.md)。配置站点和个人 API Key 后，可用 `oa expense list` 查询报销单、用 `oa approval todo` 查看待办，也可办理请款和用章申请。
+在仓库根目录运行 `cargo install --locked --path cli` 安装 [Rust CLI](cli/README.md)。设置 `OA_URL` 后运行 `oa login`，在浏览器确认 Vasi 登录。Apeiron Agent 可直接使用注入的短期应用令牌。旧站点仍支持个人 API Key。用 `oa expense list` 查询报销单、用 `oa approval todo` 查看待办，也可办理请款和用章申请。
 
 ## ✨ 为什么选择行简
 

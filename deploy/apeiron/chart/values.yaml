@@ -1,6 +1,16 @@
 global:
   imageRegistry: ""
 vasi:
+  applicationMeta:
+    schema: application.meta/v1
+    displayName: {zh: OA 办公, en: OA}
+    category: application
+  apeiron:
+    roles: [qzt-user]
+    oidcCallback: /prod-api/system/auth/vasi/callback
+    launchPath: /auth/apeiron
+    apiPath: /mcp
+    cli: {imageRole: app, path: /app/bin}
   complete: true
   imageContract: vasi.images.v1
   enabled: false
@@ -10,7 +20,7 @@ vasi:
 images:
   app:
     repository: apps/qzt
-    tag: 0.5.0
+    tag: 0.6.0
   mysql:
     repository: library/mysql
     tag: "8.4"
@@ -20,6 +30,13 @@ images:
 existingSecret: qzt-pilot
 publicUrl: ""
 apeironOrigin: ""
+imagePullSecrets: []
+caConfigMap: ""
+auth:
+  mode: ""
+  oidc: {}
+  bearerClientIds: []
+  embedAllowedOrigins: []
 sso:
   enabled: false
   issuer: ""

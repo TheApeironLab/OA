@@ -1,3 +1,4 @@
+mod auth;
 mod commands;
 mod mcp;
 
@@ -9,7 +10,7 @@ use commands::Command;
 #[command(
     name = "oa",
     version,
-    about = "OA 办公命令行。使用 OA_URL 和个人 OA_API_KEY 连接站点"
+    about = "OA 办公命令行。设置 OA_URL 后执行 oa login，或使用 OA_API_KEY"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -27,6 +28,13 @@ struct Cli {
 
 fn main() -> Result<()> {
     let cli = Cli::parse();
+    if matches!(cli.command, Command::Login | Command::Logout) {
+        println!(
+            "{}",
+            auth::session(matches!(cli.command, Command::Login), cli.dry_run)?
+        );
+        return Ok(());
+    }
     let mut request = cli.command.request()?;
     let result = if cli.dry_run {
         if let Some(data) = request.pointer_mut("/params/arguments/data_base64") {

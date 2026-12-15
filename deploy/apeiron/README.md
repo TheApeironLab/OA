@@ -1,6 +1,6 @@
 # OA 接入 Apeiron
 
-这是基于 QZT 提交 `ba83004acd389ad2181c3a5e57d68051e40bfdfc` 的 MIT 试点。构建镜像时保留根目录许可证。桌面网页和 MCP 使用同一地址，Apeiron 可用 Vasi 应用目录打开 QZT，并通过个人的自定义 MCP 连接器办理报销、请款和用章。
+这是基于 QZT 提交 `ba83004acd389ad2181c3a5e57d68051e40bfdfc` 的 MIT 试点。构建镜像时保留根目录许可证。桌面网页和 MCP 使用同一地址，Apeiron 可从 Vasi 应用目录打开 OA，通过随包提供的命令行办理报销、请款和用章。
 
 ## 部署参数
 
@@ -10,7 +10,16 @@
 
 从 `0.1.0` 升级时，可在现有 QZT 数据库执行 `repair-seed-utf8.sql` 修正两个初始中文值。脚本按字节匹配旧版写入的值，可以重复执行。
 
-## Vasi 统一登录
+## 0.6.0 通过 Vasi 应用包接入
+
+1. 使用本目录 Dockerfile 构建应用镜像，检查非特权用户可以从 `/app/bin` 复制并运行 `oa`。将镜像和 Chart 一起制成完整应用包，锁定各镜像摘要。不要把带 CLI 声明的 Chart 配到没有 CLI 的旧镜像上，以免阻塞沙箱初始化。
+2. 在 Vasi 中预览导入，检查 `vasi.apeiron` 和 `files/apeiron-app.json`。已有手工配置的站点先核对 `iam.apps`、`qzt-user` 成员角色及 OIDC 客户端的归属。遇到同名未托管资源时暂停迁移，核对绑定、备份配置并协调所有权。保留现有 issuer、员工映射和业务卷，不要直接删除或覆盖 IAM 资源。
+3. 由站点管理员批准统一登录并同步 Apeiron 目录。Vasi 注入 `auth.mode=oidc`、`auth.oidc`、`caConfigMap`、镜像拉取凭据和 `auth.embedAllowedOrigins`、`auth.embedAppId`、`auth.bearerClientIds`。目录同步仍使用单独的只读凭据，两处 tenant 必须一致。托管模式读取顶层 roles 和 tenant。只接受指定 broker 面向本站应用签发、有效期不超过 300 秒的访问令牌。OA 仍检查员工状态、角色及数据范围。
+4. 确认 `/prod-api/system/auth/vasi/config` 返回 `data.cli_enabled=true`。本机运行 `oa login`、`oa tools` 和 `oa logout`。在 Apeiron 新建 OA 会话，确认嵌入页账号与当前用户一致，运行 `oa approval todo --page-size 5`。平台注入地址与令牌文件，CLI 直连 OA 的 `/mcp`，使用此方式无需另外配置 MCP 连接器。
+
+嵌入页通过 `/auth/apeiron` 启动，校验父页面来源和预期身份，在内存中独立保存网页会话。单独的本机 CLI 会话有效 15 分钟，使用一次性授权码和 PKCE 兑换。两者均沿用 OA 的员工身份映射。
+
+## 早期站点手工配置的 Vasi 统一登录
 
 在与 Vasi 相同的 Keycloak realm 创建专用的机密 OIDC 客户端。启用授权码流程并要求 S256 PKCE，回调 URL 填写 OA 的公开 HTTPS origin 加 `/prod-api/system/auth/vasi/callback`。将成员 realm 角色（默认 `qzt-user`）加入客户端作用域，并配置 realm 角色映射器，把角色写入 ID token 的 `realm_access.roles`。通过 Keycloak 给所需成员分配该角色。
 
@@ -48,13 +57,13 @@ API 启动时执行第一次同步，之后每隔配置的时间刷新。同步�
 
 ## OA 命令行
 
-在仓库根目录运行 `cargo install --locked --path cli` 安装 [Rust CLI](../../cli/README.md)。配置站点和个人 API Key 后，可用 `oa expense list` 查询报销单、用 `oa approval todo` 查看待办，也可办理请款和用章申请。
+在仓库根目录运行 `cargo install --locked --path cli` 安装 [Rust CLI](../../cli/README.md)。设置 `OA_URL` 后运行 `oa login`，在浏览器确认 Vasi 登录。Apeiron Agent 可直接使用注入的短期应用令牌。旧站点仍支持个人 API Key。用 `oa expense list` 查询报销单、用 `oa approval todo` 查看待办，也可办理请款和用章申请。
 
-## AI 接入
+## 可选的个人 MCP 连接器
 
 每个试点成员用自己的 QZT 账号生成 API Key，在 Apeiron 的「集成 → 自定义 MCP」选择 HTTP，填入 QZT 的 `/mcp` URL，并增加 `Authorization: Bearer <个人 API Key>`。工具集选择「OA 办公」和「审批中心」。员工可以通过个人密钥保存草稿、上传私有材料、预览审批人、提交和查进度。审批人可以读取本次送审快照、处理自己的待办。出纳和保管人在网页办理付款登记和实际用印确认。
 
-建议先用试点账号对 AI 说「建一张 128 元的交通费报销单，提交前让我看一下」。再用实际审批人账号查看待办并确认审批。只有该账号的密钥才能处理分配给它的任务。
+建议先用试点账号对 AI 说「建一张 128 元的交通费报销单，提交前让我看一下」。再用实际审批人账号查看待办并确认审批。审批人只能处理分配给自己的任务。
 
 ## 0.4.0 业务配置
 

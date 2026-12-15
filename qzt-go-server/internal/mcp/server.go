@@ -29,7 +29,7 @@ import (
 // AI 助手(Claude/Cursor)通过 MCP 协议调用 ERP 功能。
 
 // StartMCP 将 MCP Server 挂载到 gin engine。
-// 路径 /mcp,需要 API Key 认证(Authorization: Bearer qzt_xxx)。
+// 路径 /mcp,使用个人 API Key 或受信的 Vasi 应用令牌。
 // 同时把进程内直调桥接注册进 api/service(P34 AI 悬浮球 tool use):
 // internal/mcp 已依赖 api/service,故由本方向注入,避免 import cycle。
 func StartMCP(r *gin.Engine) {
@@ -48,7 +48,7 @@ func StartMCP(r *gin.Engine) {
 		server.WithDisableLocalhostProtection(true),
 	)
 
-	// gin 路由:先做 API Key 认证,再代理到 MCP httpServer
+	// gin 路由:先认证当前用户,再代理到 MCP httpServer
 	r.Any("/mcp", mcpAuthMiddleware(), func(c *gin.Context) {
 		httpServer.ServeHTTP(c.Writer, c.Request)
 	})
@@ -142,11 +142,11 @@ func isAPIKeyExpired(apiKey *model.SysApiKey, now time.Time) bool {
 	return !expiresAt.IsZero() && now.After(expiresAt)
 }
 
-// mcpAuthMiddleware MCP 请求的 API Key 认证中间件。
-// 从 Authorization header 提取 API Key,校验后写入 context。
+// mcpAuthMiddleware resolves both credentials to the same OA authorization context.
 func mcpAuthMiddleware() gin.HandlerFunc {
 	apiKeyRepo := repository.NewApiKeyRepo()
 	userRepo := repository.NewUserRepo()
+	verifier := newAppVerifier()
 
 	return func(c *gin.Context) {
 		authHeader := c.GetHeader("Authorization")
@@ -165,8 +165,12 @@ func mcpAuthMiddleware() gin.HandlerFunc {
 
 		tokenString := parts[1]
 		if !strings.HasPrefix(tokenString, model.ApiKeyPrefix) {
-			c.JSON(http.StatusUnauthorized, gin.H{"error": "MCP 仅支持 API Key 认证(qzt_ 前缀)"})
-			c.Abort()
+			user, status := verifier.authenticate(c.Request.Context(), tokenString)
+			if status != 0 {
+				c.AbortWithStatusJSON(status, gin.H{"error": "OA 应用令牌无效或无权访问"})
+				return
+			}
+			withOAUser(c, user, []string{"oa", "approval"})
 			return
 		}
 
@@ -192,32 +196,31 @@ func mcpAuthMiddleware() gin.HandlerFunc {
 			return
 		}
 
-		roleCodes := make([]string, 0, len(user.Roles))
-		for _, r := range user.Roles {
+		go apiKeyRepo.UpdateLastUsed(context.Background(), apiKey.ID, c.ClientIP())
+		withOAUser(c, user, ParseToolsets(apiKey.Toolsets))
+	}
+}
+
+func withOAUser(c *gin.Context, user *model.SysUser, toolsets []string) {
+	roleCodes := make([]string, 0, len(user.Roles))
+	for _, r := range user.Roles {
+		if r.Status == 1 {
 			roleCodes = append(roleCodes, r.Code)
 		}
-		// 演示账号的 Key 同样可走 MCP:WorkBuddy 连接授权码路径已在演示模式
-		// 全量开放(用户拍板),此处不再按角色拦截;demo 角色仅存在于演示环境。
-
-		// 仅在全部认证检查通过后记录使用,过期/禁用/demo 拒绝不计为成功使用。
-		go apiKeyRepo.UpdateLastUsed(context.Background(), apiKey.ID, c.ClientIP())
-
-		// 写入 context key(与 Auth 中间件相同,tool handler 可通过 middleware 取值)
-
-		c.Set(middleware.CtxUserIDKey, user.ID)
-		c.Set(middleware.CtxUsernameKey, user.Username)
-		c.Set(middleware.CtxRoleCodesKey, roleCodes)
-		middleware.InjectDataScope(c, user)
-		// 额外把 roleCodes / toolsets 写入 request context,供 MCP 工具权限中间件
-		// (mcpPermissionMiddleware)与工具集过滤(toolsetFilter)读取
-		// (mcpAuthMiddleware 写 gin context,但 MCP 工具 handler 拿到的是 request context)
-		reqCtx := context.WithValue(c.Request.Context(), mcpRoleCodesKey, roleCodes)
-		reqCtx = context.WithValue(reqCtx, mcpUserIDKey, user.ID)
-		reqCtx = context.WithValue(reqCtx, mcpToolsetsKey, ParseToolsets(apiKey.Toolsets))
-		c.Request = c.Request.WithContext(reqCtx)
-
-		c.Next()
 	}
+	c.Set(middleware.CtxUserIDKey, user.ID)
+	c.Set(middleware.CtxUsernameKey, user.Username)
+	c.Set(middleware.CtxRoleCodesKey, roleCodes)
+	middleware.InjectDataScope(c, user)
+	// 额外把 roleCodes / toolsets 写入 request context,供 MCP 工具权限中间件
+	// (mcpPermissionMiddleware)与工具集过滤(toolsetFilter)读取
+	// (mcpAuthMiddleware 写 gin context,但 MCP 工具 handler 拿到的是 request context)
+	reqCtx := context.WithValue(c.Request.Context(), mcpRoleCodesKey, roleCodes)
+	reqCtx = context.WithValue(reqCtx, mcpUserIDKey, user.ID)
+	reqCtx = context.WithValue(reqCtx, mcpToolsetsKey, toolsets)
+	c.Request = c.Request.WithContext(reqCtx)
+
+	c.Next()
 }
 
 // ── 辅助函数 ──
