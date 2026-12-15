@@ -49,9 +49,8 @@ const config: Config = {
         danger: "var(--c-danger)",
       },
       fontFamily: {
-        // 通过 CSS 变量引用 next/font 注入的字体 (见 layout.tsx)
-        display: ["var(--font-display)", "system-ui", "sans-serif"],
-        sans: ["var(--font-sans)", "system-ui", "sans-serif"],
+        display: ["Plus Jakarta Sans Variable", "system-ui", "sans-serif"],
+        sans: ["Noto Sans SC Variable", "system-ui", "sans-serif"],
       },
       boxShadow: {
         // 阴影同样变量化: 深主题黑影塑形, 浅主题柔和蓝灰影
