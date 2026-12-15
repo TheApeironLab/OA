@@ -145,8 +145,9 @@ function DesignerInner({ flowId, onClose }: DesignerProps) {
       if (deleted.length === 0) return
       const deletedIds = new Set(deleted.map((n) => n.id))
       setEdges((eds) => {
-        const incoming = eds.filter((e) => deletedIds.has(e.target))
-        const outgoing = eds.filter((e) => deletedIds.has(e.source))
+        // React Flow 已从更新队列中移除关联边，用删除前的连线找到前后节点。
+        const incoming = edges.filter((e) => deletedIds.has(e.target) && !deletedIds.has(e.source))
+        const outgoing = edges.filter((e) => deletedIds.has(e.source) && !deletedIds.has(e.target))
         const rest = eds.filter((e) => !deletedIds.has(e.source) && !deletedIds.has(e.target))
         const newEdges: Edge[] = []
         const seen = new Set<string>()
@@ -163,7 +164,7 @@ function DesignerInner({ flowId, onClose }: DesignerProps) {
       })
       if (selectedId && deletedIds.has(selectedId)) setSelectedId(null)
     },
-    [setEdges, selectedId],
+    [edges, setEdges, selectedId],
   )
 
   // 保存
@@ -199,15 +200,16 @@ function DesignerInner({ flowId, onClose }: DesignerProps) {
         }
       })
 
+      const isExpense = detail?.form_type === 'EXPENSE'
       const reqApprovers = allNodes
         .filter((n) => (n.data as ApprovalNodeData).nodeType === 'APPROVER')
         .map((n) => {
           const cfg = ((n.data as ApprovalNodeData).approverConfig ?? {}) as Record<string, unknown>
           return {
             node_number: n.id,
-            approval_type: (cfg.approval_type as string) || 'AUTO_PASS',
+            approval_type: isExpense ? 'MANUAL' : (cfg.approval_type as string) || 'AUTO_PASS',
             multi_approver_mode: (cfg.multi_approver_mode as string) || 'ANY',
-            empty_approver_action: (cfg.empty_approver_action as string) || 'AUTO_PASS',
+            empty_approver_action: isExpense ? 'REJECT' : (cfg.empty_approver_action as string) || 'AUTO_PASS',
             fallback_approver: cfg.fallback_approver as number | undefined,
             same_submitter_action: (cfg.same_submitter_action as string) || 'SKIP',
             approver_type: (cfg.approver_type as string) || 'MEMBER',

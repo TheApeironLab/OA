@@ -223,6 +223,11 @@ func (s *FlowService) SaveDesign(ctx context.Context, flowID uint, req *SaveDesi
 	if err != nil {
 		return errors.New("流程不存在")
 	}
+	if flow.FormType == apprmodel.FormTypeExpense {
+		if err := orderExpenseNodes(req); err != nil {
+			return err
+		}
+	}
 
 	return repository.Transaction(ctx, func(ctx context.Context) error {
 		// 1. 创建新版本

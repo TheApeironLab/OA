@@ -73,27 +73,44 @@ func (s *ApprovalService) officePath(ctx context.Context, t string, vid, user ui
 	prev := start.ID
 	var steps []OfficeStep
 	var director uint
-	for _, name := range officeStages[t] {
+	stages := officeStages[t]
+	count := len(stages)
+	if t == m.FormTypeExpense {
+		// 报销模板只用于初始化。除起点和终点，其余节点必须全部在串行路径上。
+		nodes, err := s.nodeRepo.ListByVersion(ctx, vid)
+		if err != nil {
+			return nil, err
+		}
+		count = len(nodes) - 2
+		if count < 1 {
+			return nil, errors.New("报销至少需要一个审批节点")
+		}
+	}
+	for i := 0; i < count; i++ {
 		n, err := s.getNextNode(ctx, inst, prev)
 		if err != nil {
 			return nil, err
 		}
-		if n.NodeType != m.NodeTypeApprover || n.Name != name {
-			return nil, fmt.Errorf("请按首期模板配置「%s」审批节点", name)
+		if t == m.FormTypeExpense {
+			if n.NodeType != m.NodeTypeApprover {
+				return nil, errors.New("请将全部报销审批节点串联在开始和结束之间")
+			}
+		} else if n.NodeType != m.NodeTypeApprover || n.Name != stages[i] {
+			return nil, fmt.Errorf("请按首期模板配置「%s」审批节点", stages[i])
 		}
 		ids, err := s.officeApprovers(ctx, n, user)
 		if err != nil {
 			return nil, err
 		}
 		if t == m.FormTypePayment {
-			if name == "财务总监" {
+			if n.Name == "财务总监" {
 				director = ids[0]
 			}
-			if name == "总经理" && director == ids[0] {
+			if n.Name == "总经理" && director == ids[0] {
 				return nil, errors.New("请款的财务总监和总经理须分别指定审批人")
 			}
 		}
-		steps = append(steps, OfficeStep{Name: name, People: []string{userDisplayName(ctx, s.userRepo, ids[0])}})
+		steps = append(steps, OfficeStep{Name: n.Name, People: []string{userDisplayName(ctx, s.userRepo, ids[0])}})
 		prev = n.ID
 	}
 	end, err := s.getNextNode(ctx, inst, prev)

@@ -287,13 +287,19 @@ export default function NodeConfigPanel({ node, formType, formKey, onChange }: N
                   }}
                 />
               </Form.Item>
-              <Form.Item label="空审批人处理" name="empty_approver_action">
-                <Select
-                  options={EMPTY_ACTION_OPTIONS}
-                  onChange={(v) => onApproverFieldChange('empty_approver_action', v)}
-                />
-              </Form.Item>
-              {emptyAction === 'ASSIGN_SPECIFIC' && (
+              {formType === 'EXPENSE' ? (
+                <Form.Item label="空审批人处理">
+                  <span>阻止提交，请先配置审批人</span>
+                </Form.Item>
+              ) : (
+                <Form.Item label="空审批人处理" name="empty_approver_action">
+                  <Select
+                    options={EMPTY_ACTION_OPTIONS}
+                    onChange={(v) => onApproverFieldChange('empty_approver_action', v)}
+                  />
+                </Form.Item>
+              )}
+              {formType !== 'EXPENSE' && emptyAction === 'ASSIGN_SPECIFIC' && (
                 <Form.Item label="兜底审批人" name="fallback_approver">
                   <UserSelect
                     placeholder="空审批人转交的用户"
