@@ -2,9 +2,10 @@ import { useRef, useState } from 'react'
 import { App, Button, Popconfirm, Select, Space, Tag } from 'antd'
 import { PlusOutlined } from '@ant-design/icons'
 import { ProTable, type ActionType, type ProColumns } from '@ant-design/pro-components'
+import ApprovalFlowSetup from '../../../components/ApprovalFlowSetup'
 import Auth from '../../../components/Auth'
 import DictSelect, { DictTag } from '../../../components/DictSelect'
-import { approveLeave, listLeaves, submitLeaveApproval } from '../../../services/hrm'
+import { listLeaves, submitLeaveApproval } from '../../../services/hrm'
 import { LEAVE_APPROVAL_STATUS, type HrmLeave } from '../../../types/hrm'
 import { APPROVAL_STATUS_OPTIONS } from '../../../types/oa'
 import LeaveEditModal from './EditModal'
@@ -18,12 +19,6 @@ export default function LeavePage() {
   const handleSubmitApproval = async (record: HrmLeave) => {
     await submitLeaveApproval(record.id)
     message.success('已提交审批')
-    actionRef.current?.reload()
-  }
-
-  const handleQuickApprove = async (record: HrmLeave) => {
-    await approveLeave(record.id, true, '快速通过')
-    message.success('已通过')
     actionRef.current?.reload()
   }
 
@@ -60,7 +55,7 @@ export default function LeavePage() {
       fixed: 'right',
       render: (_, record) => (
         <Space>
-          {record.approval_status === 'NONE' && (
+          {['NONE', 'UNAPPROVED', 'REVOKED'].includes(record.approval_status) && (
             <Popconfirm
               title="提交审批?"
               okText="提交"
@@ -71,11 +66,6 @@ export default function LeavePage() {
                 提交审批
               </Button>
             </Popconfirm>
-          )}
-          {record.approval_status === 'NONE' && (
-            <Button type="link" size="small" onClick={() => handleQuickApprove(record)}>
-              快速通过
-            </Button>
           )}
         </Space>
       ),
@@ -105,7 +95,12 @@ export default function LeavePage() {
             </Button>
           </Auth>,
         ]}
-        headerTitle="请假管理"
+        headerTitle={
+          <Space align="center">
+            <span>请假管理</span>
+            <ApprovalFlowSetup formType="LEAVE" label="请假审批" />
+          </Space>
+        }
       />
       <LeaveEditModal
         open={editOpen}

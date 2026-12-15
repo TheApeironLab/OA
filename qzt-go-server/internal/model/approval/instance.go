@@ -8,8 +8,15 @@ import (
 // instance.go 审批运行实例(5 张表)。
 // 运行时:instance → task → record(审批记录)/ returnback(退回)/ addsign(加签)。
 
+// RouteStep 保存提交时匹配的审批节点和人员，避免后续组织变更改变已提交路径。
+type RouteStep struct {
+	NodeID uint `json:"node_id"`
+	Approvers []uint `json:"approvers,omitempty"`
+}
+
 // ApprovalInstance 业务资源提审实例。
 type ApprovalInstance struct {
+	RouteSnapshot []RouteStep `json:"-" gorm:"type:json;serializer:json;default:null"`
 	ID uint `json:"id" gorm:"primaryKey"`
 	// 流程版本ID
 	FlowVersionID uint `json:"flow_version_id" gorm:"index;not null;comment:流程版本ID"`

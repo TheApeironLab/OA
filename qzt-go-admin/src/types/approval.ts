@@ -323,6 +323,7 @@ export interface LinkDesign {
 
 /** 保存流程设计请求 */
 export interface SaveDesignRequest {
+  duplicate_approver_rule?: 'FIRST_ONLY' | 'EACH'
   nodes: NodeDesign[]
   approvers: ApproversDesign[]
   conditions: ConditionsDesign[]

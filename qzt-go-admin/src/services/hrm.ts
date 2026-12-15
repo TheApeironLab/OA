@@ -112,10 +112,6 @@ export const applyLeave = (data: {
   reason?: string
 }) => request.post<unknown, HrmLeave>('/hrm/attendance/leaves', data)
 
-/** 旧审批(单审批人,兼容保留) */
-export const approveLeave = (id: number, approved: boolean, remark?: string) =>
-  request.put(`/hrm/attendance/leaves/${id}/approve`, { approved, remark })
-
 /** 提交审批引擎(LEAVE 流程) */
 export const submitLeaveApproval = (id: number) =>
   request.post('/approval/actions/push', { form_type: 'LEAVE', resource_id: id })

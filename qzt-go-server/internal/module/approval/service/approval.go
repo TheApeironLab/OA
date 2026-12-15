@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	apprmodel "qzt-go-server/internal/model/approval"
+	hrm "qzt-go-server/internal/model/hrm"
 	oasvc "qzt-go-server/internal/module/oa/service"
 	"qzt-go-server/internal/repository"
 	apprrepo "qzt-go-server/internal/repository/approval"
@@ -67,7 +68,7 @@ type PushRequest struct {
 
 // Push 提审:创建实例 → 找 START → 找下一节点 → 分配任务或直接完成。
 func (s *ApprovalService) Push(ctx context.Context, req *PushRequest, submitterID uint) (*apprmodel.ApprovalInstance, error) {
-	if !isOfficeWorkflow(req.FormType) {
+	if !isOfficeWorkflow(req.FormType) && req.FormType != apprmodel.FormTypeLeave {
 		return s.push(ctx, req, submitterID)
 	}
 	var instance *apprmodel.ApprovalInstance
@@ -78,7 +79,7 @@ func (s *ApprovalService) Push(ctx context.Context, req *PushRequest, submitterI
 			err = oasvc.ValidateExpenseSubmission(ctx, req.ResourceID, submitterID)
 		case apprmodel.FormTypeSeal:
 			err = oasvc.ValidateSealSubmission(ctx, req.ResourceID, submitterID)
-		default:
+		case apprmodel.FormTypePayment, apprmodel.FormTypePaymentRetry:
 			err = oasvc.ValidatePaymentSubmission(repository.DBFrom(ctx), req.FormType, req.ResourceID, submitterID)
 		}
 		if err != nil {
@@ -141,10 +142,10 @@ func (s *ApprovalService) push(ctx context.Context, req *PushRequest, submitterI
 		return nil, errors.New("缺少 START 节点")
 	}
 
+	if (isOfficeWorkflow(req.FormType) || req.FormType == apprmodel.FormTypeLeave) && timing != apprmodel.TimingCreate {
+		return nil, errors.New("此流程只支持新建提审")
+	}
 	if isOfficeWorkflow(req.FormType) {
-		if timing != apprmodel.TimingCreate {
-			return nil, errors.New("此流程只支持新建提审")
-		}
 		if _, err := s.officePath(ctx, req.FormType, vid, submitterID); err != nil {
 			return nil, err
 		}
@@ -159,6 +160,12 @@ func (s *ApprovalService) push(ctx context.Context, req *PushRequest, submitterI
 		SubmitTime:     xtime.Now(),
 		ExecuteTiming:  timing,
 		Comment:        req.Comment,
+	}
+	if req.FormType == apprmodel.FormTypeLeave {
+		instance.RouteSnapshot, err = s.leaveRoute(ctx, instance, startNode.ID, flow.DuplicateApproverRule)
+		if err != nil {
+			return nil, err
+		}
 	}
 	if err := s.instanceRepo.Create(ctx, instance); err != nil {
 		return nil, err
@@ -605,7 +612,7 @@ func (s *ApprovalService) createNodeTasks(ctx context.Context, node *apprmodel.A
 		}
 		return s.createTasks(ctx, node, instance, ids)
 	}
-	approverIDs, err := s.resolveApprovers(ctx, node, instance.SubmitterID)
+	approverIDs, err := s.taskApprovers(ctx, node, instance)
 	if err != nil {
 		return err
 	}
@@ -823,7 +830,22 @@ func (s *ApprovalService) getNodeRound(ctx context.Context, instanceID, nodeID u
 //     第一个 conditionConfig 匹配的 CONDITION 节点胜出(由 createNodeTasks 穿透到真正审批节点);
 //     全不匹配时,若存在非 CONDITION 目标则走它作兜底,否则返回 error("条件分支无匹配")。
 func (s *ApprovalService) getNextNode(ctx context.Context, instance *apprmodel.ApprovalInstance, fromNodeID uint) (*apprmodel.ApprovalNode, error) {
+	if len(instance.RouteSnapshot) > 0 {
+		for i, step := range instance.RouteSnapshot {
+			if step.NodeID == fromNodeID && i+1 < len(instance.RouteSnapshot) {
+				return s.nodeRepo.GetByID(ctx, instance.RouteSnapshot[i+1].NodeID)
+			}
+		}
+		return nil, errors.New("本次审批路径缺少后续节点")
+	}
+	return s.nextDesignNode(ctx, instance, fromNodeID, nil)
+}
+
+func (s *ApprovalService) nextDesignNode(ctx context.Context, instance *apprmodel.ApprovalInstance, fromNodeID uint, data map[string]any) (*apprmodel.ApprovalNode, error) {
 	links, err := s.linkRepo.ListByFromNode(ctx, instance.FlowVersionID, fromNodeID)
+	if data != nil && (err != nil || len(links) == 0) {
+		return nil, errors.New("审批路径缺少后续连线")
+	}
 	if strictOfficeInstance(ctx, instance) {
 		if err != nil {
 			return nil, err
@@ -849,6 +871,9 @@ func (s *ApprovalService) getNextNode(ctx context.Context, instance *apprmodel.A
 	targets := make([]*apprmodel.ApprovalNode, 0, len(links))
 	for _, l := range links {
 		tgt, e := s.nodeRepo.GetByID(ctx, l.ToNodeID)
+		if data != nil && (e != nil || tgt.FlowVersionID != instance.FlowVersionID) {
+			return nil, errors.New("审批节点不存在或版本不匹配")
+		}
 		if e != nil {
 			continue
 		}
@@ -870,11 +895,16 @@ func (s *ApprovalService) getNextNode(ctx context.Context, instance *apprmodel.A
 	}
 
 	// 条件分叉:逐个求值 CONDITION 节点
-	data := s.buildFormData(ctx, instance)
+	if data == nil {
+		data = s.buildFormData(ctx, instance)
+	}
 	var fallback *apprmodel.ApprovalNode // 第一个非 CONDITION 目标作兜底
 	for _, tgt := range targets {
 		if tgt.NodeType == apprmodel.NodeTypeCondition {
 			cond, e := s.condRepo.GetByNodeID(ctx, tgt.ID)
+			if instance.Type == apprmodel.FormTypeLeave && (e != nil || cond == nil || validateConditionRules(tgt.Name, cond.ConditionConfig) != nil) {
+				return nil, fmt.Errorf("请检查「%s」分支条件", tgt.Name)
+			}
 			if e == nil && cond != nil && evalCondition(cond.ConditionConfig, data) {
 				return tgt, nil // 匹配,返回 CONDITION(由 createNodeTasks 穿透)
 			}
@@ -944,6 +974,15 @@ func (s *ApprovalService) saveAutoPassRecord(ctx context.Context, instanceID, no
 
 // updateResourceStatus 更新业务资源的审批状态(白名单表名,防注入)。
 func (s *ApprovalService) updateResourceStatus(ctx context.Context, formType string, resourceID uint, status string) error {
+	if formType == apprmodel.FormTypeLeave {
+		legacy := map[string]string{
+			apprmodel.StatusApproving:  hrm.LeaveStatusPending,
+			apprmodel.StatusApproved:   hrm.LeaveStatusApproved,
+			apprmodel.StatusUnapproved: hrm.LeaveStatusRejected,
+			apprmodel.StatusRevoked:    hrm.LeaveStatusCanceled,
+		}
+		return repository.DBFrom(ctx).Model(&hrm.HrmLeave{}).Where("id = ?", resourceID).Updates(map[string]any{"approval_status": status, "status": legacy[status]}).Error
+	}
 	table, ok := apprmodel.FormTable[formType]
 	if !ok {
 		return nil

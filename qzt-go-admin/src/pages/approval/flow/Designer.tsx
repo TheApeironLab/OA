@@ -14,7 +14,7 @@ import {
   type Connection,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { App, Button, Space, Spin } from 'antd'
+import { App, Button, Space, Spin, Switch } from 'antd'
 import { getApprovalFlow, saveApprovalFlowDesign } from '../../../services/approval'
 import type { ApprovalFlowDetail, SaveDesignRequest } from '../../../types/approval'
 import NodeConfigPanel from './NodeConfigPanel'
@@ -35,6 +35,7 @@ function DesignerInner({ flowId, onClose }: DesignerProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [isFirstOnly, setIsFirstOnly] = useState(false)
   const [detail, setDetail] = useState<ApprovalFlowDetail | null>(null)
   const { getNodes, getEdges } = useReactFlow()
 
@@ -45,10 +46,11 @@ function DesignerInner({ flowId, onClose }: DesignerProps) {
       try {
         const res = await getApprovalFlow(flowId)
         setDetail(res)
+        setIsFirstOnly(res.duplicate_approver_rule === 'FIRST_ONLY')
         const flowNodes = res.nodes ?? []
         const flowLinks = res.links ?? []
         const flowApprovers = res.approvers ?? []
-        const flowConditions = (res.conditions ?? []) as { node_id?: number; condition_config?: string }[]
+        const flowConditions = (res.conditions ?? []) as { id: number; node_id?: number; condition_config?: string }[]
 
         if (flowNodes.length === 0) {
           // 空流程:seed START → END(竖版:结束在开始正下方)
@@ -73,7 +75,7 @@ function DesignerInner({ flowId, onClose }: DesignerProps) {
 
         // 转换后端数据 → React Flow
         const approverMap = new Map(flowApprovers.map((a) => [String(a.id), a]))
-        const condMap = new Map(flowConditions.map((c) => [String(c.node_id ?? ''), c.condition_config]))
+        const condMap = new Map(flowConditions.map((c) => [String(c.node_id ?? c.id), c.condition_config]))
 
         const rfNodes: Node<ApprovalNodeData>[] = flowNodes.map((n) => {
           const numStr = String(n.id)
@@ -200,16 +202,16 @@ function DesignerInner({ flowId, onClose }: DesignerProps) {
         }
       })
 
-      const isExpense = detail?.form_type === 'EXPENSE'
+      const isManual = detail?.form_type === 'EXPENSE' || detail?.form_type === 'LEAVE'
       const reqApprovers = allNodes
         .filter((n) => (n.data as ApprovalNodeData).nodeType === 'APPROVER')
         .map((n) => {
           const cfg = ((n.data as ApprovalNodeData).approverConfig ?? {}) as Record<string, unknown>
           return {
             node_number: n.id,
-            approval_type: isExpense ? 'MANUAL' : (cfg.approval_type as string) || 'AUTO_PASS',
+            approval_type: isManual ? 'MANUAL' : (cfg.approval_type as string) || 'AUTO_PASS',
             multi_approver_mode: (cfg.multi_approver_mode as string) || 'ANY',
-            empty_approver_action: isExpense ? 'REJECT' : (cfg.empty_approver_action as string) || 'AUTO_PASS',
+            empty_approver_action: isManual ? 'REJECT' : (cfg.empty_approver_action as string) || 'AUTO_PASS',
             fallback_approver: cfg.fallback_approver as number | undefined,
             same_submitter_action: (cfg.same_submitter_action as string) || 'SKIP',
             approver_type: (cfg.approver_type as string) || 'MEMBER',
@@ -234,6 +236,7 @@ function DesignerInner({ flowId, onClose }: DesignerProps) {
       }))
 
       const payload: SaveDesignRequest = {
+        duplicate_approver_rule: detail?.form_type === 'LEAVE' ? (isFirstOnly ? 'FIRST_ONLY' : 'EACH') : undefined,
         nodes: reqNodes,
         approvers: reqApprovers,
         conditions: reqConditions,
@@ -285,6 +288,12 @@ function DesignerInner({ flowId, onClose }: DesignerProps) {
           </span>
         </Space>
         <Space>
+          {detail?.form_type === 'LEAVE' && (
+            <Space style={{ whiteSpace: 'nowrap' }}>
+              <span>重复审批人仅审一次</span>
+              <Switch aria-label="重复审批人仅审一次" checked={isFirstOnly} onChange={setIsFirstOnly} />
+            </Space>
+          )}
           <Button onClick={onClose}>关闭</Button>
           <Button type="primary" loading={saving} onClick={handleSave}>
             保存设计

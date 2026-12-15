@@ -234,7 +234,7 @@ body,
   align-items: center;
   gap: 4px;
   padding: 4px 12px;
-  background: var(--ant-color-bg-container);
+  background: var(--ant-color-bg-layout);
   border-block-end: 1px solid var(--ant-color-border-secondary);
   overflow-x: auto;
   scrollbar-width: thin;
@@ -265,9 +265,15 @@ body,
 }
 
 .qzt-tab.active {
-  background: var(--ant-color-primary-bg);
-  color: var(--ant-color-primary-text);
+  background: var(--ant-color-bg-elevated);
+  color: var(--ant-color-text);
+  box-shadow: 0 1px 3px rgb(15 23 42 / 12%), 0 0 0 1px rgb(15 23 42 / 4%);
   font-weight: 600;
+}
+
+.qzt-theme-dark .qzt-tab.active {
+  background: var(--ant-color-fill-secondary);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 25%);
 }
 
 .qzt-tab-title {
@@ -291,6 +297,15 @@ body,
   min-height: 0;
   overflow: auto;
   padding: var(--qzt-page-inset);
+}
+
+/* 覆盖 QueryFilter 为横向表单内联设置的固定标签宽度和对应的输入区宽度限制。 */
+.qzt-content .ant-pro-table-search .ant-pro-query-filter.ant-form-horizontal .ant-form-item-label {
+  flex: 0 0 auto !important;
+}
+
+.qzt-content .ant-pro-table-search .ant-pro-query-filter.ant-form-horizontal .ant-form-item-label + .ant-form-item-control {
+  max-width: 100% !important;
 }
 
 .qzt-content .ant-pro-table-list-toolbar-title {
