@@ -37,9 +37,9 @@ server {
         proxy_buffering off;
         proxy_pass http://${QZT_UPSTREAM}/mcp;
     }
-    location = /prod-api/system/auth/vasi/callback {
+    location ^~ /prod-api/system/auth/vasi/ {
         access_log off;
-        proxy_pass http://${QZT_UPSTREAM}/system/auth/vasi/callback;
+        proxy_pass http://${QZT_UPSTREAM}/system/auth/vasi/;
     }
     # The collaboration WebSocket authenticates via query string.
     location ~ ^/prod-api/kb/documents/[0-9]+/collab$ {
