@@ -14,7 +14,7 @@ import (
 // validated before submission so a missing signer cannot silently skip a step.
 var officeStages = map[string][]string{
 	m.FormTypeExpense:      {"部门负责人", "财务复核", "财务负责人", "总经理"},
-	m.FormTypePayment:      {"部门负责人", "财务复核", "财务部负责人", "财务总监", "总经理"},
+	m.FormTypePayment:      {"财务复核", "总经理"},
 	m.FormTypePaymentRetry: {"财务总监"},
 	m.FormTypeSeal:         {"部门负责人", "分管领导", "总经理"},
 }
@@ -72,8 +72,20 @@ func (s *ApprovalService) officePath(ctx context.Context, t string, vid, user ui
 	inst := &m.ApprovalInstance{Type: t, FlowVersionID: vid}
 	prev := start.ID
 	var steps []OfficeStep
-	var director uint
+	var financeReviewer uint
 	stages := officeStages[t]
+	if t == m.FormTypePayment {
+		nodes, err := s.nodeRepo.ListByVersion(ctx, vid)
+		if err != nil {
+			return nil, err
+		}
+		// 已发布的五级设计仍按原节点和财务总监分权要求执行。
+		if len(nodes) == 7 {
+			stages = []string{"部门负责人", "财务复核", "财务部负责人", "财务总监", "总经理"}
+		} else if len(nodes) != len(stages)+2 {
+			return nil, errors.New("请款审批请配置财务复核和总经理两个审批节点")
+		}
+	}
 	count := len(stages)
 	if t == m.FormTypeExpense {
 		// 报销模板只用于初始化。除起点和终点，其余节点必须全部在串行路径上。
@@ -103,11 +115,11 @@ func (s *ApprovalService) officePath(ctx context.Context, t string, vid, user ui
 			return nil, err
 		}
 		if t == m.FormTypePayment {
-			if n.Name == "财务总监" {
-				director = ids[0]
+			if i == count-2 {
+				financeReviewer = ids[0]
 			}
-			if n.Name == "总经理" && director == ids[0] {
-				return nil, errors.New("请款的财务总监和总经理须分别指定审批人")
+			if n.Name == "总经理" && financeReviewer == ids[0] {
+				return nil, fmt.Errorf("请款的%s和总经理须分别指定审批人", stages[i-1])
 			}
 		}
 		steps = append(steps, OfficeStep{Name: n.Name, People: []string{userDisplayName(ctx, s.userRepo, ids[0])}})

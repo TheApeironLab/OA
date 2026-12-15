@@ -128,7 +128,7 @@ export default function NodeConfigPanel({ node, formType, formKey, onChange }: N
   const isApprover = data.nodeType === 'APPROVER'
   const isCondition = data.nodeType === 'CONDITION'
   const isLeave = formType === 'LEAVE'
-  const isManual = formType === 'EXPENSE' || isLeave
+  const isManual = formType === 'EXPENSE' || formType === 'PAYMENT' || isLeave
   const isStart = data.nodeType === 'START'
 
   // 条件字段元数据(仅 CONDITION 节点加载)

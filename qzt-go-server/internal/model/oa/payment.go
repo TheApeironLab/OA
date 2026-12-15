@@ -8,6 +8,7 @@ import (
 
 // PaymentTerms are the beneficiary and commercial terms sent for approval.
 type PaymentTerms struct {
+	CategoryLabel      string `json:"category_label,omitempty" gorm:"-"`
 	Category           string `json:"category"`
 	OrdinaryNonRelated bool   `json:"ordinary_non_related"`
 	Beneficiary        string `json:"beneficiary"`

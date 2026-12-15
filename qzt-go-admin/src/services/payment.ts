@@ -1,7 +1,7 @@
 import request from '../utils/request'
 
 export interface PaymentInput {
-  category: 'GOODS' | 'SERVICE'
+  category: string
   ordinary_non_related: boolean
   beneficiary: string
   bank: string
@@ -29,13 +29,26 @@ export interface PaymentRequest extends PaymentInput {
 }
 
 export interface PaymentDetail extends PaymentRequest {
+  created_at: string
+  applicant_name: string
+  department_name: string
+  cashier_name: string
+  return_operator: string
+  approval_steps: {
+    instance_id: number
+    node_name: string
+    approver: string
+    result: string
+    comment: string
+    handled_at: string | null
+  }[]
   successor_id?: number
   submissions: {
     id: number
     instance_id?: number
     exception?: { kind: string; source_no: string; date: string; reason: string; previous_terms: PaymentInput }
     created_at: string
-    terms: PaymentInput
+    terms: PaymentInput & { category_label?: string }
     evidence: { id: number; file_name: string; object_key: string }[]
   }[]
 }

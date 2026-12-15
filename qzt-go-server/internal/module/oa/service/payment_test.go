@@ -78,16 +78,23 @@ func paymentTestDB(t *testing.T) *gorm.DB {
 			}
 		}
 	}
-	if err := db.AutoMigrate(&model.SysAttachment{}); err != nil {
+	if err := db.AutoMigrate(&model.SysAttachment{}, &model.SysDict{}, &model.SysDictItem{}); err != nil {
 		t.Fatal(err)
 	}
 	for _, sql := range []string{
+		"INSERT INTO sys_dict (id,code,name,status) VALUES (1,'OA_PAYMENT_CATEGORY','请款类别',1)",
+		"INSERT INTO sys_dict_item (dict_id,label,value,status) VALUES (1,'商品采购','GOODS',1),(1,'技术服务','TECH_SERVICE',1),(1,'停用','DISABLED',0)",
 		"CREATE TABLE sys_role (id INTEGER PRIMARY KEY, code TEXT, status INTEGER, deleted_at TIMESTAMP)",
-		"CREATE TABLE sys_user (id INTEGER PRIMARY KEY, status INTEGER, deleted_at TIMESTAMP)",
+		"CREATE TABLE sys_user (id INTEGER PRIMARY KEY, status INTEGER, deleted_at TIMESTAMP, nickname TEXT, username TEXT, dept_id INTEGER)",
 		"CREATE TABLE sys_user_role (sys_role_id INTEGER,sys_user_id INTEGER)",
 		"CREATE TABLE approval_instance (id INTEGER PRIMARY KEY, type TEXT, resource_id INTEGER, deleted_at TIMESTAMP)",
-		"CREATE TABLE approval_task (instance_id INTEGER, approver_id INTEGER, delegator_id INTEGER, deleted_at TIMESTAMP)",
-		"INSERT INTO sys_user VALUES (12,1,NULL)",
+		"CREATE TABLE approval_task (id INTEGER PRIMARY KEY, instance_id INTEGER, approver_id INTEGER, delegator_id INTEGER, deleted_at TIMESTAMP, node_id INTEGER, status TEXT)",
+		"CREATE TABLE hrm_department (id INTEGER PRIMARY KEY, name TEXT, deleted_at TIMESTAMP)",
+		"CREATE TABLE approval_node (id INTEGER PRIMARY KEY, name TEXT)",
+		"CREATE TABLE approval_record (id INTEGER PRIMARY KEY, instance_id INTEGER, task_id INTEGER, result TEXT, comment TEXT, created_at DATETIME, deleted_at TIMESTAMP)",
+		"INSERT INTO sys_user (id,status,nickname,dept_id) VALUES (12,1,'出纳',NULL),(11,1,'申请人',1),(51,1,'复核人',NULL)",
+		"INSERT INTO hrm_department VALUES (1,'测试部',NULL)",
+		"INSERT INTO approval_node VALUES (1,'财务复核')",
 		"INSERT INTO sys_role VALUES (1,'oa_cashier',1,NULL)",
 		"INSERT INTO sys_user_role VALUES (1,12)",
 	} {
@@ -103,7 +110,7 @@ func TestPaymentApprovalAndExceptions(t *testing.T) {
 	ctx := context.Background()
 	const owner, cashier, stranger = uint(11), uint(12), uint(99)
 	svc := NewPaymentService()
-	input := PaymentInput{Category: "SERVICE", OrdinaryNonRelated: true, Beneficiary: "测试单位", Bank: "测试银行", AccountNo: "111122223333", Amount: "10.01", Purpose: "测试服务", Basis: "TEST-SERVICE"}
+	input := PaymentInput{Category: "TECH_SERVICE", OrdinaryNonRelated: true, Beneficiary: "测试单位", Bank: "测试银行", AccountNo: "111122223333", Amount: "10.01", Purpose: "测试服务", Basis: "TEST-SERVICE"}
 	row, err := svc.Create(ctx, owner, input)
 	if err != nil {
 		t.Fatal(err)
@@ -137,6 +144,11 @@ func TestPaymentApprovalAndExceptions(t *testing.T) {
 		t.Fatalf("private draft visibility: %v %v", ok, err)
 	}
 	evidence(row.ID, owner)
+	for _, category := range []string{"DISABLED", "UNKNOWN"} {
+		if err := svc.Update(ctx, row.ID, owner, PaymentInput{Category: category}); err == nil {
+			t.Fatalf("accepted invalid category %s", category)
+		}
+	}
 	if err := submit(row.ID, stranger, "PAYMENT", true); err == nil {
 		t.Fatal("stranger submitted draft")
 	}
@@ -145,6 +157,10 @@ func TestPaymentApprovalAndExceptions(t *testing.T) {
 	}
 	if err := submit(row.ID, owner, "PAYMENT", true); err != nil {
 		t.Fatal(err)
+	}
+	var snapshot oa.PaymentSubmission
+	if err := db.Where("request_id=?", row.ID).First(&snapshot).Error; err != nil || snapshot.Terms.CategoryLabel != "技术服务" {
+		t.Fatalf("category snapshot: %q, %v", snapshot.Terms.CategoryLabel, err)
 	}
 	if err := svc.Update(ctx, row.ID, owner, input); err == nil {
 		t.Fatal("edited approved payment")
@@ -217,7 +233,7 @@ func TestPaymentApprovalAndExceptions(t *testing.T) {
 	if err = db.Exec("INSERT INTO approval_instance VALUES (1,'PAYMENT',?,NULL)", child.ID).Error; err != nil {
 		t.Fatal(err)
 	}
-	if err = db.Exec("INSERT INTO approval_task VALUES (1,14,NULL,NULL)").Error; err != nil {
+	if err = db.Exec("INSERT INTO approval_task (id,instance_id,approver_id) VALUES (1,1,14)").Error; err != nil {
 		t.Fatal(err)
 	}
 	if ok, err := CanViewPayment(ctx, row.ID, 14); err != nil || !ok {
@@ -301,7 +317,7 @@ func TestPaymentReviewerReadsOnlyTheirVersion(t *testing.T) {
 			if err := tx.Exec("INSERT INTO approval_instance VALUES (?,'PAYMENT',?,NULL)", inst, row.ID).Error; err != nil {
 				return err
 			}
-			if err := tx.Exec("INSERT INTO approval_task VALUES (?,?,NULL,NULL)", inst, reviewer).Error; err != nil {
+			if err := tx.Exec("INSERT INTO approval_task (id,instance_id,approver_id,node_id,status) VALUES (?,?,?,1,'APPROVING')", inst, inst, reviewer).Error; err != nil {
 				return err
 			}
 			if err := BindPaymentSubmission(ctx, row.ID, inst); err != nil {
@@ -314,7 +330,11 @@ func TestPaymentReviewerReadsOnlyTheirVersion(t *testing.T) {
 	}
 	a := addFile("a.pdf")
 	bind(1, first)
-	if _, err := svc.Get(ctx, row.ID, first); err != nil {
+	detail, err := svc.Get(ctx, row.ID, first)
+	if err != nil || detail.ApplicantName != "申请人" || detail.DepartmentName != "测试部" || len(detail.ApprovalSteps) != 1 || detail.ApprovalSteps[0].Approver != "复核人" || detail.ApprovalSteps[0].HandledAt != nil {
+		t.Fatalf("pending progress: %+v %v", detail, err)
+	}
+	if err := db.Exec("INSERT INTO approval_record VALUES (1,1,1,'REJECT','第一轮意见',CURRENT_TIMESTAMP,NULL)").Error; err != nil {
 		t.Fatal(err)
 	}
 	if err := db.Model(row).Update("approval_status", "UNAPPROVED").Error; err != nil {
@@ -353,6 +373,9 @@ func TestPaymentReviewerReadsOnlyTheirVersion(t *testing.T) {
 	newer, err := svc.Get(ctx, row.ID, second)
 	if err != nil || len(newer.Submissions) != 1 {
 		t.Fatalf("new reviewer history: %+v %v", newer, err)
+	}
+	if len(newer.ApprovalSteps) != 1 || newer.ApprovalSteps[0].InstanceID != 2 {
+		t.Fatal("reviewer saw another submission's approval history")
 	}
 	if newer.Submissions[0].Terms.AccountNo != input.AccountNo {
 		t.Fatal("new snapshot has wrong account")

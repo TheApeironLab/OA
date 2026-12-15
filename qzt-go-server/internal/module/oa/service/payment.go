@@ -16,6 +16,7 @@ import (
 	"qzt-go-server/internal/model"
 	oa "qzt-go-server/internal/model/oa"
 	"qzt-go-server/internal/repository"
+	"qzt-go-server/pkg/xtime"
 )
 
 const (
@@ -35,6 +36,28 @@ var paymentAccount = regexp.MustCompile(`^[0-9A-Za-z-]{4,64}$`)
 var paymentOrdinaryLimit = decimal.NewFromInt(5000000)
 var errPaymentAccess = errors.New("请款单不存在或无权访问")
 
+// 历史购买服务包含非技术类服务，保留原有编码和含义。
+func paymentCategoryLabel(db *gorm.DB, code string) (string, error) {
+	if code == "" {
+		return "", nil
+	}
+	if code == "SERVICE" {
+		return "购买服务", nil
+	}
+	if utf8.RuneCountInString(code) > 16 {
+		return "", errors.New("请款类别编码不能超过 16 个字符")
+	}
+	var item model.SysDictItem
+	err := db.Model(&model.SysDictItem{}).Select("sys_dict_item.label").
+		Joins("JOIN sys_dict d ON d.id = sys_dict_item.dict_id").
+		Where("d.code = ? AND d.status = 1 AND d.deleted_at IS NULL", "OA_PAYMENT_CATEGORY").
+		Where("sys_dict_item.value = ? AND sys_dict_item.status = 1", code).First(&item).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return "", errors.New("请选择有效的请款类别")
+	}
+	return item.Label, err
+}
+
 func normalizePayment(input PaymentInput) (PaymentInput, error) {
 	input.Category = strings.TrimSpace(input.Category)
 	input.Beneficiary = strings.TrimSpace(input.Beneficiary)
@@ -42,9 +65,7 @@ func normalizePayment(input PaymentInput) (PaymentInput, error) {
 	input.AccountNo = strings.ReplaceAll(strings.TrimSpace(input.AccountNo), " ", "")
 	input.Purpose = strings.TrimSpace(input.Purpose)
 	input.Basis = strings.TrimSpace(input.Basis)
-	if input.Category != "" && input.Category != "GOODS" && input.Category != "SERVICE" {
-		return input, errors.New("请选择采购商品或购买服务")
-	}
+	input.CategoryLabel = ""
 	if utf8.RuneCountInString(input.Beneficiary) > 150 || utf8.RuneCountInString(input.Bank) > 150 || utf8.RuneCountInString(input.Purpose) > 500 || utf8.RuneCountInString(input.Basis) > 500 {
 		return input, errors.New("收款单位和银行限 150 字，用途和付款依据限 500 字")
 	}
@@ -79,6 +100,9 @@ func (s *PaymentService) Create(ctx context.Context, userID uint, input PaymentI
 	}
 	terms, err := normalizePayment(input)
 	if err != nil {
+		return nil, err
+	}
+	if _, err := paymentCategoryLabel(repository.DBFrom(ctx), terms.Category); err != nil {
 		return nil, err
 	}
 	row := newPayment(terms, userID)
@@ -118,6 +142,9 @@ func (s *PaymentService) Update(ctx context.Context, id, userID uint, input Paym
 			}
 			row.Beneficiary, row.Bank, row.AccountNo = terms.Beneficiary, terms.Bank, terms.AccountNo
 		default:
+			if _, err := paymentCategoryLabel(tx, terms.Category); err != nil {
+				return err
+			}
 			row.PaymentTerms = terms
 		}
 		return tx.Save(row).Error
@@ -166,10 +193,24 @@ func CanViewPayment(ctx context.Context, id, userID uint) (bool, error) {
 	return count == 1, err
 }
 
+type PaymentApprovalStep struct {
+	InstanceID uint            `json:"instance_id"`
+	NodeName   string          `json:"node_name"`
+	Approver   string          `json:"approver"`
+	Result     string          `json:"result"`
+	Comment    string          `json:"comment"`
+	HandledAt  *xtime.DateTime `json:"handled_at"`
+}
+
 type PaymentDetail struct {
 	oa.PaymentRequest
-	Submissions []oa.PaymentSubmission `json:"submissions"`
-	SuccessorID uint                   `json:"successor_id"`
+	ApplicantName  string                 `json:"applicant_name"`
+	DepartmentName string                 `json:"department_name"`
+	CashierName    string                 `json:"cashier_name"`
+	ReturnOperator string                 `json:"return_operator"`
+	ApprovalSteps  []PaymentApprovalStep  `json:"approval_steps"`
+	Submissions    []oa.PaymentSubmission `json:"submissions"`
+	SuccessorID    uint                   `json:"successor_id"`
 }
 
 func (s *PaymentService) Get(ctx context.Context, id, userID uint) (*PaymentDetail, error) {
@@ -189,12 +230,61 @@ func (s *PaymentService) Get(ctx context.Context, id, userID uint) (*PaymentDeta
 	if err = snapshots.Order("oa_payment_submission.id DESC").Find(&d.Submissions).Error; err != nil {
 		return nil, err
 	}
+	if err := d.loadProgress(repository.DBFrom(ctx)); err != nil {
+		return nil, err
+	}
 	childScope, err := paymentScope(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
 	err = childScope.Select("id").Where("parent_id=?", id).Scan(&d.SuccessorID).Error
 	return d, err
+}
+
+func (d *PaymentDetail) loadProgress(db *gorm.DB) error {
+	var people []struct {
+		ID         uint
+		Name       string
+		Department string
+	}
+	err := db.Table("sys_user u").
+		Select("u.id, COALESCE(NULLIF(u.nickname,''),u.username) AS name, dept.name AS department").
+		Joins("LEFT JOIN hrm_department dept ON dept.id=u.dept_id AND dept.deleted_at IS NULL").
+		Where("u.id IN ?", []uint{d.ApplicantID, d.PaidBy, d.ReturnBy}).Scan(&people).Error
+	if err != nil {
+		return err
+	}
+	for _, person := range people {
+		if person.ID == d.ApplicantID {
+			d.ApplicantName, d.DepartmentName = person.Name, person.Department
+		}
+		if person.ID == d.PaidBy {
+			d.CashierName = person.Name
+		}
+		if person.ID == d.ReturnBy {
+			d.ReturnOperator = person.Name
+		}
+	}
+
+	// 只能展示本次访问可见的送审版本，不能按单号读取其他轮次的审批意见。
+	var ids []uint
+	for _, submission := range d.Submissions {
+		if submission.InstanceID != nil {
+			ids = append(ids, *submission.InstanceID)
+		}
+	}
+	d.ApprovalSteps = []PaymentApprovalStep{}
+	if len(ids) == 0 {
+		return nil
+	}
+	return db.Table("approval_task t").
+		Select("t.instance_id, n.name AS node_name, COALESCE(NULLIF(u.nickname,''),u.username) AS approver, COALESCE(r.result,t.status) AS result, r.comment, r.created_at AS handled_at").
+		Joins("LEFT JOIN approval_node n ON n.id=t.node_id").
+		Joins("LEFT JOIN sys_user u ON u.id=t.approver_id").
+		Joins("LEFT JOIN approval_record r ON r.instance_id=t.instance_id AND r.task_id=t.id AND r.deleted_at IS NULL").
+		Where("t.instance_id IN ? AND t.deleted_at IS NULL", ids).
+		Where("r.id IS NOT NULL OR t.status IN ('APPROVING','PENDING')").
+		Order("t.instance_id, t.id, r.id").Scan(&d.ApprovalSteps).Error
 }
 
 type PaymentPage struct {
@@ -256,6 +346,10 @@ func ValidatePaymentSubmission(tx *gorm.DB, formType string, id, userID uint) er
 	}
 	if terms.Category == "" || terms.Purpose == "" || terms.Basis == "" || terms.Beneficiary == "" || terms.Bank == "" || terms.AccountNo == "" || terms.Amount == "0.00" {
 		return errors.New("请补齐请款类别、金额、用途、收款信息及付款依据")
+	}
+	terms.CategoryLabel, err = paymentCategoryLabel(tx, terms.Category)
+	if err != nil {
+		return err
 	}
 	amount, _ := decimal.NewFromString(terms.Amount)
 	if !terms.OrdinaryNonRelated || amount.GreaterThan(paymentOrdinaryLimit) {

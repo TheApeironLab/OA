@@ -1,3 +1,5 @@
+import dayjs from 'dayjs'
+import PaymentProgress from './PaymentProgress'
 import { useEffect, useRef, useState } from 'react'
 import { Alert, App, Button, Checkbox, Collapse, Descriptions, Drawer, Form, Input, InputNumber, Modal, Segmented, Select, Space, Tag, Typography } from 'antd'
 import { PlusOutlined } from '@ant-design/icons'
@@ -7,11 +9,11 @@ import OAEvidencePanel from '../../../components/OAEvidencePanel'
 import OfficeSubmitButton from '../../../components/OfficeSubmitButton'
 import ApprovalFlowSetup from '../../../components/ApprovalFlowSetup'
 import { createPayment, getPayment, listPayments, markPaymentPaid, returnPayment, signPaymentEvidence, submitPayment, updatePayment, type PaymentDetail, type PaymentInput, type PaymentRequest, type PaymentReturn } from '../../../services/payment'
+import { useDictStore } from '../../../stores/dict'
 import { useAuthStore } from '../../../stores/auth'
 import { APPROVAL_STATUS_MAP, canResubmitApproval } from '../../../types/oa'
 
 const kinds = { ORDINARY: '普通请款', BANK_RETRY: '网银退回重办', ACCOUNT_CHANGE: '收款账户变更' }
-const categories = { GOODS: '采购商品', SERVICE: '购买服务' }
 const settlements = { UNPAID: '待付款', PAID: '已付款', RETURNED: '已退回' }
 
 function approvalTag(status: string) {
@@ -24,8 +26,14 @@ function settlementText(row: PaymentRequest) {
 }
 
 function PaymentFields({ accountsOnly }: { accountsOnly: boolean }) {
+  const dictionary = useDictStore(s => s.dicts.find(d => d.code === 'OA_PAYMENT_CATEGORY'))
+  const category = Form.useWatch('category')
+  const options = dictionary?.status === 1 ? useDictStore.getState().options(dictionary.code) : []
+  if (category === 'SERVICE') {
+    options.push({ value: 'SERVICE', label: '购买服务' })
+  }
   return <>
-    <Form.Item label="采购类别" name="category"><Select disabled={accountsOnly} options={Object.entries(categories).map(([value, label]) => ({ value, label }))} /></Form.Item>
+    <Form.Item label="请款类别" name="category"><Select disabled={accountsOnly} options={options} placeholder="请选择请款类别" /></Form.Item>
     <Form.Item label="请款金额（元）" name="amount"><InputNumber stringMode min="0" precision={2} disabled={accountsOnly} style={{ width: '100%' }} /></Form.Item>
     <Form.Item label="收款单位" name="beneficiary"><Input maxLength={150} /></Form.Item>
     <Form.Item label="开户行" name="bank"><Input maxLength={150} /></Form.Item>
@@ -51,6 +59,7 @@ export default function PaymentPage() {
   const [busy, setBusy] = useState(false)
   const [form] = Form.useForm<PaymentInput>()
   const [cashierForm] = Form.useForm<{ date: string; receipt_no: string; reason: string; kind: PaymentReturn['kind'] }>()
+  const categoryLabel = useDictStore(s => s.label('OA_PAYMENT_CATEGORY', row?.category))
   const userID = useAuthStore(s => s.profile?.id)
 
   useEffect(() => {
@@ -70,7 +79,7 @@ export default function PaymentPage() {
   const reload = () => { table.current?.reload(); setRefresh(value => value + 1) }
   const editDraft = (mode: 'new' | 'edit') => {
     form.resetFields()
-    form.setFieldsValue(mode === 'edit' && row ? row : { category: 'GOODS', ordinary_non_related: false })
+    form.setFieldsValue(mode === 'edit' && row ? row : { category: useDictStore.getState().options('OA_PAYMENT_CATEGORY')[0]?.value, ordinary_non_related: false })
     setEdit(mode)
   }
   const saveDraft = async () => {
@@ -129,7 +138,7 @@ export default function PaymentPage() {
 
   return <>
     <ProTable<PaymentRequest> rowKey="id" actionRef={table} search={false} columns={columns} scroll={{ x: 'max-content' }}
-      headerTitle="采购与服务请款" params={{ queue }}
+      headerTitle="请款申请" params={{ queue }}
       request={async ({ current = 1, pageSize = 10 }) => {
         const data = await listPayments({ page: current, page_size: pageSize, queue })
         setCashier(data.cashier)
@@ -148,25 +157,27 @@ export default function PaymentPage() {
       {row && <Space direction="vertical" size="large" style={{ width: '100%' }}>
         <Descriptions bordered size="small" column={2} items={[
           { key: 'no', label: '单号', children: row.request_no, span: 2 },
+          { key: 'applicant', label: '申请人', children: row.applicant_name || '#' + row.applicant_id },
+          { key: 'department', label: '申请部门', children: row.department_name || '未设置' },
+          { key: 'time', label: row.submissions.length ? '申请时间' : '创建时间', children: dayjs(row.submissions.at(-1)?.created_at ?? row.created_at).format('YYYY-MM-DD HH:mm:ss'), span: 2 },
           { key: 'status', label: '审批', children: approvalTag(row.approval_status) },
           { key: 'paid', label: '付款', children: settlementText(row) },
-          { key: 'cat', label: '类别', children: categories[row.category] },
+          { key: 'cat', label: '请款类别', children: row.category === 'SERVICE' ? '购买服务' : categoryLabel },
           { key: 'amount', label: '金额', children: '¥' + row.amount },
           { key: 'name', label: '收款单位', children: row.beneficiary, span: 2 },
           { key: 'bank', label: '开户行', children: row.bank, span: 2 },
           { key: 'account', label: '收款账号', children: row.account_no, span: 2 },
           { key: 'purpose', label: '用途', children: row.purpose, span: 2 },
           { key: 'basis', label: '付款依据', children: row.basis, span: 2 },
-          ...(row.paid_by ? [{ key: 'receipt', label: '付款记录', children: `${row.paid_date} · 回单 ${row.receipt_no} · 出纳 #${row.paid_by}`, span: 2 }] : []),
-          ...(row.return_date ? [{ key: 'return', label: '退回记录', children: `${row.return_date} · ${row.return_reason}`, span: 2 }] : []),
         ]} />
         {(row.parent_id || row.successor_id) ? <Space>{row.parent_id && <Button onClick={() => show(row.parent_id)}>查看原请款单</Button>}{!!row.successor_id && <Button onClick={() => show(row.successor_id)}>查看退回重办单</Button>}</Space> : null}
         <section><Typography.Title level={5}>付款依据附件</Typography.Title>
           <OAEvidencePanel bizType="PAYMENT" resourceId={row.id} editable={editable} />
         </section>
-        {!!row.submissions.length && <Collapse items={row.submissions.map(s => ({
+        <PaymentProgress row={row} />
+        {!!row.submissions.length && <Collapse key={row.id} items={row.submissions.map(s => ({
           key: s.id,
-          label: '送审记录 · ' + new Date(s.created_at).toLocaleString('zh-CN'),
+          label: '送审快照 · ' + dayjs(s.created_at).format('YYYY-MM-DD HH:mm:ss'),
           children: <Space direction="vertical"><span>{s.terms.beneficiary} · ¥{s.terms.amount}</span><span>{s.terms.bank} · {s.terms.account_no}</span><span>{s.terms.purpose} · {s.terms.basis}</span>
             {s.evidence.map(file => <Button key={file.id} type="link" onClick={async () => { if (!s.instance_id) return; const signed = await signPaymentEvidence(row.id, s.instance_id, file.id); window.open(signed.url, '_blank', 'noopener') }}>{file.file_name}</Button>)}</Space>,
         }))} />}

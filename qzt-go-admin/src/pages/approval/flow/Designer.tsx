@@ -202,7 +202,7 @@ function DesignerInner({ flowId, onClose }: DesignerProps) {
         }
       })
 
-      const isManual = detail?.form_type === 'EXPENSE' || detail?.form_type === 'LEAVE'
+      const isManual = detail?.form_type === 'EXPENSE' || detail?.form_type === 'PAYMENT' || detail?.form_type === 'LEAVE'
       const reqApprovers = allNodes
         .filter((n) => (n.data as ApprovalNodeData).nodeType === 'APPROVER')
         .map((n) => {
