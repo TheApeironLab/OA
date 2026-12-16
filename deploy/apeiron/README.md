@@ -8,16 +8,18 @@
 
 从 0.6.1 起，Chart 默认启用 `upgradeBackup.enabled`。首次安装不执行备份。升级时 Helm 先运行 `pre-upgrade` Job，成功后才更新工作负载和执行新版迁移。已导入的 0.6.0 包不含此任务，需使用新包重新预览。
 
-### 站点一次性配置
+### 备份桶配置
 
-由管理员在 OA 命名空间创建独立 Secret `qzt-backup`，或通过 `upgradeBackup.destinationSecret` 指向已有的 OA 备份 Secret。不要将凭据写入 values、代码或发布包。
+Chart 默认通过 `vasi.consumes.objectStorage` 申请独立的可读写桶，并指定保留策略 `retain`。在部署预览中核对 `s3.bucket/v1` 和目标 Secret `qzt-backup`。站点需提供 `s3-provider`，由 Vasi 在执行升级任务前向 OA 命名空间交付凭据。只有备份上传容器引用该 Secret。不要将凭据写入 values、代码或发布包。
 
 | Secret 字段 | 要求 |
 | --- | --- |
 | `S3_ENDPOINT` | 仅含 HTTPS 协议、主机和可选端口，服务端需支持路径式访问 |
-| `S3_BUCKET` | 已创建的私有备份桶，建议与业务卷分开存储 |
-| `S3_ACCESS_KEY_ID`、`S3_SECRET_ACCESS_KEY` | 仅授权备份前缀读写及分片上传所需权限 |
+| `S3_BUCKET` | 独立私有备份桶，建议与业务卷分开存储 |
+| `AWS_ACCESS_KEY_ID`、`AWS_SECRET_ACCESS_KEY` | 由 Job 分别映射为 `S3_ACCESS_KEY_ID`、`S3_SECRET_ACCESS_KEY` |
 | `S3_REGION` | 可选，默认 `us-east-1` |
+
+直接使用 Helm 并沿用手动配置的 Secret 时，传入 `--set vasi.consumes.objectStorage=null --set upgradeBackup.destinationSecret=qzt-backup`，凭证字段沿用 `S3_ACCESS_KEY_ID` 和 `S3_SECRET_ACCESS_KEY`。关闭 `upgradeBackup.enabled` 只停用备份任务，保留 Vasi 存储声明。
 
 私有 CA 通过 `upgradeBackup.caConfigMap` 指向同命名空间中含 `ca.crt` 的 ConfigMap。确保 Pod 能连接存储端点。默认 Job 限时 900 秒，实际也受 Helm 和站点超时约束。节点需有容纳 SQL 原文件、压缩文件和附件归档的临时空间。附件卷使用 ReadWriteOnce 时要允许同节点挂载。
 

@@ -2,6 +2,14 @@ global:
   imageRegistry: ""
 vasi:
   complete: true
+  consumes:
+    objectStorage:
+      capability: s3.bucket/v1
+      secretName: qzt-backup
+      parameters:
+        isolation: dedicated
+        access: read-write
+        retention: retain
   imageContract: vasi.images.v1
   enabled: false
   host: ""
@@ -41,6 +49,5 @@ storage:
   files: 5Gi
 upgradeBackup:
   enabled: true
-  destinationSecret: qzt-backup
   caConfigMap: ""
   deadlineSeconds: 900
