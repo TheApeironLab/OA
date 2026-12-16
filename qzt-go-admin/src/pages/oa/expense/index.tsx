@@ -3,7 +3,8 @@ import { App, Button, Popconfirm, Select, Space, Tag } from 'antd'
 import { PlusOutlined } from '@ant-design/icons'
 import { ProTable, type ActionType, type ProColumns } from '@ant-design/pro-components'
 import Auth from '../../../components/Auth'
-import DictSelect, { DictTag } from '../../../components/DictSelect'
+import ExpenseTypeSelect from './ExpenseTypeSelect'
+import { DictTag } from '../../../components/DictSelect'
 import { deleteExpense, listExpenses, submitExpenseApproval } from '../../../services/oa'
 import { APPROVAL_STATUS_MAP, APPROVAL_STATUS_OPTIONS, type OaExpense, canResubmitApproval} from '../../../types/oa'
 import ExpenseEditModal from './EditModal'
@@ -70,7 +71,7 @@ export default function ExpensePage() {
       title: '费用类型',
       dataIndex: 'expense_type',
       width: 100,
-      renderFormItem: () => <DictSelect code="EXPENSE_TYPE" placeholder="全部" />,
+      renderFormItem: () => <ExpenseTypeSelect placeholder="全部" />,
       render: (_, r) => <DictTag code="EXPENSE_TYPE" value={r.expense_type} />,
     },
     {
