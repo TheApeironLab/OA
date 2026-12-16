@@ -25,6 +25,7 @@ async function run() {
 
   const server = await createServer({
     configFile: false,
+    optimizeDeps: { include: ['xlsx'] },
     plugins: [react(), {
       name: 'oa-online-dev',
       transformIndexHtml() {
