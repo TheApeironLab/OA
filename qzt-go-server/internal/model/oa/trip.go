@@ -10,6 +10,7 @@ import (
 
 // OaBusinessTrip 出差申请单。
 type OaBusinessTrip struct {
+	ApprovalInstanceID uint `json:"approval_instance_id,omitempty" gorm:"-"`
 	ID             uint           `json:"id" gorm:"primaryKey"`
 	// 出差单号
 	TripNo         string         `json:"trip_no" gorm:"size:64;uniqueIndex;not null;comment:出差单号"`

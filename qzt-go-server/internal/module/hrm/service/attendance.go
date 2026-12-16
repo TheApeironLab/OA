@@ -8,8 +8,10 @@ import (
 
 	"github.com/shopspring/decimal"
 
+	apprmodel "qzt-go-server/internal/model/approval"
 	hrmmodel "qzt-go-server/internal/model/hrm"
 	"qzt-go-server/internal/pkg/numbergen"
+	apprrepo "qzt-go-server/internal/repository/approval"
 	"qzt-go-server/internal/repository"
 	hrmrepo "qzt-go-server/internal/repository/hrm"
 	"qzt-go-server/pkg/xtime"
@@ -185,9 +187,40 @@ func (s *AttendanceService) ApproveLeave(ctx context.Context, id, approverID uin
 	return errors.New("请假单须通过审批中心的待办任务处理")
 }
 
-// LeaveList 请假单列表(按员工/单号/类型/审批状态过滤)。
-func (s *AttendanceService) LeaveList(ctx context.Context, page, pageSize int, employeeID uint, leaveNo, leaveType, approvalStatus, status string) ([]hrmmodel.HrmLeave, int64, error) {
-	return s.leaveRepo.Page(ctx, page, pageSize, employeeID, leaveNo, leaveType, approvalStatus, status)
+type LeaveListItem struct {
+	hrmmodel.HrmLeave
+	ApprovalInstanceID uint   `json:"approval_instance_id,omitempty"`
+	EmployeeName       string `json:"employee_name"`
+}
+
+// LeaveList 请假人来自员工档案，可能与提交人不同。
+func (s *AttendanceService) LeaveList(ctx context.Context, page, pageSize int, employeeID uint, leaveNo, leaveType, approvalStatus, status string) ([]LeaveListItem, int64, error) {
+	rows, total, err := s.leaveRepo.Page(ctx, page, pageSize, employeeID, leaveNo, leaveType, approvalStatus, status)
+	if err != nil || len(rows) == 0 {
+		return []LeaveListItem{}, total, err
+	}
+	ids := make([]uint, len(rows))
+	for i, row := range rows {
+		ids[i] = row.EmployeeID
+	}
+	employees, err := s.empRepo.List(ctx, &repository.QueryOptions{
+		Select: []string{"id", "name"},
+		Conds:  []repository.Cond{{Query: "id IN ?", Args: []any{ids}}},
+	})
+	names := make(map[uint]string, len(employees))
+	if err == nil {
+		for _, employee := range employees {
+			names[employee.ID] = employee.Name
+		}
+	}
+	items := make([]LeaveListItem, len(rows))
+	targets := make(map[uint]*uint, len(rows))
+	for i, row := range rows {
+		items[i] = LeaveListItem{HrmLeave: row, EmployeeName: names[row.EmployeeID]}
+		targets[row.ID] = &items[i].ApprovalInstanceID
+	}
+	err = apprrepo.AttachLatestIDs(ctx, apprmodel.FormTypeLeave, targets, 0)
+	return items, total, err
 }
 
 // ── 加班 ──

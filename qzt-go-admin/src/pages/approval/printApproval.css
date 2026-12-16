@@ -1,0 +1,14 @@
+@page { size: A4 portrait; margin: 15mm; }
+body { margin: 0; color: #161616; font: 10pt/1.5 "PingFang SC", "Microsoft YaHei", sans-serif; overflow-wrap: anywhere; }
+h1 { font-size: 18pt; text-align: center; margin: 0 0 5mm; }
+header { display: flex; justify-content: space-between; border-bottom: 1.5pt solid; padding-bottom: 2mm; }
+h2 { margin: 6mm 0 2mm; font-size: 12pt; break-after: avoid; }
+table { width: 100%; border-collapse: collapse; margin-top: 2mm; }
+tr, li { break-inside: avoid; }
+th, td { border: .6pt solid #999; padding: 1.7mm 2mm; text-align: left; white-space: pre-wrap; }
+tbody th { width: 24mm; }
+.info, .records { table-layout: fixed; }
+.records th:nth-child(1) { width: 23mm; }
+.records th:nth-child(2), .records th:nth-child(3) { width: 18mm; }
+.records th:nth-child(4) { width: 28mm; }
+ol { padding-left: 6mm; margin: 0; }

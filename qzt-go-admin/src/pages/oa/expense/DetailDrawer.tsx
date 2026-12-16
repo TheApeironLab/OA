@@ -1,3 +1,5 @@
+import { getApprovalInstance } from '../../../services/approval'
+import PrintButton from '../PrintButton'
 import { ApprovalDetailDrawer } from '../../../components/ResizableDrawer'
 import { useEffect, useState } from 'react'
 import { Alert, Button, Descriptions, Space, Spin, Table, Tag } from 'antd'
@@ -60,6 +62,11 @@ export default function ExpenseDetailDrawer({ open, expenseId, onOpenChange }: D
   return (
     <ApprovalDetailDrawer
       title="报销单详情"
+      extra={e && e.id === expenseId && (
+        <PrintButton title="报销单" number={e.expense_no}
+          status={statusInfo.text} applicant={useUserStore.getState().nickname(e.applicant_id)}
+          loadApproval={detail.approval_ids?.length ? () => getApprovalInstance(detail.approval_ids[0]) : undefined} />
+      )}
       open={open}
       onClose={() => onOpenChange(false)}
       destroyOnHidden

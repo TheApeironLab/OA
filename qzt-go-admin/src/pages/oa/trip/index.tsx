@@ -1,3 +1,4 @@
+import ApplicationDrawer from '../ApplicationDrawer'
 import { useRef, useState } from 'react'
 import { App, Button, Popconfirm, Select, Space, Tag } from 'antd'
 import { PlusOutlined } from '@ant-design/icons'
@@ -13,6 +14,7 @@ import { pageIndexColumn } from '../../../components/IndexTag'
 
 export default function TripPage() {
   usePageGuide('oa.trip')
+  const [detail, setDetail] = useState<OaBusinessTrip | null>(null)
   const { message } = App.useApp()
   const actionRef = useRef<ActionType>(null)
   const [editOpen, setEditOpen] = useState(false)
@@ -32,7 +34,9 @@ export default function TripPage() {
 
   const columns: ProColumns<OaBusinessTrip>[] = [
     pageIndexColumn({ width: 60 }),
-    { title: '单号', dataIndex: 'trip_no', width: 150 },
+    { title: '单号', dataIndex: 'trip_no', width: 150,
+      render: (_, row) => <Button type="link" style={{ padding: 0 }} onClick={() => setDetail(row)}>{row.trip_no}</Button>,
+    },
     { title: '标题', dataIndex: 'title', width: 180, ellipsis: true },
     { title: '目的地', dataIndex: 'destination', width: 120 },
     { title: '出发', dataIndex: 'start_date', width: 120, search: false, render: (_, r) => r.start_date?.slice(0, 10) },
@@ -104,6 +108,7 @@ export default function TripPage() {
           </Space>
         }
       />
+      {detail && <ApplicationDrawer row={detail} onClose={() => setDetail(null)} />}
       <TripEditModal open={editOpen} editingId={editingId} onOpenChange={setEditOpen} onSuccess={() => actionRef.current?.reload()} />
     </>
   )

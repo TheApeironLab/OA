@@ -7,8 +7,10 @@ import (
 
 	"gorm.io/gorm/clause"
 
+	apprmodel "qzt-go-server/internal/model/approval"
 	oamodel "qzt-go-server/internal/model/oa"
 	"qzt-go-server/internal/pkg/numbergen"
+	apprrepo "qzt-go-server/internal/repository/approval"
 	"qzt-go-server/internal/repository"
 	oarepo "qzt-go-server/internal/repository/oa"
 )
@@ -197,7 +199,16 @@ func (s *SealApplicationService) Create(ctx context.Context, req *CreateSealAppl
 
 // List 用印申请列表(单号/标题/审批状态/申请人筛选)。
 func (s *SealApplicationService) List(ctx context.Context, page, pageSize int, applicationNo, title, approvalStatus string, applicantID, userID uint, pendingKeeper ...bool) ([]oamodel.OaSealApplication, int64, error) {
-	return s.repo.PageList(ctx, page, pageSize, applicationNo, title, approvalStatus, applicantID, userID, len(pendingKeeper) > 0 && pendingKeeper[0])
+	rows, total, err := s.repo.PageList(ctx, page, pageSize, applicationNo, title, approvalStatus, applicantID, userID, len(pendingKeeper) > 0 && pendingKeeper[0])
+	if err != nil {
+		return nil, 0, err
+	}
+	targets := make(map[uint]*uint, len(rows))
+	for i := range rows {
+		targets[rows[i].ID] = &rows[i].ApprovalInstanceID
+	}
+	err = apprrepo.AttachLatestIDs(ctx, apprmodel.FormTypeSeal, targets, userID)
+	return rows, total, err
 }
 
 // GetByID 用印申请详情。

@@ -1,3 +1,4 @@
+import ApplicationDrawer from '../ApplicationDrawer'
 import FilePreview from '../../../components/FilePreview'
 import { useEffect, useRef, useState } from 'react'
 import { App, Button, InputNumber, Modal, Popconfirm, Select, Space, Tabs, Tag } from 'antd'
@@ -46,6 +47,7 @@ const loadAllSeals = async (): Promise<OaSeal[]> => {
 }
 
 export default function SealPage() {
+  const [detail, setDetail] = useState<OaSealApplication | null>(null)
   const userID = useAuthStore(s => s.profile?.id)
   const canManageRegistry = useAuthStore(s => s.permissions.includes('*') || !!s.profile?.roles?.some(r => r.status === 1 && ['oa_seal_admin', 'super_admin'].includes(r.code)))
   const [completing, setCompleting] = useState<OaSealApplication | null>(null)
@@ -150,7 +152,9 @@ export default function SealPage() {
   // ---------- Tab2 用印申请 ----------
   const appColumns: ProColumns<OaSealApplication>[] = [
     pageIndexColumn({ width: 60 }),
-    { title: '单号', dataIndex: 'application_no', width: 150 },
+    { title: '单号', dataIndex: 'application_no', width: 150,
+      render: (_, row) => <Button type="link" style={{ padding: 0 }} onClick={() => setDetail(row)}>{row.application_no}</Button>,
+    },
     { title: '标题', dataIndex: 'title', width: 160, ellipsis: true },
     {
       title: '印章',
@@ -292,6 +296,7 @@ export default function SealPage() {
           <label>实际用印份数 <InputNumber min={1} max={completing.copies} precision={0} value={copies} onChange={setCopies} /></label>
         </Space>}
       </Modal>
+      {detail && <ApplicationDrawer row={detail} sealName={sealMap.get(detail.seal_id)?.name || `#${detail.seal_id}`} onClose={() => setDetail(null)} />}
       <SealEditModal open={sealOpen} editingId={editingSealId} onOpenChange={setSealOpen} onSuccess={async () => { await loadMaps(); sealActionRef.current?.reload() }} />
       <SealApplicationEditModal open={appOpen} editingId={editingAppId} onOpenChange={setAppOpen} onSuccess={() => appActionRef.current?.reload()} />
     </>

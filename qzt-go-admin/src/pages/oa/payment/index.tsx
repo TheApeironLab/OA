@@ -1,3 +1,4 @@
+import PrintButton from '../PrintButton'
 import FilePreview from '../../../components/FilePreview'
 import { ApprovalDetailDrawer } from '../../../components/ResizableDrawer'
 import dayjs from 'dayjs'
@@ -154,7 +155,12 @@ export default function PaymentPage() {
         <ApprovalFlowSetup key="retry" formType="PAYMENT_RETRY" label="退回重办审批" />,
         <Button key="create" type="primary" icon={<PlusOutlined />} onClick={() => editDraft('new')}>新建请款</Button>,
       ]} />
-    <ApprovalDetailDrawer title={row ? kinds[row.kind] : '请款详情'} open={selected > 0} onClose={() => show()} loading={!row && !loadError}>
+    <ApprovalDetailDrawer title={row ? kinds[row.kind] : '请款详情'} open={selected > 0} onClose={() => show()} loading={!row && !loadError}
+      extra={row && row.id === selected && (
+        <PrintButton title="请款单" number={row.request_no}
+          applicant={row.applicant_name || '#' + row.applicant_id}
+          status={APPROVAL_STATUS_MAP[row.approval_status]?.text || row.approval_status} />
+      )}>
       {loadError && <Alert type="error" message="无法读取请款单，请检查访问权限或重试" />}
       {row && <Space direction="vertical" size="large" style={{ width: '100%' }}>
         <Descriptions bordered size="small" column={2} items={[

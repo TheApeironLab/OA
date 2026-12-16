@@ -282,11 +282,12 @@ type ReturnableNode struct {
 type InstanceDetail struct {
 	OfficeSnapshot bool `json:"office_snapshot"`
 	apprmodel.ApprovalInstance
-	ResourceTitle string         `json:"resource_title"`
-	FormTypeLabel string         `json:"form_type_label"`
-	Tasks         []detailTask   `json:"tasks"`
-	SubmitterName string         `json:"submitter_name"`
-	Records       []detailRecord `json:"records"`
+	ResourceTitle       string         `json:"resource_title"`
+	FormTypeLabel       string         `json:"form_type_label"`
+	Tasks               []detailTask   `json:"tasks"`
+	SubmitterName       string         `json:"submitter_name"`
+	SubmitterDepartment string         `json:"submitter_department"`
+	Records             []detailRecord `json:"records"`
 	// 可退回节点列表:已完成(已到访)审批节点 id+名称,排除当前节点(向后兼容:仅新增字段)
 	ReturnableNodes []ReturnableNode `json:"returnable_nodes"`
 }
@@ -302,6 +303,11 @@ func (s *TodoService) GetDetail(ctx context.Context, instanceID uint) (*Instance
 		ApprovalInstance: *instance,
 		FormTypeLabel:    formTypeLabel[instance.Type],
 	}
+	// 部门取当前组织关系，历史实例未保存发起时的部门。
+	repository.DBFrom(ctx).Table("sys_user u").
+		Select("d.name").Joins("JOIN hrm_department d ON d.id = u.dept_id AND d.deleted_at IS NULL").
+		Where("u.id = ? AND u.deleted_at IS NULL", instance.SubmitterID).
+		Scan(&detail.SubmitterDepartment)
 	// 查资源标题
 	single := []apprmodel.ApprovalInstance{*instance}
 	titleMap := fetchResourceTitles(ctx, single)

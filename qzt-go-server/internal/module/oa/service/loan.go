@@ -5,8 +5,10 @@ import (
 	"errors"
 	"time"
 
+	apprmodel "qzt-go-server/internal/model/approval"
 	oamodel "qzt-go-server/internal/model/oa"
 	"qzt-go-server/internal/pkg/numbergen"
+	apprrepo "qzt-go-server/internal/repository/approval"
 	"qzt-go-server/internal/repository"
 	oarepo "qzt-go-server/internal/repository/oa"
 	"qzt-go-server/pkg/xtime"
@@ -63,7 +65,16 @@ func (s *LoanService) Create(ctx context.Context, req *CreateLoanRequest, userID
 }
 
 func (s *LoanService) List(ctx context.Context, page, pageSize int, applicantID uint, loanNo, title, loanType, approvalStatus string, repaidStatus int8) ([]oamodel.OaLoan, int64, error) {
-	return s.repo.PageList(ctx, page, pageSize, applicantID, loanNo, title, loanType, approvalStatus, repaidStatus)
+	rows, total, err := s.repo.PageList(ctx, page, pageSize, applicantID, loanNo, title, loanType, approvalStatus, repaidStatus)
+	if err != nil {
+		return nil, 0, err
+	}
+	targets := make(map[uint]*uint, len(rows))
+	for i := range rows {
+		targets[rows[i].ID] = &rows[i].ApprovalInstanceID
+	}
+	err = apprrepo.AttachLatestIDs(ctx, apprmodel.FormTypeLoan, targets, 0)
+	return rows, total, err
 }
 
 func (s *LoanService) GetByID(ctx context.Context, id uint) (*oamodel.OaLoan, error) {

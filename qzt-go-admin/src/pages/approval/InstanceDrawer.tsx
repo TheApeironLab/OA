@@ -2,19 +2,20 @@ import { ApprovalDetailDrawer } from '../../components/ResizableDrawer'
 import ExpenseApprovalSnapshot from '../oa/expense/ExpenseApprovalSnapshot'
 import PaymentApprovalSnapshot from '../oa/payment/PaymentApprovalSnapshot'
 import SealApprovalDocument from '../oa/seal/SealApprovalDocument'
-import { useEffect, useState, type ReactNode } from 'react'
+import { PrinterOutlined } from '@ant-design/icons'
+import printApproval from './printApproval'
+import ApprovalRecords from './ApprovalRecords'
+import { useEffect, useRef, useState } from 'react'
 import {
   App,
   Button,
   Collapse,
   Descriptions,
-  Empty,
   Popconfirm,
   Space,
   Spin,
   Table,
   Tag,
-  Timeline,
   Tooltip,
   Typography,
 } from 'antd'
@@ -59,17 +60,6 @@ const STATUS_TAG: Record<string, { color: string; text: string }> = {
   REJECTED: { color: 'error', text: '已驳回' },
   UNAPPROVED: { color: 'error', text: '已驳回' },
   REVOKED: { color: 'default', text: '已撤回' },
-}
-
-const RESULT_TAG: Record<string, { color: string; text: string }> = {
-  APPROVE: { color: 'success', text: '通过' },
-  REJECT: { color: 'error', text: '已驳回' },
-  AUTO_PASS: { color: 'default', text: '自动通过' },
-  RETURN_BACK: { color: 'orange', text: '退回重审' },
-  ADD_SIGN: { color: 'blue', text: '加签' },
-  REMOVE_SIGN: { color: 'default', text: '减签' },
-  TRANSFER: { color: 'gold', text: '转办' },
-  DELEGATE: { color: 'purple', text: '委托' },
 }
 
 const TASK_STATUS_TAG: Record<string, { color: string; text: string }> = {
@@ -141,6 +131,7 @@ export default function InstanceDrawer({
   onChanged,
 }: InstanceDrawerProps) {
   const { message } = App.useApp()
+  const businessRef = useRef<HTMLDivElement>(null)
   const [loading, setLoading] = useState(false)
   const [detail, setDetail] = useState<ApprovalInstanceDetail | null>(null)
   const [summary, setSummary] = useState<ResourceSummary | null>(null)
@@ -156,6 +147,7 @@ export default function InstanceDrawer({
 
   useEffect(() => {
     if (!open || !instanceId) return
+    let isActive = true
     setLoading(true)
     setDetail(null)
     setSummary(null)
@@ -165,11 +157,15 @@ export default function InstanceDrawer({
       getInstanceResource(instanceId).catch(() => null),
       getInstanceGraph(instanceId).catch(() => null),
     ]).then(([d, s, g]) => {
+      if (!isActive) {
+        return
+      }
       setDetail(d)
       setSummary(s)
       setGraph(g)
       setLoading(false)
     })
+    return () => { isActive = false }
   }, [open, instanceId])
 
   /** 操作成功后仅刷新详情(不重置原单摘要/流程图,减少闪烁),并通知列表页 */
@@ -196,6 +192,27 @@ export default function InstanceDrawer({
   const status = detail?.approval_status
   const statusTag = status ? STATUS_TAG[status] : undefined
 
+  const onPrintApproval = () => {
+    const business = businessRef.current
+    if (!detail || detail.id !== instanceId || !business) {
+      return
+    }
+    if (business.querySelector('.ant-spin-spinning')) {
+      message.info('送审资料加载中，请稍后再打印')
+      return
+    }
+    if (business.querySelector('.ant-alert') || !business.textContent) {
+      message.warning('原单资料加载失败，请重新打开审批详情后打印')
+      return
+    }
+    printApproval({
+      detail,
+      business,
+      applicant: detail.submitter_name || nickname(detail.submitter_id),
+      status: statusTag?.text || status || '-',
+    })
+  }
+
   // ── 操作区:当前登录人是某待办任务的审批人且实例在审批中时,显示加签/退回 ──
   const tasks = detail?.tasks || []
   const myPendingTask =
@@ -219,40 +236,14 @@ export default function InstanceDrawer({
     return true
   }
 
-  // 审批记录时间线:以「提交审批」为起点,追加每条审批操作(通过/驳回)。
-  // 避免审批中的实例因暂无操作记录而显示「暂无审批记录」,看起来像异常。
-  const recordItems: { color: string; children: ReactNode }[] = []
-  if (detail?.submit_time) {
-    recordItems.push({
-      color: 'blue',
-      children: (
-        <>
-          <div>提交审批 · {detail.submitter_name || nickname(detail.submitter_id)}</div>
-          <Typography.Text type="secondary">{detail.submit_time}</Typography.Text>
-        </>
-      ),
-    })
-  }
-  ;(detail?.records || []).forEach((r) => {
-    const tag = RESULT_TAG[r.result]
-    recordItems.push({
-      color: r.result === 'REJECT' ? 'red' : r.result === 'TRANSFER' || r.result === 'DELEGATE' ? 'gray' : 'green',
-      children: (
-        <>
-          <div>
-            {r.node_name || '审批'}{r.approver_name && ' · ' + r.approver_name}{' '}
-            {r.node_round > 1 && <Typography.Text type="secondary">（第 {r.node_round} 轮）</Typography.Text>}
-            {tag ? <Tag color={tag.color}>{tag.text}</Tag> : <Tag>{r.result}</Tag>}
-          </div>
-          {r.comment ? <div>意见:{r.comment}</div> : null}
-          <Typography.Text type="secondary">{r.created_at}</Typography.Text>
-        </>
-      ),
-    })
-  })
-
   return (
-    <ApprovalDetailDrawer title="审批详情" open={open} onClose={onClose} destroyOnHidden>
+    <ApprovalDetailDrawer
+      title="审批详情"
+      open={open}
+      onClose={onClose}
+      destroyOnHidden
+      extra={<Button icon={<PrinterOutlined />} disabled={loading || detail?.id !== instanceId} onClick={onPrintApproval}>打印审批单</Button>}
+    >
       <Spin spinning={loading}>
         {detail ? (
           <>
@@ -292,10 +283,12 @@ export default function InstanceDrawer({
                 </Tooltip>
               </Space>
             )}
-            {detail?.office_snapshot && detail.type === 'EXPENSE' ? <ExpenseApprovalSnapshot resourceId={detail.resource_id} instanceId={detail.id} />
-              : detail?.office_snapshot && (detail.type === 'PAYMENT' || detail.type === 'PAYMENT_RETRY') ? <PaymentApprovalSnapshot resourceId={detail.resource_id} instanceId={detail.id} />
-              : detail?.office_snapshot && detail.type === 'SEAL' ? <SealApprovalDocument resourceId={detail.resource_id} instanceId={detail.id} />
-              : <ResourceSummarySection summary={summary} />}
+            <div ref={businessRef} style={{ display: 'contents' }}>
+              {detail?.office_snapshot && detail.type === 'EXPENSE' ? <ExpenseApprovalSnapshot resourceId={detail.resource_id} instanceId={detail.id} />
+                : detail?.office_snapshot && (detail.type === 'PAYMENT' || detail.type === 'PAYMENT_RETRY') ? <PaymentApprovalSnapshot resourceId={detail.resource_id} instanceId={detail.id} />
+                : detail?.office_snapshot && detail.type === 'SEAL' ? <SealApprovalDocument resourceId={detail.resource_id} instanceId={detail.id} />
+                : <ResourceSummarySection summary={summary} />}
+            </div>
             {graph && (
               <Collapse
                 ghost
@@ -370,11 +363,7 @@ export default function InstanceDrawer({
             <Typography.Title level={5} style={{ marginTop: 24 }}>
               审批记录
             </Typography.Title>
-            {recordItems.length > 0 ? (
-              <Timeline items={recordItems} />
-            ) : (
-              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无审批记录" />
-            )}
+            <ApprovalRecords detail={detail} />
           </>
         ) : null}
       </Spin>
