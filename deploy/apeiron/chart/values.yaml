@@ -2,6 +2,14 @@ global:
   imageRegistry: ""
 vasi:
   complete: true
+  consumes:
+    objectStorage:
+      capability: s3.bucket/v1
+      secretName: qzt-backup
+      parameters:
+        isolation: dedicated
+        access: read-write
+        retention: retain
   imageContract: vasi.images.v1
   enabled: false
   host: ""
@@ -10,7 +18,7 @@ vasi:
 images:
   app:
     repository: apps/qzt
-    tag: 0.6.0
+    tag: 0.6.1
   mysql:
     repository: library/mysql
     tag: "8.4"
@@ -39,3 +47,7 @@ ingress:
 storage:
   mysql: 10Gi
   files: 5Gi
+upgradeBackup:
+  enabled: true
+  caConfigMap: ""
+  deadlineSeconds: 900

@@ -2,6 +2,7 @@ import { Suspense, useEffect } from 'react'
 import { App as AntdApp, ConfigProvider, Spin, theme as antdTheme } from 'antd'
 import zhCN from 'antd/locale/zh_CN'
 import { BrowserRouter } from 'react-router-dom'
+import { resolveSiteName } from './config/brand'
 import AppRoutes from './router'
 import { fetchPublicConfigs } from './services/auth'
 import { getSiteConfig } from './services/system'
@@ -29,11 +30,11 @@ export default function App() {
   useEffect(() => {
     // 启动引导:公共配置可覆盖站点标题
     getSiteConfig().then((config) => {
-      if (config.site_name) document.title = config.site_name
+      document.title = resolveSiteName(config.site_name)
     }).catch(() =>
       fetchPublicConfigs().then((configs) => {
         const title = configs.site_name || configs.app_title || configs.title
-        if (title) document.title = title
+        document.title = resolveSiteName(title)
       }),
     )
   }, [])

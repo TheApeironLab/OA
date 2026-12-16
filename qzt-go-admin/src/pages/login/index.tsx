@@ -15,7 +15,7 @@ import {
   vasiLoginUrl,
 } from '../../services/auth'
 import { getSiteConfig } from '../../services/system'
-import { BUNDLED_LOGO, DEFAULT_SITE_NAME, siteLogo } from '../../config/brand'
+import { BUNDLED_LOGO, DEFAULT_SITE_NAME, resolveSiteName, siteLogo } from '../../config/brand'
 import { useAuthStore } from '../../stores/auth'
 import type { LoginResult } from '../../types'
 import './login.css'
@@ -88,7 +88,7 @@ export default function Login() {
   // 拉取站点配置 + 检查已启用的第三方扫码渠道(企微/钉钉/飞书)
   useEffect(() => {
     getSiteConfig().then((cfg) => {
-      if (cfg.site_name) setSiteName(cfg.site_name)
+      setSiteName(resolveSiteName(cfg.site_name))
       setLogoUrl(siteLogo(cfg.logo_url))
       setIcp(cfg.icp_beian || '')
       setBeian(cfg.public_security_beian || '')

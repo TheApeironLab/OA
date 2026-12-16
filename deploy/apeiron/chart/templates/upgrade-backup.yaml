@@ -1,0 +1,134 @@
+{{- if .Values.upgradeBackup.enabled }}
+{{- $backup := .Values.upgradeBackup }}
+{{- $storage := (.Values.vasi.consumes | default dict).objectStorage }}
+{{- $destination := $backup.destinationSecret }}
+{{- $credentialsPrefix := "S3" }}
+{{- if $storage }}
+  {{- if $destination }}
+    {{- fail "For a manual upgradeBackup.destinationSecret, set vasi.consumes.objectStorage=null" }}
+  {{- end }}
+  {{- $destination = required "vasi.consumes.objectStorage.secretName is required" $storage.secretName }}
+  {{- $credentialsPrefix = "AWS" }}
+{{- else if not $destination }}
+  {{- fail "Configure vasi.consumes.objectStorage or upgradeBackup.destinationSecret" }}
+{{- end }}
+{{- $name := printf "%s-upgrade-backup" .Release.Name }}
+{{/* The installed 0.5.0 policy only allows app pods. Never select the Job as an HTTP backend. */}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+  annotations:
+    helm.sh/hook: pre-upgrade
+    helm.sh/hook-weight: "-20"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded,hook-failed
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: mysql
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: {{ .Release.Name }}
+              app.kubernetes.io/component: upgrade-backup
+      ports: [{ protocol: TCP, port: 3306 }]
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $name }}
+  annotations:
+    helm.sh/hook: pre-upgrade
+    helm.sh/hook-weight: "-10"
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: {{ $backup.deadlineSeconds }}
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/instance: {{ .Release.Name }}
+        app.kubernetes.io/component: upgrade-backup
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        fsGroup: 101
+        seccompProfile: { type: RuntimeDefault }
+      initContainers:
+        - name: dump
+          image: {{ include "qzt.image" (dict "root" . "role" "mysql") | quote }}
+          securityContext: &restricted
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          env:
+            - { name: MYSQL_HOST, value: {{ printf "%s-mysql" .Release.Name | quote }} }
+            - name: MYSQL_PWD
+              valueFrom: { secretKeyRef: { name: {{ .Values.existingSecret | quote }}, key: mysql-password } }
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              umask 077
+              exec mysqldump -h "$MYSQL_HOST" -uqzt --single-transaction --quick --no-tablespaces \
+                --set-gtid-purged=OFF --hex-blob --routines --events --triggers \
+                --result-file=/backup/qztgo.sql --databases qztgo
+          volumeMounts:
+            - { name: scratch, mountPath: /backup }
+      containers:
+        - name: upload
+          image: {{ include "qzt.image" (dict "root" . "role" "app") | quote }}
+          securityContext: *restricted
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              umask 077
+              cd /backup
+              grep -q '^CREATE TABLE `sys_user`' qztgo.sql
+              grep -q '^CREATE TABLE `approval_instance`' qztgo.sql
+              tail -n 1 qztgo.sql | grep -q '^-- Dump completed'
+              gzip qztgo.sql
+              tar -czf storage.tar.gz -C /app/storage .
+              gzip -t qztgo.sql.gz storage.tar.gz
+              tar -tzf storage.tar.gz >/dev/null
+              exec /app/upgrade-backup
+          env:
+            - { name: RELEASE_KEY, value: {{ printf "%s/%s" .Release.Namespace .Release.Name | quote }} }
+            - { name: TARGET_VERSION, value: {{ .Chart.AppVersion | quote }} }
+            {{- range $env, $key := dict
+                  "S3_ENDPOINT" "S3_ENDPOINT"
+                  "S3_BUCKET" "S3_BUCKET"
+                  "S3_ACCESS_KEY_ID" (printf "%s_ACCESS_KEY_ID" $credentialsPrefix)
+                  "S3_SECRET_ACCESS_KEY" (printf "%s_SECRET_ACCESS_KEY" $credentialsPrefix) }}
+            - name: {{ $env }}
+              valueFrom: { secretKeyRef: { name: {{ $destination | quote }}, key: {{ $key }} } }
+            {{- end }}
+            - name: S3_REGION
+              valueFrom: { secretKeyRef: { name: {{ $destination | quote }}, key: S3_REGION, optional: true } }
+            {{- if $backup.caConfigMap }}
+            - { name: SSL_CERT_FILE, value: /etc/backup-ca/ca.crt }
+            {{- end }}
+          volumeMounts:
+            - { name: scratch, mountPath: /backup }
+            - { name: files, mountPath: /app/storage, readOnly: true }
+            {{- if $backup.caConfigMap }}
+            - { name: ca, mountPath: /etc/backup-ca, readOnly: true }
+            {{- end }}
+      volumes:
+        - { name: scratch, emptyDir: {} }
+        - name: files
+          persistentVolumeClaim: { claimName: {{ .Release.Name }}-files, readOnly: true }
+        {{- if $backup.caConfigMap }}
+        - name: ca
+          configMap:
+            name: {{ $backup.caConfigMap | quote }}
+            items: [{ key: ca.crt, path: ca.crt }]
+        {{- end }}
+{{- end }}
