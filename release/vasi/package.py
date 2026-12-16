@@ -155,10 +155,24 @@ def git(*args):
     return subprocess.check_output(["git", *args], cwd=ROOT).decode().strip()
 
 
+def check_rendered_chart(tgz, items):
+    rendered = subprocess.check_output(["helm", "template", "qzt", str(tgz), "--is-upgrade",
+                                        "--set", "global.imageRegistry=registry.invalid"], text=True)
+    workloads = [doc for doc in yaml.safe_load_all(rendered)
+                 if doc and doc["kind"] in ("Deployment", "StatefulSet", "Job")]
+    backups = [doc for doc in workloads if doc["kind"] == "Job" and doc["metadata"]["name"] == "qzt-upgrade-backup"]
+    check(len(backups) == 1, "升级备份 Job 缺失或重复")
+    check(backups[0]["spec"]["template"]["spec"].get("imagePullSecrets") == [{"name": "vasi-registry-pull"}],
+          "升级备份 Job 必须引用 vasi-registry-pull 拉取镜像")
+    refs = {c["image"] for doc in workloads
+            for kind in ("containers", "initContainers") for c in doc["spec"]["template"]["spec"].get(kind, [])}
+    check(refs == {"registry.invalid/" + i["repository"] + "@" + i["digest"] for i in items}, "渲染镜像不一致")
+
+
 def build(args):
     commit = git("rev-parse", "--verify", "--end-of-options", args.ref + "^{commit}")
     version = args.version
-    check(re.fullmatch(VERSION, version) and len(version) <= 100, "请输入 Helm 版本，如 0.6.1")
+    check(re.fullmatch(VERSION, version) and len(version) <= 100, "请输入 Helm 版本，如 0.6.2")
     args.output.mkdir(parents=True, exist_ok=True)
     name = f"qzt-{version}-linux-{args.arch}.tar.gz"
     final = args.output / name
@@ -205,11 +219,7 @@ def build(args):
                         "--version", version, "--app-version", version], check=True)
         tgz = folder / "qzt.tgz"
         (folder / f"qzt-{version}.tgz").rename(tgz)
-        rendered = subprocess.check_output(["helm", "template", "qzt", str(tgz),
-                                            "--set", "global.imageRegistry=registry.invalid"], text=True)
-        refs = {c["image"] for doc in yaml.safe_load_all(rendered) if doc and doc["kind"] in ("Deployment", "StatefulSet", "Job")
-                for kind in ("containers", "initContainers") for c in doc["spec"]["template"]["spec"].get(kind, [])}
-        check(refs == {"registry.invalid/" + i["repository"] + "@" + i["digest"] for i in items}, "渲染镜像不一致")
+        check_rendered_chart(tgz, items)
         metadata = folder / "source.json"
         metadata.write_text(json.dumps(dict(commit=commit, version=version, platform="linux/" + args.arch,
                                             dependencies=LOCK), indent=2))

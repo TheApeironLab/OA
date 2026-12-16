@@ -8,6 +8,8 @@
 
 从 0.6.1 起，Chart 默认启用 `upgradeBackup.enabled`。首次安装不执行备份。升级时 Helm 先运行 `pre-upgrade` Job，成功后才更新工作负载和执行新版迁移。已导入的 0.6.0 包不含此任务，需使用新包重新预览。
 
+从 0.6.2 起，备份 Job 通过 `imagePullSecrets` 显式引用同一命名空间的 `vasi-registry-pull`，用于拉取数据库和上传容器镜像。直接使用 Helm 时可按环境替换该列表，公开仓库可设为 `[]`。备份桶的访问凭据单独配置。
+
 ### 备份桶配置
 
 Chart 默认通过 `vasi.consumes.objectStorage` 申请独立的可读写桶，并指定保留策略 `retain`。在部署预览中核对 `s3.bucket/v1` 和目标 Secret `qzt-backup`。站点需提供 `s3-provider`，由 Vasi 在执行升级任务前向 OA 命名空间交付凭据。只有备份上传容器引用该 Secret。不要将凭据写入 values、代码或发布包。
