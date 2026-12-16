@@ -1,5 +1,6 @@
+import FilePreview from '../../../components/FilePreview'
 import { useEffect, useState } from 'react'
-import { Alert, Button, Descriptions, List, Spin } from 'antd'
+import { Alert, Descriptions, List, Spin } from 'antd'
 import { useDictStore } from '../../../stores/dict'
 import { getPaymentSubmission, signPaymentEvidence, type PaymentSubmission } from '../../../services/payment'
 
@@ -35,10 +36,7 @@ export default function PaymentApprovalSnapshot({ resourceId, instanceId }: { re
       { key: 'basis', label: '付款依据', children: terms.basis },
     ]} />
     <List size="small" dataSource={evidence} renderItem={file => <List.Item>
-      <Button type="link" onClick={async () => {
-        const signed = await signPaymentEvidence(resourceId, instanceId, file.id)
-        window.open(signed.url, '_blank', 'noopener')
-      }}>{file.file_name}</Button>
+      <FilePreview name={file.file_name} getFile={() => signPaymentEvidence(resourceId, instanceId, file.id)} />
     </List.Item>} />
   </>
 }

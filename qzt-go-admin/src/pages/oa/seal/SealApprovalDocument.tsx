@@ -1,9 +1,9 @@
+import FilePreview from '../../../components/FilePreview'
 import { useEffect, useState } from 'react'
-import { Alert, App, Button, Descriptions, Spin } from 'antd'
-import { downloadSealDocument, getSealSubmission, type SealSubmission } from '../../../services/sealWorkflow'
+import { Alert, Descriptions, Spin } from 'antd'
+import { getSealDocument, getSealSubmission, type SealSubmission } from '../../../services/sealWorkflow'
 
 export default function SealApprovalDocument({ resourceId, instanceId }: { resourceId: number; instanceId: number }) {
-  const { message } = App.useApp()
   const [snapshot, setSnapshot] = useState<SealSubmission | null>(null)
   const [error, setError] = useState('')
   useEffect(() => {
@@ -21,9 +21,9 @@ export default function SealApprovalDocument({ resourceId, instanceId }: { resou
     <Descriptions.Item label="公章">{snapshot.seal_name}</Descriptions.Item>
     <Descriptions.Item label="用印事由">{snapshot.reason}</Descriptions.Item>
     <Descriptions.Item label="申请份数">{snapshot.copies}</Descriptions.Item>
-    <Descriptions.Item label="送审定稿"><Button type="link" size="small"
-      onClick={() => downloadSealDocument(resourceId, snapshot.version, snapshot.file_name).catch(e => message.error(e.message))}>
-      V{snapshot.version} · {snapshot.file_name}
-    </Button></Descriptions.Item>
+    <Descriptions.Item label="送审定稿">
+      <FilePreview name={snapshot.file_name} label={`V${snapshot.version} · ${snapshot.file_name}`}
+        getFile={() => getSealDocument(resourceId, snapshot.version)} />
+    </Descriptions.Item>
   </Descriptions>
 }

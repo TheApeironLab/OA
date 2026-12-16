@@ -1,9 +1,10 @@
+import FilePreview from '../../../components/FilePreview'
 import { useEffect, useRef, useState } from 'react'
 import { App, Button, InputNumber, Modal, Popconfirm, Select, Space, Tabs, Tag } from 'antd'
 import { PlusOutlined } from '@ant-design/icons'
 import { ProTable, type ActionType, type ProColumns } from '@ant-design/pro-components'
 import { useAuthStore } from '../../../stores/auth'
-import { completeSeal, downloadSealDocument } from '../../../services/sealWorkflow'
+import { completeSeal, getSealDocument } from '../../../services/sealWorkflow'
 import OfficeSubmitButton from '../../../components/OfficeSubmitButton'
 import Auth from '../../../components/Auth'
 import ApprovalFlowSetup from '../../../components/ApprovalFlowSetup'
@@ -164,7 +165,8 @@ export default function SealPage() {
     { title: '用印日期', dataIndex: 'seal_date', width: 110, search: false, render: (_, r) => r.seal_date?.slice(0, 10) },
     { title: '定稿', key: 'document', width: 180, search: false, render: (_, r) => {
       const w = r.workflow
-      return w?.version ? <Button type="link" size="small" onClick={() => downloadSealDocument(r.id, w.version, w.file_name).catch(e => message.error(e.message))}>V{w.version} · {w.file_name}</Button> : '待上传'
+      return w?.version ? <FilePreview name={w.file_name} label={`V${w.version} · ${w.file_name}`}
+        getFile={() => getSealDocument(r.id, w.version)} /> : '待上传'
     } },
     { title: '用印登记', key: 'seal_result', width: 200, search: false, render: (_, r) => {
       const w = r.workflow
@@ -285,9 +287,8 @@ export default function SealPage() {
         }}>
         {completing?.workflow && <Space direction="vertical">
           <div>请核对批准的定稿与实际用印文件。</div>
-          <Button type="link" onClick={() => downloadSealDocument(completing.id, completing.workflow!.version, completing.workflow!.file_name).catch(e => message.error(e.message))}>
-            V{completing.workflow.version} · {completing.workflow.file_name}
-          </Button>
+          <FilePreview name={completing.workflow.file_name} label={`V${completing.workflow.version} · ${completing.workflow.file_name}`}
+            getFile={() => getSealDocument(completing.id, completing.workflow!.version)} />
           <label>实际用印份数 <InputNumber min={1} max={completing.copies} precision={0} value={copies} onChange={setCopies} /></label>
         </Space>}
       </Modal>

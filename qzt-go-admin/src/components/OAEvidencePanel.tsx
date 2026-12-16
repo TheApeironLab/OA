@@ -1,3 +1,4 @@
+import FilePreview from './FilePreview'
 import { useEffect, useState } from 'react'
 import { Alert, Button, List, Popconfirm, Select, Space, Typography, Upload } from 'antd'
 import { UploadOutlined } from '@ant-design/icons'
@@ -16,18 +17,6 @@ interface Props {
   bizType: 'EXPENSE' | 'PAYMENT'
   resourceId: number
   editable?: boolean
-}
-
-export async function downloadOAEvidence(file: Attachment, snapshotPath?: string) {
-  const { url } = snapshotPath
-    ? await request.get<unknown, { url: string }>(snapshotPath)
-    : await signFileURL(file.object_key)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = file.file_name
-  link.target = '_blank'
-  link.rel = 'noopener noreferrer'
-  link.click()
 }
 
 export default function OAEvidencePanel({ bizType, resourceId, editable = false }: Props) {
@@ -88,7 +77,7 @@ export default function OAEvidencePanel({ bizType, resourceId, editable = false 
             }}><Button type="link" danger>删除</Button></Popconfirm>,
           ] : []}>
             <Space wrap>
-              <Button type="link" onClick={() => { void downloadOAEvidence(file).catch(() => undefined) }}>{file.file_name}</Button>
+              <FilePreview name={file.file_name} getFile={() => signFileURL(file.object_key)} />
               {bizType === 'EXPENSE' && <Typography.Text type="secondary">{expenseEvidenceLabels[file.kind ?? '']}</Typography.Text>}
             </Space>
           </List.Item>} />}

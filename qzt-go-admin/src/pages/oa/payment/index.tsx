@@ -1,3 +1,4 @@
+import FilePreview from '../../../components/FilePreview'
 import { ApprovalDetailDrawer } from '../../../components/ResizableDrawer'
 import dayjs from 'dayjs'
 import PaymentProgress from './PaymentProgress'
@@ -180,7 +181,9 @@ export default function PaymentPage() {
           key: s.id,
           label: '送审快照 · ' + dayjs(s.created_at).format('YYYY-MM-DD HH:mm:ss'),
           children: <Space direction="vertical"><span>{s.terms.beneficiary} · ¥{s.terms.amount}</span><span>{s.terms.bank} · {s.terms.account_no}</span><span>{s.terms.purpose} · {s.terms.basis}</span>
-            {s.evidence.map(file => <Button key={file.id} type="link" onClick={async () => { if (!s.instance_id) return; const signed = await signPaymentEvidence(row.id, s.instance_id, file.id); window.open(signed.url, '_blank', 'noopener') }}>{file.file_name}</Button>)}</Space>,
+            {s.evidence.map(file => s.instance_id ? (
+              <FilePreview key={file.id} name={file.file_name} getFile={() => signPaymentEvidence(row.id, s.instance_id!, file.id)} />
+            ) : <span key={file.id}>{file.file_name}</span>)}</Space>,
         }))} />}
         <Space wrap>
           {editable && row.kind !== 'BANK_RETRY' && <Button onClick={() => editDraft('edit')}>编辑草稿</Button>}
