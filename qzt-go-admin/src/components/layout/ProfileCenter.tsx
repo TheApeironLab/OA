@@ -1,3 +1,4 @@
+import ReceivingAccountTab from './ReceivingAccountTab'
 import ResizableDrawer from '../ResizableDrawer'
 import { DownloadOutlined, EditOutlined, KeyOutlined, QrcodeOutlined, ReloadOutlined } from '@ant-design/icons'
 import {
@@ -826,6 +827,7 @@ export default function ProfileCenter({ open, onClose }: ProfileCenterProps) {
       <Tabs
         items={[
           { key: 'basic', label: '基本信息', children: <BasicInfoTab /> },
+          { key: 'receiving', label: '收款账户', destroyOnHidden: true, children: <ReceivingAccountTab /> },
           { key: 'password', label: '修改密码', children: <PasswordTab onClose={onClose} /> },
           { key: 'wecom', label: '企业微信', children: <WecomTab /> },
           { key: 'apikey', label: 'API Key', children: <ApiKeyTab /> },

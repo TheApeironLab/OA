@@ -33,8 +33,16 @@ export interface OaExpenseItem {
   remark: string
 }
 
+export interface IReceivingAccount {
+  account_name: string
+  bank: string
+  account_no: string
+  is_masked?: boolean
+}
+
 /** 报销单详情(主表 + 明细) */
 export interface OaExpenseDetail {
+  receiving_account?: IReceivingAccount
   expense: OaExpense
   items: OaExpenseItem[]
   payment?: { cashier_id: number; payment_date: string; voucher_no: string; recorded_at: string }

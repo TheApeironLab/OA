@@ -23,7 +23,7 @@ function printRows(section: HTMLTableSectionElement) {
       <tr key={i}>
         {Array.from(row.cells, (cell, j) => {
           const Cell = cell.tagName === 'TH' ? 'th' : 'td'
-          return <Cell key={j} colSpan={cell.colSpan} rowSpan={cell.rowSpan}>{cell.textContent || '-'}</Cell>
+          return <Cell key={j} colSpan={cell.colSpan} rowSpan={cell.rowSpan}>{cell.querySelector<HTMLElement>('[data-print-account]')?.dataset.printAccount || cell.textContent || '-'}</Cell>
         })}
       </tr>
     )

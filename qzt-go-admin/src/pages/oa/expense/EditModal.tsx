@@ -1,8 +1,9 @@
-import { useEffect } from 'react'
+import { AccountFields } from '../../../components/ReceivingAccount'
+import { useEffect, useState } from 'react'
 import { App, Button, Col, DatePicker, Form, Input, InputNumber, Popconfirm, Select, Table } from 'antd'
 import { ModalForm, ProForm, ProFormText, ProFormTextArea } from '@ant-design/pro-components'
-import { createExpense, getExpense, updateExpense } from '../../../services/oa'
-import type { OaExpenseItem } from '../../../types/oa'
+import { createExpense, getMyAccount, getExpense, updateExpense } from '../../../services/oa'
+import type { IReceivingAccount, OaExpenseItem } from '../../../types/oa'
 import dayjs from 'dayjs'
 
 const expenseCategories = [{ value: 'OFFICE', label: '办公用品' }, { value: 'COMMUNICATION', label: '通讯费' }, { value: 'TRANSPORT', label: '市内交通' }]
@@ -15,6 +16,7 @@ interface EditModalProps {
 }
 
 interface FormValues {
+  receiving_account?: IReceivingAccount
   title: string
   expense_type: string
   amount?: string
@@ -27,34 +29,42 @@ export default function ExpenseEditModal({ open, editingId, onOpenChange, onSucc
   const { message } = App.useApp()
   const [form] = Form.useForm<FormValues>()
 
+  const [isLoading, setIsLoading] = useState(true)
+
   useEffect(() => {
-    if (!open) return
-    if (editingId) {
-      // 编辑:拉详情回填
-      getExpense(editingId)
-        .then((detail) => {
-          const e = detail.expense
-          form.setFieldsValue({
-            title: e.title,
-            expense_type: e.expense_type,
-            amount: e.amount,
-            occur_date: e.occur_date ? dayjs(e.occur_date) : undefined,
-            description: e.description,
-            items: detail.items.map((it) => ({
-              id: it.id,
-              item_type: it.item_type,
-              amount: it.amount,
-              occur_date: it.occur_date,
-              invoice_no: it.invoice_no,
-              remark: it.remark,
-            })),
-          })
-        })
-    } else {
-      form.resetFields()
-      form.setFieldsValue({ items: [] })
+    if (!open) {
+      return
     }
-  }, [open, editingId, form])
+    let isActive = true
+    setIsLoading(true)
+    form.resetFields()
+    const load = async () => {
+      const detail = editingId ? await getExpense(editingId) : null
+      const account = detail?.receiving_account ?? (await getMyAccount()).receiving_account
+      if (!isActive) {
+        return
+      }
+      if (detail) {
+        const e = detail.expense
+        form.setFieldsValue({
+          title: e.title,
+          expense_type: e.expense_type,
+          amount: e.amount,
+          occur_date: e.occur_date ? dayjs(e.occur_date) : undefined,
+          description: e.description,
+          items: detail.items,
+        })
+      }
+      form.setFieldsValue({ receiving_account: account || {} })
+      setIsLoading(false)
+    }
+    load().catch(() => {
+      if (isActive) {
+        onOpenChange(false)
+      }
+    })
+    return () => { isActive = false }
+  }, [open, editingId, form, onOpenChange])
 
   const handleSubmit = async (values: FormValues) => {
     const items = (values.items || []).map((it) => ({
@@ -76,6 +86,7 @@ export default function ExpenseEditModal({ open, editingId, onOpenChange, onSucc
       return false
     }
     const payload = {
+      receiving_account: values.receiving_account,
       title: values.title,
       expense_type: values.expense_type,
       amount: String(total.toFixed(2)),
@@ -184,6 +195,8 @@ export default function ExpenseEditModal({ open, editingId, onOpenChange, onSucc
     <ModalForm<FormValues>
       title={editingId ? '编辑报销单' : '新增报销单'}
       form={form}
+      disabled={isLoading}
+      submitter={{ submitButtonProps: { disabled: isLoading } }}
       dateFormatter={false}
       open={open}
       onOpenChange={onOpenChange}
@@ -210,6 +223,10 @@ export default function ExpenseEditModal({ open, editingId, onOpenChange, onSucc
         </ProForm.Item>
       </Col>
       <ProFormTextArea name="description" label="说明" colProps={{ span: 24 }} />
+
+      <Col span={24}>
+        <AccountFields isRequired={false} />
+      </Col>
 
       {/* 明细行 */}
       <Col span={24}>

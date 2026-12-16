@@ -1,3 +1,4 @@
+import { AccountNumber } from '../../../components/ReceivingAccount'
 import { getApprovalInstance } from '../../../services/approval'
 import PrintButton from '../PrintButton'
 import { ApprovalDetailDrawer } from '../../../components/ResizableDrawer'
@@ -96,6 +97,11 @@ export default function ExpenseDetailDrawer({ open, expenseId, onOpenChange }: D
             {!!e.description?.trim() && (
               <Descriptions.Item label="说明" span={2}>{e.description}</Descriptions.Item>
             )}
+            {detail.receiving_account && <Descriptions.Item label="银行开户名">{detail.receiving_account.account_name || '-'}</Descriptions.Item>}
+            {detail.receiving_account && <Descriptions.Item label="开户行">{detail.receiving_account.bank || '-'}</Descriptions.Item>}
+            {detail.receiving_account && <Descriptions.Item label="收款账号" span={2}>
+              <AccountNumber account={detail.receiving_account} />
+            </Descriptions.Item>}
           </Descriptions>
 
           {detail.payment && <h3 style={sectionTitleStyle}>付款登记</h3>}

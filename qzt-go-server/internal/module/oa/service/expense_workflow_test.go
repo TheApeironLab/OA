@@ -67,7 +67,7 @@ func TestExpenseOwnershipSubmissionAndPayment(t *testing.T) {
 	app.DB = db
 	t.Cleanup(func() { app.DB = prev; sqlDB.Close() })
 	if err := db.AutoMigrate(&model.SysUser{}, &oa.OaExpense{}, &oa.OaExpenseItem{}, &oa.OaExpensePayment{},
-		&appr.ApprovalInstance{}, &appr.ApprovalTask{}, &model.SysAttachment{}, &expenseSubmission{}); err != nil {
+		&appr.ApprovalInstance{}, &appr.ApprovalTask{}, &model.SysAttachment{}, &expenseSubmission{}, &receivingAccountRow{}, &appr.ApprovalNode{}); err != nil {
 		t.Fatal(err)
 	}
 	cashier := model.SysRole{Code: "oa_cashier", Name: "出纳", Status: 1}
@@ -91,6 +91,29 @@ func TestExpenseOwnershipSubmissionAndPayment(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
+	svc := NewExpenseService()
+	identity := func(id uint) context.Context { return context.WithValue(ctx, datascope.CtxUserIDKey, id) }
+	if err := ValidateExpenseSubmission(ctx, row.ID, 1); err == nil || err.Error() != "请编辑报销单，补全银行开户名、开户行和收款账号" {
+		t.Fatal("expected missing account", err)
+	}
+	account := oa.ReceivingAccount{AccountName: "演示", Bank: "测试银行", AccountNo: "0099 8877"}
+	if err := SaveMyReceivingAccount(ctx, 1, &account); err != nil {
+		t.Fatal(err)
+	}
+	account.AccountNo = "0012 3456"
+	update := UpdateExpenseRequest{Title: row.Title, Items: []ExpenseItemInput{{ItemType: "电话费", Amount: "30", InvoiceNo: "A120"}}, ReceivingAccount: &account}
+	if err := svc.Update(identity(1), row.ID, &update); err != nil {
+		t.Fatal(err)
+	}
+	if a, err := MyReceivingAccount(ctx, 1); err != nil || a == nil || a.AccountNo != "00998877" {
+		t.Fatal("default unexpectedly changed", err)
+	}
+	if a, err := MyReceivingAccount(ctx, 2); err != nil || a != nil {
+		t.Fatal("shared profile", err)
+	}
+	if a, err := svc.GetByID(identity(1), row.ID); err != nil || a.ReceivingAccount == nil || a.ReceivingAccount.AccountNo != "00123456" {
+		t.Fatal("draft override missing", err)
+	}
 	if err := ValidateExpenseSubmission(ctx, row.ID, 1); err == nil {
 		t.Fatal("accepted missing evidence")
 	}
@@ -103,8 +126,6 @@ func TestExpenseOwnershipSubmissionAndPayment(t *testing.T) {
 	if err := ValidateExpenseSubmission(ctx, row.ID, 2); err == nil {
 		t.Fatal("allowed another user to submit")
 	}
-	svc := NewExpenseService()
-	identity := func(id uint) context.Context { return context.WithValue(ctx, datascope.CtxUserIDKey, id) }
 	if err := svc.Delete(identity(2), row.ID); err == nil {
 		t.Fatal("allowed another user to delete")
 	}
@@ -134,8 +155,25 @@ func TestExpenseOwnershipSubmissionAndPayment(t *testing.T) {
 	if err != nil || len(snapshot.Items) != 1 || len(snapshot.Evidence) != 1 || snapshot.Evidence[0].ObjectKey != "private-invoice" {
 		t.Fatalf("lost historical submission %v %v", snapshot, err)
 	}
-	if _, err := ExpenseSubmissionForUser(ctx, row.ID, instance.ID, 4); err != nil {
+	account.AccountNo = "11111111"
+	if err := SaveMyReceivingAccount(ctx, 1, &account); err != nil {
 		t.Fatal(err)
+	}
+	if a, err := ExpenseSubmissionForUser(ctx, row.ID, instance.ID, 1); err != nil || a.ReceivingAccount.AccountNo != "00123456" {
+		t.Fatal("snapshot changed", err)
+	}
+	if a, err := ExpenseSubmissionForUser(ctx, row.ID, instance.ID, 4); err != nil || a.ReceivingAccount.AccountNo != "**** 3456" || !a.ReceivingAccount.IsMasked {
+		t.Fatal("reviewer account leak", err)
+	}
+	node := appr.ApprovalNode{Name: "财务复核", FlowVersionID: instance.FlowVersionID, NodeType: "APPROVER"}
+	if err := db.Create(&node).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Model(&appr.ApprovalTask{}).Where("instance_id = ?", instance.ID).Update("node_id", node.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if a, err := ExpenseSubmissionForUser(ctx, row.ID, instance.ID, 4); err != nil || a.ReceivingAccount.AccountNo != "00123456" {
+		t.Fatal("finance account missing", err)
 	}
 	if _, err := ExpenseSubmissionForUser(ctx, row.ID, instance.ID, 2); err == nil {
 		t.Fatal("unrelated user read archived approval")
@@ -155,6 +193,12 @@ func TestExpenseOwnershipSubmissionAndPayment(t *testing.T) {
 	}
 	if err := db.Model(&row).Update("approval_status", "APPROVED").Error; err != nil {
 		t.Fatal(err)
+	}
+	if err := db.Model(&instance).Update("approval_status", "APPROVED").Error; err != nil {
+		t.Fatal(err)
+	}
+	if a, err := svc.GetByID(identity(3), row.ID); err != nil || a.ReceivingAccount == nil || a.ReceivingAccount.AccountNo != "00123456" {
+		t.Fatal("cashier did not receive submitted account", err)
 	}
 	if err := svc.MarkPaid(ctx, row.ID, 1, payment); err == nil {
 		t.Fatal("applicant marked paid")

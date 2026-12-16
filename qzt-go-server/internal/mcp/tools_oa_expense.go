@@ -111,6 +111,7 @@ func handleOaExpenseGet(ctx context.Context, req mcp.CallToolRequest) (*mcp.Call
 	if err != nil {
 		return resultError(fmt.Sprintf("查询报销单失败: %v", err))
 	}
+	detail.ReceivingAccount = nil
 	return resultText(detail)
 }
 

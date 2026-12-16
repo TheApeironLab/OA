@@ -36,6 +36,8 @@ func (m *Module) RegisterRoutes(rg *gin.RouterGroup) {
 	// 已认证路由(仅 JWT,无 RBAC):公告流(首页用)、启用表单列表、站内信、SSE 流
 	authenticated := rg.Group("", middleware.Auth(app.JwtManager))
 	{
+		authenticated.GET("/me/receiving-account", expenseHandler.MyAccount)
+		authenticated.PUT("/me/receiving-account", expenseHandler.SaveMyAccount)
 		authenticated.GET("/notices/feed", noticeHandler.Feed)
 		authenticated.GET("/notices/published", noticeHandler.Published)
 		authenticated.GET("/notices/:id", noticeHandler.GetByID)

@@ -8,6 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"qzt-go-server/internal/middleware"
+	oa "qzt-go-server/internal/model/oa"
 	"qzt-go-server/internal/module/oa/service"
 	"qzt-go-server/internal/module/system/errcode"
 	syservice "qzt-go-server/internal/module/system/service"
@@ -22,6 +23,31 @@ type ExpenseHandler struct {
 
 func NewExpenseHandler() *ExpenseHandler {
 	return &ExpenseHandler{svc: service.NewExpenseService()}
+}
+
+func (h *ExpenseHandler) MyAccount(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	account, err := service.MyReceivingAccount(c.Request.Context(), middleware.GetUserID(c))
+	if err != nil {
+		response.Fail(c, errcode.ErrServer, err.Error())
+		return
+	}
+	response.OK(c, gin.H{"receiving_account": account})
+}
+
+func (h *ExpenseHandler) SaveMyAccount(c *gin.Context) {
+	var req struct {
+		Account *oa.ReceivingAccount `json:"receiving_account"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil || req.Account == nil {
+		response.Fail(c, errcode.ErrParam, "请填写收款账户")
+		return
+	}
+	if err := service.SaveMyReceivingAccount(c.Request.Context(), middleware.GetUserID(c), req.Account); err != nil {
+		response.Fail(c, errcode.ErrParam, err.Error())
+		return
+	}
+	response.OK(c, nil)
 }
 
 // List 报销单列表
@@ -76,6 +102,7 @@ func (h *ExpenseHandler) GetByID(c *gin.Context) {
 		response.Fail(c, errcode.ErrNotFound, err.Error())
 		return
 	}
+	c.Header("Cache-Control", "no-store")
 	response.OK(c, detail)
 }
 
@@ -189,6 +216,7 @@ func (h *ExpenseHandler) Submission(c *gin.Context) {
 		response.Fail(c, errcode.ErrNotFound, err.Error())
 		return
 	}
+	c.Header("Cache-Control", "no-store")
 	response.OK(c, snapshot)
 }
 
