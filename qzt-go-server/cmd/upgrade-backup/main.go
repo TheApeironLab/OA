@@ -33,10 +33,15 @@ type artifact struct {
 }
 
 func newDestination() (destination, error) {
-	endpoint, err := url.Parse(os.Getenv("S3_ENDPOINT"))
-	if err != nil || endpoint.Scheme != "https" || endpoint.Host == "" || endpoint.User != nil ||
+	const vasiEndpoint = "http://seaweedfs-s3.seaweedfs.svc.cluster.local:8333"
+	rawEndpoint := os.Getenv("S3_ENDPOINT")
+	endpoint, err := url.Parse(rawEndpoint)
+	if err != nil || endpoint.Host == "" || endpoint.User != nil ||
 		(endpoint.Path != "" && endpoint.Path != "/") || endpoint.RawQuery != "" || endpoint.Fragment != "" {
-		return destination{}, errors.New("S3_ENDPOINT must be an HTTPS origin")
+		return destination{}, errors.New("invalid S3 origin")
+	}
+	if endpoint.Scheme != "https" && rawEndpoint != vasiEndpoint {
+		return destination{}, errors.New("only the Vasi cluster S3 endpoint may use HTTP")
 	}
 	bucket := os.Getenv("S3_BUCKET")
 	key, secret := os.Getenv("S3_ACCESS_KEY_ID"), os.Getenv("S3_SECRET_ACCESS_KEY")
@@ -48,7 +53,7 @@ func newDestination() (destination, error) {
 		region = "us-east-1"
 	}
 	client, err := minio.New(endpoint.Host, &minio.Options{
-		Creds: credentials.NewStaticV4(key, secret, ""), Secure: true,
+		Creds: credentials.NewStaticV4(key, secret, ""), Secure: endpoint.Scheme == "https",
 		Region: region, BucketLookup: minio.BucketLookupPath,
 	})
 	return destination{client: client, bucket: bucket}, err

@@ -16,6 +16,37 @@ import (
 	"github.com/minio/minio-go/v7/pkg/credentials"
 )
 
+func TestDestinationEndpoint(t *testing.T) {
+	t.Setenv("S3_BUCKET", "oa-backups")
+	t.Setenv("S3_ACCESS_KEY_ID", "fixture")
+	t.Setenv("S3_SECRET_ACCESS_KEY", "fixture")
+	for _, address := range []string{
+		"http://seaweedfs-s3.seaweedfs.svc.cluster.local:8333",
+		"https://s3.example.test",
+	} {
+		t.Setenv("S3_ENDPOINT", address)
+		dest, err := newDestination()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := dest.client.EndpointURL().String(); got != address {
+			t.Errorf("got %q, want %q", got, address)
+		}
+	}
+	for _, address := range []string{
+		"http://s3.example.test",
+		"http://seaweedfs-s3.seaweedfs.svc.cluster.local:8334",
+		"http://seaweedfs-s3.seaweedfs.svc.cluster.local.example.test:8333",
+		"http://seaweedfs-s3.seaweedfs.svc.cluster.local:8333/bucket",
+		"https://user@s3.example.test",
+	} {
+		t.Setenv("S3_ENDPOINT", address)
+		if _, err := newDestination(); err == nil {
+			t.Errorf("unexpectedly accepted %q", address)
+		}
+	}
+}
+
 // A storage API can accept writes yet expose or corrupt the resulting objects.
 func TestPublish(t *testing.T) {
 	for _, mode := range []string{"private", "public", "wrong-denial", "corrupt-data", "corrupt-manifest"} {

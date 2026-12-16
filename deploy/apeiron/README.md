@@ -18,7 +18,7 @@ Chart 默认通过 `vasi.consumes.objectStorage` 申请独立的可读写桶，�
 
 | Secret 字段 | 要求 |
 | --- | --- |
-| `S3_ENDPOINT` | 仅含 HTTPS 协议、主机和可选端口，服务端需支持路径式访问 |
+| `S3_ENDPOINT` | 默认使用 HTTPS，仅含协议、主机和可选端口。自 0.6.4 起，仅允许 Vasi 集群内地址 `http://seaweedfs-s3.seaweedfs.svc.cluster.local:8333` 使用明文 HTTP。服务端需支持路径式访问 |
 | `S3_BUCKET` | 独立私有备份桶，建议与业务卷分开存储 |
 | `AWS_ACCESS_KEY_ID`、`AWS_SECRET_ACCESS_KEY` | 由 Job 分别映射为 `S3_ACCESS_KEY_ID`、`S3_SECRET_ACCESS_KEY` |
 | `S3_REGION` | 可选，默认 `us-east-1` |
