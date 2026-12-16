@@ -1,12 +1,12 @@
 import { AccountFields } from '../../../components/ReceivingAccount'
 import { useEffect, useState } from 'react'
-import { App, Button, Col, DatePicker, Form, Input, InputNumber, Popconfirm, Select, Table } from 'antd'
+import { App, Button, Col, DatePicker, Form, Input, InputNumber, Popconfirm, Table } from 'antd'
 import { ModalForm, ProForm, ProFormText, ProFormTextArea } from '@ant-design/pro-components'
 import { createExpense, getMyAccount, getExpense, updateExpense } from '../../../services/oa'
 import type { IReceivingAccount, OaExpenseItem } from '../../../types/oa'
 import dayjs from 'dayjs'
-
-const expenseCategories = [{ value: 'OFFICE', label: '办公用品' }, { value: 'COMMUNICATION', label: '通讯费' }, { value: 'TRANSPORT', label: '市内交通' }]
+import ExpenseTypeSelect from './ExpenseTypeSelect'
+import { expenseEvidenceHint } from './evidence'
 
 interface EditModalProps {
   open: boolean
@@ -29,6 +29,7 @@ export default function ExpenseEditModal({ open, editingId, onOpenChange, onSucc
   const { message } = App.useApp()
   const [form] = Form.useForm<FormValues>()
 
+  const expenseType = Form.useWatch('expense_type', form)
   const [isLoading, setIsLoading] = useState(true)
 
   useEffect(() => {
@@ -213,8 +214,8 @@ export default function ExpenseEditModal({ open, editingId, onOpenChange, onSucc
         colProps={{ span: 12 }}
       />
       <Col span={12}>
-        <ProForm.Item name="expense_type" label="费用类型" rules={[{ required: true, message: '请选择' }]}>
-          <Select options={expenseCategories} placeholder="选择费用类型" />
+        <ProForm.Item name="expense_type" label="费用类型" extra={expenseType && expenseEvidenceHint(expenseType)} rules={[{ required: true, message: '请选择' }]}>
+          <ExpenseTypeSelect placeholder="选择费用类型" />
         </ProForm.Item>
       </Col>
       <Col span={12}>

@@ -92,9 +92,27 @@ func checkedExpenseItems(total decimal.Decimal, inputs []ExpenseItemInput) ([]oa
 	return items, nil
 }
 
+func validateExpenseType(ctx context.Context, code string) error {
+	if strings.TrimSpace(code) == "" || utf8.RuneCountInString(code) > 32 {
+		return errors.New("请选择有效的费用类型，编码长度不能超过 32 个字符")
+	}
+	var item model.SysDictItem
+	err := repository.DBFrom(ctx).Model(&model.SysDictItem{}).Select("sys_dict_item.value").
+		Joins("JOIN sys_dict d ON d.id = sys_dict_item.dict_id").
+		Where("d.code = ? AND d.status = 1 AND d.deleted_at IS NULL", "EXPENSE_TYPE").
+		Where("sys_dict_item.value = ? AND sys_dict_item.status = 1", code).First(&item).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) || (err == nil && item.Value != code) {
+		return errors.New("费用类型不存在或已停用，请重新选择")
+	}
+	return err
+}
+
 func (s *ExpenseService) Create(ctx context.Context, req *CreateExpenseRequest, userID uint) (*oamodel.OaExpense, error) {
 	if userID == 0 || (req.ApplicantID != 0 && req.ApplicantID != userID) {
 		return nil, errors.New("只能为本人创建报销单")
+	}
+	if err := validateExpenseType(ctx, req.ExpenseType); err != nil {
+		return nil, err
 	}
 	amount, err := decimal.NewFromString(req.Amount)
 	if err != nil {
@@ -292,6 +310,9 @@ func (s *ExpenseService) Update(ctx context.Context, id uint, req *UpdateExpense
 		if req.ExpenseType != "" {
 			row.ExpenseType = req.ExpenseType
 		}
+		if err := validateExpenseType(ctx, row.ExpenseType); err != nil {
+			return err
+		}
 		row.Title = req.Title
 		row.Description = req.Description
 		if req.OccurDate != "" {
@@ -398,6 +419,9 @@ func ValidateExpenseSubmission(ctx context.Context, id, actor uint) error {
 	if strings.TrimSpace(row.Title) == "" || row.OccurDate.IsZero() {
 		return errors.New("报销标题和费用发生日期必填")
 	}
+	if err := validateExpenseType(ctx, row.ExpenseType); err != nil {
+		return err
+	}
 	account, err := readAccount(ctx, "EXPENSE", id)
 	if err != nil {
 		return err
@@ -437,7 +461,9 @@ func validateExpenseSubmission(row oamodel.OaExpense, items []oamodel.OaExpenseI
 			return errors.New("市内交通须附车票或发票")
 		}
 	default:
-		return errors.New("当前试点仅受理办公用品、通讯费、市内交通")
+		if !evidence["VOUCHER"] && !evidence["INVOICE"] {
+			return errors.New("请上传与本次报销相关的发票或其他原始凭证")
+		}
 	}
 	if len(items) == 0 {
 		return errors.New("请添加费用明细")
@@ -450,7 +476,7 @@ func validateExpenseSubmission(row oamodel.OaExpense, items []oamodel.OaExpenseI
 		if strings.TrimSpace(it.ItemType) == "" {
 			return fmt.Errorf("请填写第%d行费用名称", i+1)
 		}
-		if row.ExpenseType != oamodel.ExpenseTypeTransport && strings.TrimSpace(it.InvoiceNo) == "" {
+		if (row.ExpenseType == oamodel.ExpenseTypeOffice || row.ExpenseType == oamodel.ExpenseTypeCommunication) && strings.TrimSpace(it.InvoiceNo) == "" {
 			return fmt.Errorf("请填写第%d行的发票号码", i+1)
 		}
 		sum = sum.Add(it.Amount)

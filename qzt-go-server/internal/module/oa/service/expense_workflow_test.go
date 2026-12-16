@@ -32,9 +32,17 @@ func TestExpenseSubmissionMaterials(t *testing.T) {
 		}
 		kinds[kind] = true
 	}
-	office.ExpenseType = oa.ExpenseTypeTravel
-	if validateExpenseSubmission(office, items, kinds) == nil {
-		t.Fatal("accepted travel in ordinary workflow")
+	items[0].InvoiceNo = ""
+	for _, code := range []string{oa.ExpenseTypeTravel, "HOSPITALITY", "OTHER", "MEAL", "TRAINING", "COURIER", "PARKING_TOLL", "CUSTOM"} {
+		office.ExpenseType = code
+		if validateExpenseSubmission(office, items, map[string]bool{"SALES_LIST": true}) == nil {
+			t.Fatalf("%s accepted unrelated evidence", code)
+		}
+		for _, kind := range []string{"INVOICE", "VOUCHER"} {
+			if err := validateExpenseSubmission(office, items, map[string]bool{kind: true}); err != nil {
+				t.Fatalf("%s %s: %v", code, kind, err)
+			}
+		}
 	}
 	office.ExpenseType = oa.ExpenseTypeCommunication
 	items[0].InvoiceNo = " "
@@ -66,9 +74,21 @@ func TestExpenseOwnershipSubmissionAndPayment(t *testing.T) {
 	prev := app.DB
 	app.DB = db
 	t.Cleanup(func() { app.DB = prev; sqlDB.Close() })
-	if err := db.AutoMigrate(&model.SysUser{}, &oa.OaExpense{}, &oa.OaExpenseItem{}, &oa.OaExpensePayment{},
+	if err := db.AutoMigrate(&model.SysDict{}, &model.SysDictItem{}, &model.SysUser{}, &oa.OaExpense{}, &oa.OaExpenseItem{}, &oa.OaExpensePayment{},
 		&appr.ApprovalInstance{}, &appr.ApprovalTask{}, &model.SysAttachment{}, &expenseSubmission{}, &receivingAccountRow{}, &appr.ApprovalNode{}); err != nil {
 		t.Fatal(err)
+	}
+	dict := model.SysDict{Code: "EXPENSE_TYPE", Name: "费用类型", Status: 1, Items: []model.SysDictItem{
+		{Value: "COMMUNICATION", Label: "通讯"}, {Value: "CUSTOM", Label: "自定义"},
+	}}
+	if err := db.Create(&dict).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := validateExpenseType(context.Background(), "CUSTOM"); err != nil {
+		t.Fatal(err)
+	}
+	if validateExpenseType(context.Background(), "UNKNOWN") == nil {
+		t.Fatal("accepted unknown expense type")
 	}
 	cashier := model.SysRole{Code: "oa_cashier", Name: "出纳", Status: 1}
 	if err := db.Create(&cashier).Error; err != nil {
@@ -121,6 +141,15 @@ func TestExpenseOwnershipSubmissionAndPayment(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := ValidateExpenseSubmission(ctx, row.ID, 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Model(&model.SysDictItem{}).Where("dict_id = ? AND value = ?", dict.ID, row.ExpenseType).Update("status", 0).Error; err != nil {
+		t.Fatal(err)
+	}
+	if ValidateExpenseSubmission(ctx, row.ID, 1) == nil {
+		t.Fatal("accepted disabled expense type")
+	}
+	if err := db.Model(&model.SysDictItem{}).Where("dict_id = ? AND value = ?", dict.ID, row.ExpenseType).Update("status", 1).Error; err != nil {
 		t.Fatal(err)
 	}
 	if err := ValidateExpenseSubmission(ctx, row.ID, 2); err == nil {

@@ -1,3 +1,4 @@
+import { expenseEvidenceHint } from './evidence'
 import { AccountNumber } from '../../../components/ReceivingAccount'
 import { getApprovalInstance } from '../../../services/approval'
 import PrintButton from '../PrintButton'
@@ -14,12 +15,6 @@ import { useAuthStore } from '../../../stores/auth'
 import { useUserStore } from '../../../stores/users'
 
 const sectionTitleStyle = { marginTop: 24, marginBottom: 12 }
-
-const evidenceHint: Record<string, string> = {
-  OFFICE: '请上传采购申请、发票和货物销售清单，并在明细中填写发票号码。',
-  COMMUNICATION: '请上传通讯费发票，并在明细中填写发票号码。',
-  TRANSPORT: '请上传市内交通车票或发票。',
-}
 
 interface DetailDrawerProps {
   open: boolean
@@ -122,8 +117,8 @@ export default function ExpenseDetailDrawer({ open, expenseId, onOpenChange }: D
             scroll={{ x: 'max-content' }}
           />
           <h3 style={sectionTitleStyle}>报销凭证</h3>
-          {viewer === e.applicant_id && canResubmitApproval(e.approval_status) && evidenceHint[e.expense_type] &&
-            <Alert type="info" message={evidenceHint[e.expense_type]} style={{ marginBottom: 12 }} />}
+          {viewer === e.applicant_id && canResubmitApproval(e.approval_status) &&
+            <Alert type="info" message={expenseEvidenceHint(e.expense_type)} style={{ marginBottom: 12 }} />}
           <OAEvidencePanel key={e.id} bizType="EXPENSE" resourceId={e.id}
             editable={viewer === e.applicant_id && canResubmitApproval(e.approval_status)} />
           {!!detail.approval_ids?.length && <>
