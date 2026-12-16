@@ -1,3 +1,4 @@
+import { ApprovalDetailDrawer } from '../../components/ResizableDrawer'
 import ExpenseApprovalSnapshot from '../oa/expense/ExpenseApprovalSnapshot'
 import PaymentApprovalSnapshot from '../oa/payment/PaymentApprovalSnapshot'
 import SealApprovalDocument from '../oa/seal/SealApprovalDocument'
@@ -7,7 +8,6 @@ import {
   Button,
   Collapse,
   Descriptions,
-  Drawer,
   Empty,
   Popconfirm,
   Space,
@@ -252,7 +252,7 @@ export default function InstanceDrawer({
   })
 
   return (
-    <Drawer title="审批详情" width={520} open={open} onClose={onClose} destroyOnHidden>
+    <ApprovalDetailDrawer title="审批详情" open={open} onClose={onClose} destroyOnHidden>
       <Spin spinning={loading}>
         {detail ? (
           <>
@@ -391,6 +391,6 @@ export default function InstanceDrawer({
         onClose={() => setReturnOpen(false)}
         onSuccess={handleActionSuccess}
       />
-    </Drawer>
+    </ApprovalDetailDrawer>
   )
 }

@@ -1,3 +1,4 @@
+import { ResizableDrawerForm } from '../../../components/ResizableDrawer'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   App,
@@ -19,7 +20,6 @@ import {
 import { HistoryOutlined, PlusOutlined, SendOutlined } from '@ant-design/icons'
 import {
   ProForm,
-  DrawerForm,
   ProFormDateTimePicker,
   ProFormDigit,
   ProFormText,
@@ -425,14 +425,15 @@ export default function ArticlePage() {
         ]}
         headerTitle="文章列表"
       />
-      <DrawerForm<ArticleFormValues>
+      <ResizableDrawerForm<ArticleFormValues>
+        drawerKey="cms/article"
         title={editing ? '编辑文章' : '新增文章'}
         form={form}
         open={drawerOpen}
         onOpenChange={setDrawerOpen}
         drawerProps={{ destroyOnHidden: true, maskClosable: false }}
         onFinish={handleSubmit}
-        width={720}
+        width={840}
         grid
       >
         <ProFormText
@@ -531,7 +532,7 @@ export default function ArticlePage() {
           fieldProps={{ precision: 0 }}
           colProps={{ span: 12 }}
         />
-      </DrawerForm>
+      </ResizableDrawerForm>
       <Modal
         title={`版本记录 - ${versionsArticle?.title ?? ''}`}
         open={versionsOpen}

@@ -1,5 +1,6 @@
+import ResizableDrawer from '../../../components/ResizableDrawer'
 import { useEffect, useState, useCallback } from 'react'
-import { App, Button, Drawer, Popconfirm, Select, Space, Spin, Table, Tag } from 'antd'
+import { App, Button, Popconfirm, Select, Space, Spin, Table, Tag } from 'antd'
 import { PlusOutlined } from '@ant-design/icons'
 import { ModalForm, ProForm, ProFormText, ProFormTextArea } from '@ant-design/pro-components'
 import { createCandidate, deleteCandidate, listCandidates, updateCandidate } from '../../../services/hrm'
@@ -83,7 +84,7 @@ export default function CandidateDrawer({ open, jobId, onOpenChange }: Candidate
   ]
 
   return (
-    <Drawer title="候选人管理" open={open} onClose={() => onOpenChange(false)} width={960} destroyOnHidden
+    <ResizableDrawer drawerKey="hrm/recruitment/CandidateDrawer" title="候选人管理" open={open} onClose={() => onOpenChange(false)} width={1040} destroyOnHidden
       extra={<Button type="primary" icon={<PlusOutlined />} onClick={() => setAddOpen(true)}>添加候选人</Button>}
     >
       {loading ? (
@@ -101,6 +102,6 @@ export default function CandidateDrawer({ open, jobId, onOpenChange }: Candidate
         <ProFormText name="source" label="来源" placeholder="如 Boss直聘/内推" colProps={{ span: 24 }} />
         <ProFormTextArea name="remark" label="备注" colProps={{ span: 24 }} />
       </ModalForm>
-    </Drawer>
+    </ResizableDrawer>
   )
 }

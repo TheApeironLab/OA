@@ -1,5 +1,6 @@
+import ResizableDrawer from '../../../components/ResizableDrawer'
 import { useEffect, useState } from 'react'
-import { Descriptions, Drawer, Spin, Tabs, Tag } from 'antd'
+import { Descriptions, Spin, Tabs, Tag } from 'antd'
 import AttachmentsPanel from '../../../components/AttachmentsPanel'
 import { DictTag } from '../../../components/DictSelect'
 import { getCustomer, listCustomFields } from '../../../services/crm'
@@ -60,9 +61,10 @@ export default function DetailDrawer({ customer, open, onClose }: DetailDrawerPr
 
   return (
     <>
-      <Drawer
+      <ResizableDrawer
+        drawerKey="crm/customer/DetailDrawer"
         title={c ? `客户详情:${c.name}` : '客户详情'}
-        width={720}
+        width={840}
         open={open}
         onClose={onClose}
         destroyOnHidden
@@ -158,7 +160,7 @@ export default function DetailDrawer({ customer, open, onClose }: DetailDrawerPr
         </>
         </Spin>
       )}
-      </Drawer>
+      </ResizableDrawer>
     </>
   )
 }

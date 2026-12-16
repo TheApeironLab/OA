@@ -1,8 +1,8 @@
+import ResizableDrawer from '../../../components/ResizableDrawer'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   App,
   Button,
-  Drawer,
   Popconfirm,
   Segmented,
   Select,
@@ -395,11 +395,12 @@ export default function OpportunityPage() {
       />
 
       {/* 阶段历史 */}
-      <Drawer
+      <ResizableDrawer
+        drawerKey="crm/opportunity"
         title={historyFor ? `阶段历史 - ${historyFor.name}` : '阶段历史'}
         open={historyOpen}
         onClose={() => setHistoryOpen(false)}
-        width={560}
+        width={680}
       >
         <Table<CrmStageRecord>
           rowKey="id"
@@ -410,7 +411,7 @@ export default function OpportunityPage() {
           scroll={{ x: 780 }}
           pagination={false}
         />
-      </Drawer>
+      </ResizableDrawer>
 
       {/* 客户详情抽屉(点击列表客户名打开) */}
       <CustomerDetailDrawer

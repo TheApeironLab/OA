@@ -1,5 +1,6 @@
+import ResizableDrawer from '../../../components/ResizableDrawer'
 import { useEffect, useRef, useState } from 'react'
-import { App, Button, Drawer, Descriptions, Form, InputNumber, Space, Table, Tag } from 'antd'
+import { App, Button, Descriptions, Form, InputNumber, Space, Table, Tag } from 'antd'
 import { PlusOutlined } from '@ant-design/icons'
 import {
   ModalForm,
@@ -295,8 +296,9 @@ function StocktakeDetailDrawer({
     { title: '备注', dataIndex: 'remark' },
   ]
   return (
-    <Drawer
-      width={860}
+    <ResizableDrawer
+      drawerKey="psi/stocktake"
+      width={980}
       open={open}
       onClose={onClose}
       title={detail ? `盘点详情:${detail.stocktake_no}` : '盘点详情'}
@@ -329,6 +331,6 @@ function StocktakeDetailDrawer({
           )}
         </Space>
       )}
-    </Drawer>
+    </ResizableDrawer>
   )
 }

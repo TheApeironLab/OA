@@ -1,5 +1,6 @@
+import ResizableDrawer from '../../../components/ResizableDrawer'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { App, Button, Drawer, Descriptions, Form, Space, Table, Tag } from 'antd'
+import { App, Button, Descriptions, Form, Space, Table, Tag } from 'antd'
 import { PlusOutlined } from '@ant-design/icons'
 import {
   ModalForm,
@@ -342,8 +343,9 @@ export default function StockTransferPage() {
           <ProFormText name="remark" label="备注" width="sm" />
         </ProFormList>
       </ModalForm>
-      <Drawer
-        width={720}
+      <ResizableDrawer
+        drawerKey="psi/stocktransfer"
+        width={840}
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         title={detail ? `调拨详情:${detail.transfer_no}` : '调拨详情'}
@@ -379,7 +381,7 @@ export default function StockTransferPage() {
             />
           </Space>
         )}
-      </Drawer>
+      </ResizableDrawer>
     </>
   )
 }

@@ -1,5 +1,6 @@
+import ResizableDrawer from '../../components/ResizableDrawer'
 import { useCallback, useEffect, useState } from 'react'
-import { App, Button, Card, Col, Descriptions, Drawer, Input, Popconfirm, Row, Select, Spin, Tabs, Tag } from 'antd'
+import { App, Button, Card, Col, Descriptions, Input, Popconfirm, Row, Select, Spin, Tabs, Tag } from 'antd'
 import { PlusOutlined, DeleteOutlined } from '@ant-design/icons'
 import {
   createTask,
@@ -179,11 +180,12 @@ export default function ProjectDetailDrawer({ open, projectId, onOpenChange }: D
   )
 
   return (
-    <Drawer
+    <ResizableDrawer
+      drawerKey="project/DetailDrawer"
       title="项目详情"
       open={open}
       onClose={() => onOpenChange(false)}
-      width={1020}
+      width={1100}
       destroyOnHidden
     >
       {loading && !detail ? (
@@ -229,6 +231,6 @@ export default function ProjectDetailDrawer({ open, projectId, onOpenChange }: D
         onOpenChange={setTaskEditOpen}
         onSuccess={load}
       />
-    </Drawer>
+    </ResizableDrawer>
   )
 }

@@ -1,5 +1,6 @@
+import ResizableDrawer from '../../../components/ResizableDrawer'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { App, Button, Descriptions, Drawer, Form, Space, Table, Tag } from 'antd'
+import { App, Button, Descriptions, Form, Space, Table, Tag } from 'antd'
 import { PlusOutlined } from '@ant-design/icons'
 import {
   ModalForm,
@@ -345,8 +346,9 @@ export default function StockOrderTable({ direction }: { direction: Direction })
           <ProFormText name="remark" label="备注" width="sm" />
         </ProFormList>
       </ModalForm>
-      <Drawer
-        width={720}
+      <ResizableDrawer
+        drawerKey="psi/stock-order/StockOrderTable"
+        width={840}
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         title={detail ? `${directionName}单详情:${detail.order_no}` : `${directionName}单详情`}
@@ -379,7 +381,7 @@ export default function StockOrderTable({ direction }: { direction: Direction })
             />
           </Space>
         )}
-      </Drawer>
+      </ResizableDrawer>
     </>
   )
 }

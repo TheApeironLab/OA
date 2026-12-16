@@ -1,0 +1,33 @@
+/* 保留嵌套抽屉的推移动画，调宽时让边缘紧跟指针。 */
+.ant-drawer .ant-drawer-content-wrapper.qzt-resizable-wrapper {
+  transition-property: transform;
+}
+
+.qzt-drawer-resizer {
+  position: absolute;
+  inset: 0 auto 0 -4px;
+  width: 9px;
+  cursor: col-resize;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  outline: none;
+}
+
+.qzt-drawer-resizer::after {
+  content: '';
+  position: absolute;
+  inset: 0 3px;
+  background: var(--ant-color-primary, #24498f);
+  opacity: 0;
+  transition: opacity 120ms;
+}
+
+.qzt-drawer-resizer:hover::after,
+.qzt-drawer-resizer:focus-visible::after {
+  opacity: 0.55;
+}
+
+.qzt-drawer-resizer:active::after {
+  opacity: 1;
+}

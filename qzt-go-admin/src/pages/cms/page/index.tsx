@@ -1,8 +1,8 @@
+import { ResizableDrawerForm } from '../../../components/ResizableDrawer'
 import { useRef, useState } from 'react'
 import { App, Button, Col, Form, Popconfirm, Space, Tag } from 'antd'
 import { PlusOutlined } from '@ant-design/icons'
 import {
-  DrawerForm,
   ProForm,
   ProFormDependency,
   ProFormDigit,
@@ -169,14 +169,15 @@ export default function CmsPagePage() {
         ]}
         headerTitle="单页列表"
       />
-      <DrawerForm<PageFormValues>
+      <ResizableDrawerForm<PageFormValues>
+        drawerKey="cms/page"
         title={editing ? '编辑单页' : '新增单页'}
         form={form}
         open={drawerOpen}
         onOpenChange={setDrawerOpen}
         drawerProps={{ destroyOnHidden: true, maskClosable: false }}
         onFinish={handleSubmit}
-        width={720}
+        width={840}
         grid
       >
         <ProFormText
@@ -235,7 +236,7 @@ export default function CmsPagePage() {
           fieldProps={{ precision: 0 }}
           colProps={{ span: 12 }}
         />
-      </DrawerForm>
+      </ResizableDrawerForm>
     </>
   )
 }

@@ -1,6 +1,7 @@
 // index.tsx 工作流执行记录页(P27):ProTable + 详情 Drawer(节点轨迹时间线)。
+import ResizableDrawer from '../../../components/ResizableDrawer'
 import { useRef, useState } from 'react'
-import { App, Descriptions, Drawer, Popconfirm, Space, Tag, Timeline } from 'antd'
+import { App, Descriptions, Popconfirm, Space, Tag, Timeline } from 'antd'
 import { PageContainer, ProTable } from '@ant-design/pro-components'
 import type { ActionType, ProColumns } from '@ant-design/pro-components'
 import { deleteRun, listRuns, retryRun } from '../../../services/workflow'
@@ -98,9 +99,10 @@ export default function WorkflowRunPage() {
         }}
       />
 
-      <Drawer
+      <ResizableDrawer
+        drawerKey="workflow/run"
         title={`执行详情 #${detail?.id ?? ''}`}
-        width={560}
+        width={680}
         open={detailOpen}
         onClose={() => setDetailOpen(false)}
       >
@@ -144,7 +146,7 @@ export default function WorkflowRunPage() {
             />
           </>
         )}
-      </Drawer>
+      </ResizableDrawer>
     </PageContainer>
   )
 }

@@ -1,5 +1,6 @@
+import ResizableDrawer from '../../../components/ResizableDrawer'
 import { useRef, useState } from 'react'
-import { App, Badge, Button, Descriptions, Drawer, Popconfirm, Space, Tag, Typography } from 'antd'
+import { App, Badge, Button, Descriptions, Popconfirm, Space, Tag, Typography } from 'antd'
 import { ClearOutlined } from '@ant-design/icons'
 import { ProTable, type ActionType, type ProColumns } from '@ant-design/pro-components'
 import dayjs from 'dayjs'
@@ -184,9 +185,10 @@ export default function OperLogPage() {
         ]}
         headerTitle="操作日志"
       />
-      <Drawer
+      <ResizableDrawer
+        drawerKey="system/operlog"
         title="日志详情"
-        width={640}
+        width={760}
         open={detailOpen}
         onClose={() => setDetailOpen(false)}
         destroyOnHidden
@@ -239,7 +241,7 @@ export default function OperLogPage() {
             <LongText text={current.error_msg} />
           </>
         )}
-      </Drawer>
+      </ResizableDrawer>
     </>
   )
 }

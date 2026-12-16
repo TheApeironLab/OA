@@ -1,7 +1,8 @@
+import { ApprovalDetailDrawer } from '../../../components/ResizableDrawer'
 import dayjs from 'dayjs'
 import PaymentProgress from './PaymentProgress'
 import { useEffect, useRef, useState } from 'react'
-import { Alert, App, Button, Checkbox, Collapse, Descriptions, Drawer, Form, Input, InputNumber, Modal, Segmented, Select, Space, Tag, Typography } from 'antd'
+import { Alert, App, Button, Checkbox, Collapse, Descriptions, Form, Input, InputNumber, Modal, Segmented, Select, Space, Tag, Typography } from 'antd'
 import { PlusOutlined } from '@ant-design/icons'
 import { ProTable, type ActionType, type ProColumns } from '@ant-design/pro-components'
 import { useSearchParams } from 'react-router-dom'
@@ -152,7 +153,7 @@ export default function PaymentPage() {
         <ApprovalFlowSetup key="retry" formType="PAYMENT_RETRY" label="退回重办审批" />,
         <Button key="create" type="primary" icon={<PlusOutlined />} onClick={() => editDraft('new')}>新建请款</Button>,
       ]} />
-    <Drawer title={row ? kinds[row.kind] : '请款详情'} open={selected > 0} onClose={() => show()} width={680} loading={!row && !loadError}>
+    <ApprovalDetailDrawer title={row ? kinds[row.kind] : '请款详情'} open={selected > 0} onClose={() => show()} loading={!row && !loadError}>
       {loadError && <Alert type="error" message="无法读取请款单，请检查访问权限或重试" />}
       {row && <Space direction="vertical" size="large" style={{ width: '100%' }}>
         <Descriptions bordered size="small" column={2} items={[
@@ -188,7 +189,7 @@ export default function PaymentPage() {
           {cashier && row.approval_status === 'APPROVED' && row.settlement_status !== 'RETURNED' && <Button onClick={() => openAction('return')}>登记退回或账户错误</Button>}
         </Space>
       </Space>}
-    </Drawer>
+    </ApprovalDetailDrawer>
     <Modal open={!!edit} title={edit === 'new' ? '新建请款草稿' : '编辑请款草稿'} okText="保存草稿" onCancel={() => setEdit(null)} onOk={saveDraft} confirmLoading={busy} forceRender>
       <Form form={form} layout="vertical"><PaymentFields accountsOnly={edit === 'edit' && row?.kind === 'ACCOUNT_CHANGE'} /></Form>
     </Modal>

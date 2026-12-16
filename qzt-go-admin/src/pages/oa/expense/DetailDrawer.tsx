@@ -1,5 +1,6 @@
+import { ApprovalDetailDrawer } from '../../../components/ResizableDrawer'
 import { useEffect, useState } from 'react'
-import { Alert, Button, Descriptions, Drawer, Space, Spin, Table, Tag } from 'antd'
+import { Alert, Button, Descriptions, Space, Spin, Table, Tag } from 'antd'
 import { DictTag } from '../../../components/DictSelect'
 import { getExpense } from '../../../services/oa'
 import { APPROVAL_STATUS_MAP, canResubmitApproval, type OaExpenseDetail } from '../../../types/oa'
@@ -57,11 +58,10 @@ export default function ExpenseDetailDrawer({ open, expenseId, onOpenChange }: D
   ]
 
   return (
-    <Drawer
+    <ApprovalDetailDrawer
       title="报销单详情"
       open={open}
       onClose={() => onOpenChange(false)}
-      width={680}
       destroyOnHidden
     >
       {loading ? (
@@ -124,6 +124,6 @@ export default function ExpenseDetailDrawer({ open, expenseId, onOpenChange }: D
       ) : (
         <div style={{ textAlign: 'center', paddingTop: 80, color: 'var(--ant-color-text-tertiary)' }}>无数据</div>
       )}
-    </Drawer>
+    </ApprovalDetailDrawer>
   )
 }

@@ -1,5 +1,6 @@
+import ResizableDrawer from '../../../components/ResizableDrawer'
 import { useEffect, useRef, useState } from 'react'
-import { App, Button, Drawer, Descriptions, Popconfirm, Space, Tag } from 'antd'
+import { App, Button, Descriptions, Popconfirm, Space, Tag } from 'antd'
 import {
   ProTable,
   type ActionType,
@@ -121,9 +122,10 @@ export default function WebhookLogPage() {
         pagination={{ defaultPageSize: 20, showSizeChanger: true }}
         headerTitle="Webhook 投递日志"
       />
-      <Drawer
+      <ResizableDrawer
+        drawerKey="open/webhooklog"
         title={`投递详情 #${detail?.id ?? ''}`}
-        width={560}
+        width={680}
         open={!!detail}
         onClose={() => setDetail(null)}
       >
@@ -169,7 +171,7 @@ export default function WebhookLogPage() {
             </pre>
           </>
         )}
-      </Drawer>
+      </ResizableDrawer>
     </>
   )
 }

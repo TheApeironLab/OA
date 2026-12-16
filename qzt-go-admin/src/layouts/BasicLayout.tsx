@@ -1,3 +1,4 @@
+import ResizableDrawer from '../components/ResizableDrawer'
 import { useEffect, useMemo, useState, Suspense } from 'react'
 import { Avatar, Button, Descriptions, Divider, Drawer, Dropdown, Grid, Modal, Result, Spin, Tag, Timeline, Tooltip, theme as antdTheme, Watermark } from 'antd'
 import {
@@ -393,10 +394,11 @@ export default function BasicLayout() {
       </div>
 
       {/* 版本说明:时间轴展示各版本新增功能与修复(CHANGELOG 最新在前;运行版本绿色高亮) */}
-      <Drawer
+      <ResizableDrawer
+        drawerKey="release-notes"
         title="版本说明"
         open={changelogOpen}
-        width={520}
+        width={680}
         onClose={() => setChangelogOpen(false)}
         styles={{ body: { paddingInline: 20 } }}
       >
@@ -440,7 +442,7 @@ export default function BasicLayout() {
         <div style={{ color: token.colorTextTertiary, fontSize: 12 }}>
           仅收录主要变更;运行版本以后端构建为准,「关于系统」可查看完整构建信息。
         </div>
-      </Drawer>
+      </ResizableDrawer>
 
       {/* 关于系统:展示后端构建版本信息(来自免鉴权接口 /system/version) */}
       <Modal

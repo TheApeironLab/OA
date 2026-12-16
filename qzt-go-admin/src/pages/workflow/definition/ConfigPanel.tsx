@@ -1,9 +1,9 @@
 // ConfigPanel.tsx 工作流节点配置面板(P27):按节点类型出动态表单。
+import ResizableDrawer from '../../../components/ResizableDrawer'
 import { useEffect, useState } from 'react'
 import {
   Button,
   Divider,
-  Drawer,
   Form,
   Input,
   InputNumber,
@@ -76,9 +76,10 @@ export default function ConfigPanel({ open, node, onSave, onClose }: ConfigPanel
   }
 
   return (
-    <Drawer
+    <ResizableDrawer
+      drawerKey="workflow/definition/ConfigPanel"
       title="节点配置"
-      width={420}
+      width={540}
       open={open}
       mask={false}
       onClose={onClose}
@@ -231,6 +232,6 @@ export default function ConfigPanel({ open, node, onSave, onClose }: ConfigPanel
           </>
         )}
       </Form>
-    </Drawer>
+    </ResizableDrawer>
   )
 }
