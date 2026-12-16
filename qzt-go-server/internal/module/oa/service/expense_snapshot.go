@@ -15,9 +15,10 @@ import (
 
 // ExpenseApprovalSnapshot captures exactly what was submitted in an instance.
 type ExpenseApprovalSnapshot struct {
-	Expense  oa.OaExpense          `json:"expense"`
-	Items    []oa.OaExpenseItem    `json:"items"`
-	Evidence []model.SysAttachment `json:"evidence"`
+	ReceivingAccount *oa.ReceivingAccount  `json:"receiving_account,omitempty"`
+	Expense          oa.OaExpense          `json:"expense"`
+	Items            []oa.OaExpenseItem    `json:"items"`
+	Evidence         []model.SysAttachment `json:"evidence"`
 }
 
 type expenseSubmission struct {
@@ -42,11 +43,18 @@ func BindExpenseApproval(ctx context.Context, id, instanceID uint) error {
 	if err != nil {
 		return err
 	}
-	document, err := json.Marshal(ExpenseApprovalSnapshot{Expense: *row, Items: items, Evidence: evidence})
+	account, err := readAccount(ctx, "EXPENSE", id)
 	if err != nil {
 		return err
 	}
-	return repository.DBFrom(ctx).Create(&expenseSubmission{InstanceID: instanceID, ExpenseID: id, Document: string(document)}).Error
+	if err := validateAccount(account, true); err != nil {
+		return err
+	}
+	document, err := json.Marshal(ExpenseApprovalSnapshot{ReceivingAccount: account, Expense: *row, Items: items, Evidence: evidence})
+	if err != nil {
+		return err
+	}
+	return accountDB(ctx).Create(&expenseSubmission{InstanceID: instanceID, ExpenseID: id, Document: string(document)}).Error
 }
 
 // ReadExpenseSnapshot expects the caller to have checked access to this approval instance.
@@ -65,6 +73,14 @@ func ReadExpenseSnapshot(ctx context.Context, instanceID uint) (*ExpenseApproval
 // ExpenseSubmissionForUser restricts access to the person who submitted this
 // version, its assigned reviewers, and the cashier settling an approved version.
 func ExpenseSubmissionForUser(ctx context.Context, expenseID, instanceID, actor uint) (*ExpenseApprovalSnapshot, error) {
+	snapshot, err := expenseSubmissionForUser(ctx, expenseID, instanceID, actor)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, errors.New("该历史审批没有保存送审版本")
+	}
+	return snapshot, err
+}
+
+func expenseSubmissionForUser(ctx context.Context, expenseID, instanceID, actor uint) (*ExpenseApprovalSnapshot, error) {
 	denied := errors.New("此审批版本不存在或无权访问")
 	if actor == 0 || expenseID == 0 || instanceID == 0 {
 		return nil, denied
@@ -96,10 +112,10 @@ func ExpenseSubmissionForUser(ctx context.Context, expenseID, instanceID, actor 
 		}
 	}
 	snapshot, err := ReadExpenseSnapshot(ctx, instanceID)
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, errors.New("该历史审批没有保存送审版本")
-	}
 	if err != nil {
+		return nil, err
+	}
+	if err := filterSubmittedAccount(ctx, &instance, actor, snapshot.ReceivingAccount); err != nil {
 		return nil, err
 	}
 	if snapshot.Expense.ID != expenseID {

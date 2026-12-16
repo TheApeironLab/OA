@@ -232,6 +232,7 @@ export interface TransferPayload {
 
 /** 审批实例详情 */
 export interface ApprovalInstanceDetail extends ApprovalInstance {
+  submitter_department?: string
   submitter_name?: string
   office_snapshot?: boolean
   resource_title?: string

@@ -17,6 +17,7 @@ const (
 
 // OaLoan 备用金/借款单。
 type OaLoan struct {
+	ApprovalInstanceID uint `json:"approval_instance_id,omitempty" gorm:"-"`
 	ID             uint           `json:"id" gorm:"primaryKey"`
 	// 借款单号
 	LoanNo         string         `json:"loan_no" gorm:"size:64;uniqueIndex;not null;comment:借款单号"`

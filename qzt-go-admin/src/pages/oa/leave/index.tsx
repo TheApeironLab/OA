@@ -1,3 +1,4 @@
+import ApplicationDrawer from '../ApplicationDrawer'
 import { useRef, useState } from 'react'
 import { App, Button, Popconfirm, Select, Space, Tag } from 'antd'
 import { PlusOutlined } from '@ant-design/icons'
@@ -12,6 +13,7 @@ import LeaveEditModal from './EditModal'
 import { pageIndexColumn } from '../../../components/IndexTag'
 
 export default function LeavePage() {
+  const [detail, setDetail] = useState<HrmLeave | null>(null)
   const { message } = App.useApp()
   const actionRef = useRef<ActionType>(null)
   const [editOpen, setEditOpen] = useState(false)
@@ -24,7 +26,9 @@ export default function LeavePage() {
 
   const columns: ProColumns<HrmLeave>[] = [
     pageIndexColumn({ width: 60 }),
-    { title: '单号', dataIndex: 'leave_no', width: 150 },
+    { title: '单号', dataIndex: 'leave_no', width: 150,
+      render: (_, row) => <Button type="link" style={{ padding: 0 }} onClick={() => setDetail(row)}>{row.leave_no}</Button>,
+    },
     {
       title: '请假类型',
       dataIndex: 'leave_type',
@@ -102,6 +106,7 @@ export default function LeavePage() {
           </Space>
         }
       />
+      {detail && <ApplicationDrawer row={detail} onClose={() => setDetail(null)} />}
       <LeaveEditModal
         open={editOpen}
         onOpenChange={setEditOpen}

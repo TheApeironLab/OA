@@ -1,7 +1,10 @@
+import PrintButton from '../PrintButton'
+import FilePreview from '../../../components/FilePreview'
+import { ApprovalDetailDrawer } from '../../../components/ResizableDrawer'
 import dayjs from 'dayjs'
 import PaymentProgress from './PaymentProgress'
 import { useEffect, useRef, useState } from 'react'
-import { Alert, App, Button, Checkbox, Collapse, Descriptions, Drawer, Form, Input, InputNumber, Modal, Segmented, Select, Space, Tag, Typography } from 'antd'
+import { Alert, App, Button, Checkbox, Collapse, Descriptions, Form, Input, InputNumber, Modal, Segmented, Select, Space, Tag, Typography } from 'antd'
 import { PlusOutlined } from '@ant-design/icons'
 import { ProTable, type ActionType, type ProColumns } from '@ant-design/pro-components'
 import { useSearchParams } from 'react-router-dom'
@@ -152,7 +155,12 @@ export default function PaymentPage() {
         <ApprovalFlowSetup key="retry" formType="PAYMENT_RETRY" label="退回重办审批" />,
         <Button key="create" type="primary" icon={<PlusOutlined />} onClick={() => editDraft('new')}>新建请款</Button>,
       ]} />
-    <Drawer title={row ? kinds[row.kind] : '请款详情'} open={selected > 0} onClose={() => show()} width={680} loading={!row && !loadError}>
+    <ApprovalDetailDrawer title={row ? kinds[row.kind] : '请款详情'} open={selected > 0} onClose={() => show()} loading={!row && !loadError}
+      extra={row && row.id === selected && (
+        <PrintButton title="请款单" number={row.request_no}
+          applicant={row.applicant_name || '#' + row.applicant_id}
+          status={APPROVAL_STATUS_MAP[row.approval_status]?.text || row.approval_status} />
+      )}>
       {loadError && <Alert type="error" message="无法读取请款单，请检查访问权限或重试" />}
       {row && <Space direction="vertical" size="large" style={{ width: '100%' }}>
         <Descriptions bordered size="small" column={2} items={[
@@ -179,7 +187,9 @@ export default function PaymentPage() {
           key: s.id,
           label: '送审快照 · ' + dayjs(s.created_at).format('YYYY-MM-DD HH:mm:ss'),
           children: <Space direction="vertical"><span>{s.terms.beneficiary} · ¥{s.terms.amount}</span><span>{s.terms.bank} · {s.terms.account_no}</span><span>{s.terms.purpose} · {s.terms.basis}</span>
-            {s.evidence.map(file => <Button key={file.id} type="link" onClick={async () => { if (!s.instance_id) return; const signed = await signPaymentEvidence(row.id, s.instance_id, file.id); window.open(signed.url, '_blank', 'noopener') }}>{file.file_name}</Button>)}</Space>,
+            {s.evidence.map(file => s.instance_id ? (
+              <FilePreview key={file.id} name={file.file_name} getFile={() => signPaymentEvidence(row.id, s.instance_id!, file.id)} />
+            ) : <span key={file.id}>{file.file_name}</span>)}</Space>,
         }))} />}
         <Space wrap>
           {editable && row.kind !== 'BANK_RETRY' && <Button onClick={() => editDraft('edit')}>编辑草稿</Button>}
@@ -188,7 +198,7 @@ export default function PaymentPage() {
           {cashier && row.approval_status === 'APPROVED' && row.settlement_status !== 'RETURNED' && <Button onClick={() => openAction('return')}>登记退回或账户错误</Button>}
         </Space>
       </Space>}
-    </Drawer>
+    </ApprovalDetailDrawer>
     <Modal open={!!edit} title={edit === 'new' ? '新建请款草稿' : '编辑请款草稿'} okText="保存草稿" onCancel={() => setEdit(null)} onOk={saveDraft} confirmLoading={busy} forceRender>
       <Form form={form} layout="vertical"><PaymentFields accountsOnly={edit === 'edit' && row?.kind === 'ACCOUNT_CHANGE'} /></Form>
     </Modal>

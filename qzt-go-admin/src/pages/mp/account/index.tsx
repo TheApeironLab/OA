@@ -1,8 +1,8 @@
+import { ResizableDrawerForm } from '../../../components/ResizableDrawer'
 import { useRef, useState } from 'react'
 import { App, Badge, Button, Form, Popconfirm, Radio, Switch, Tag } from 'antd'
 import { PlusOutlined } from '@ant-design/icons'
 import {
-  DrawerForm,
   ProFormText,
   ProTable,
   type ActionType,
@@ -179,14 +179,15 @@ export default function MpAccountPage() {
         ]}
         headerTitle="公众号账号"
       />
-      <DrawerForm<AccountFormValues>
+      <ResizableDrawerForm<AccountFormValues>
+        drawerKey="mp/account"
         title={editing ? '编辑公众号账号' : '新建公众号账号'}
         form={form}
         open={drawerOpen}
         onOpenChange={setDrawerOpen}
         drawerProps={{ destroyOnHidden: true, maskClosable: false }}
         onFinish={handleSubmit}
-        width={560}
+        width={680}
       >
         <ProFormText
           name="name"
@@ -217,7 +218,7 @@ export default function MpAccountPage() {
         <Form.Item name="enabled" label="启用" valuePropName="checked">
           <Switch checkedChildren="启用" unCheckedChildren="停用" />
         </Form.Item>
-      </DrawerForm>
+      </ResizableDrawerForm>
     </>
   )
 }

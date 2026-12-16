@@ -1,4 +1,5 @@
-import { Drawer, Space, Spin, Tag, Timeline } from 'antd'
+import ResizableDrawer from '../../../components/ResizableDrawer'
+import { Space, Spin, Tag, Timeline } from 'antd'
 import dayjs from 'dayjs'
 import type { HrmEmployee, HrmEmployeeChange } from '../../../types/hrm'
 
@@ -29,11 +30,12 @@ export default function ChangesDrawer({
   onClose,
 }: ChangesDrawerProps) {
   return (
-    <Drawer
+    <ResizableDrawer
+      drawerKey="hrm/employee/ChangesDrawer"
       title={employee ? `${employee.name} 的变更履历` : '变更履历'}
       open={open}
       onClose={onClose}
-      width={480}
+      width={600}
     >
       <Spin spinning={loading}>
         {changes.length ? (
@@ -70,6 +72,6 @@ export default function ChangesDrawer({
           !loading && <div style={{ color: 'var(--ant-color-text-tertiary)' }}>暂无变更履历</div>
         )}
       </Spin>
-    </Drawer>
+    </ResizableDrawer>
   )
 }

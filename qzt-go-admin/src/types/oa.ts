@@ -33,8 +33,16 @@ export interface OaExpenseItem {
   remark: string
 }
 
+export interface IReceivingAccount {
+  account_name: string
+  bank: string
+  account_no: string
+  is_masked?: boolean
+}
+
 /** 报销单详情(主表 + 明细) */
 export interface OaExpenseDetail {
+  receiving_account?: IReceivingAccount
   expense: OaExpense
   items: OaExpenseItem[]
   payment?: { cashier_id: number; payment_date: string; voucher_no: string; recorded_at: string }
@@ -67,6 +75,7 @@ export const canResubmitApproval = (status?: string) =>
 
 /** 出差申请 */
 export interface OaBusinessTrip {
+  approval_instance_id?: number
   id: number
   trip_no: string
   title: string
@@ -86,6 +95,7 @@ export interface OaBusinessTrip {
 
 /** 借款/备用金 */
 export interface OaLoan {
+  approval_instance_id?: number
   id: number
   loan_no: string
   title: string
@@ -515,6 +525,7 @@ export const SEAL_STATUS_MAP: Record<number, { text: string; color: string }> = 
 
 /** 用印申请单 */
 export interface OaSealApplication {
+  approval_instance_id?: number
   id: number
   workflow: {
     scope: string

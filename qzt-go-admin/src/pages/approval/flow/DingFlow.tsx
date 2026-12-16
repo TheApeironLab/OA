@@ -1,9 +1,9 @@
+import ResizableDrawer from '../../../components/ResizableDrawer'
 import { Fragment, useEffect, useMemo, useState, type ComponentType, type ReactNode } from 'react'
 import {
   App,
   Button,
   DatePicker,
-  Drawer,
   Dropdown,
   Input,
   InputNumber,
@@ -1029,11 +1029,12 @@ function DingNodeDrawer({
   }
 
   return (
-    <Drawer
+    <ResizableDrawer
+      drawerKey="approval/flow/DingFlow"
       title={title}
       open={open}
       onClose={onClose}
-      width={440}
+      width={560}
       destroyOnHidden
       mask={false}
       styles={{ body: { paddingTop: 16 } }}
@@ -1222,7 +1223,7 @@ function DingNodeDrawer({
           )}
         </Space>
       )}
-    </Drawer>
+    </ResizableDrawer>
   )
 }
 

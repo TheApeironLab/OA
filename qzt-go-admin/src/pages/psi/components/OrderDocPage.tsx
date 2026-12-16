@@ -1,5 +1,6 @@
+import ResizableDrawer from '../../../components/ResizableDrawer'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { App, Button, Col, Descriptions, Drawer, Form, Popconfirm, Space, Table, Tag } from 'antd'
+import { App, Button, Col, Descriptions, Form, Popconfirm, Space, Table, Tag } from 'antd'
 import { PlusOutlined } from '@ant-design/icons'
 import {
   ModalForm,
@@ -739,11 +740,12 @@ export default function OrderDocPage<T extends OrderDocRecord>({
           </ProFormGroup>
         </ProFormList>
       </ModalForm>
-      <Drawer
+      <ResizableDrawer
+        drawerKey={`psi/order/${docName}`}
         title={`${docName}详情`}
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
-        width={drawerWidth}
+        width={drawerWidth + 120}
         loading={detailLoading}
       >
         {detail && (
@@ -760,7 +762,7 @@ export default function OrderDocPage<T extends OrderDocRecord>({
             />
           </>
         )}
-      </Drawer>
+      </ResizableDrawer>
     </>
   )
 }

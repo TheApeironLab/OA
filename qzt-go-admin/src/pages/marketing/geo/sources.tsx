@@ -1,8 +1,8 @@
+import ResizableDrawer from '../../../components/ResizableDrawer'
 import { useCallback, useEffect, useState } from 'react'
 import {
   App,
   Button,
-  Drawer,
   Dropdown,
   Form,
   Input,
@@ -743,9 +743,10 @@ export function SourcesTab() {
       />
 
       {/* 预览 */}
-      <Drawer
+      <ResizableDrawer
+        drawerKey="marketing/geo/sources-preview"
         title={preview?.title}
-        width="min(760px, 92vw)"
+        width={880}
         open={!!preview}
         onClose={() => setPreview(null)}
         destroyOnHidden
@@ -811,7 +812,7 @@ export function SourcesTab() {
           </div>
         ) : null}
         <ReactMarkdown remarkPlugins={[remarkGfm]}>{preview?.content_md ?? ''}</ReactMarkdown>
-      </Drawer>
+      </ResizableDrawer>
 
       {/* 新增/编辑 */}
       <ModalForm<SourceFormValues>
@@ -847,9 +848,10 @@ export function SourcesTab() {
       </ModalForm>
 
       {/* 抖音账号 */}
-      <Drawer
+      <ResizableDrawer
+        drawerKey="marketing/geo/sources-accounts"
         title="抖音授权账号"
-        width="min(520px, 92vw)"
+        width={680}
         open={accountsOpen}
         onClose={() => setAccountsOpen(false)}
         destroyOnHidden
@@ -896,7 +898,7 @@ export function SourcesTab() {
             </div>
           )}
         </Space>
-      </Drawer>
+      </ResizableDrawer>
     </>
   )
 }

@@ -1,4 +1,5 @@
-import { Button, Descriptions, Drawer, Tabs, Tag } from 'antd'
+import ResizableDrawer from '../../../components/ResizableDrawer'
+import { Button, Descriptions, Tabs, Tag } from 'antd'
 import AttachmentsPanel from '../../../components/AttachmentsPanel'
 import type { CrmContactListItem } from '../../../services/crm'
 
@@ -12,9 +13,10 @@ interface DetailDrawerProps {
 export default function DetailDrawer({ contact, open, onClose }: DetailDrawerProps) {
   return (
     <>
-      <Drawer
+      <ResizableDrawer
+        drawerKey="crm/contact/DetailDrawer"
         title={contact ? `联系人详情:${contact.name}` : '联系人详情'}
-        width={640}
+        width={760}
         open={open}
         onClose={onClose}
         destroyOnHidden
@@ -81,7 +83,7 @@ export default function DetailDrawer({ contact, open, onClose }: DetailDrawerPro
           ]}
         />
       )}
-      </Drawer>
+      </ResizableDrawer>
     </>
   )
 }

@@ -1,5 +1,6 @@
+import ResizableDrawer from '../../../components/ResizableDrawer'
 import { useEffect, useState } from 'react'
-import { App, Button, Descriptions, Drawer, Popconfirm, Space, Tabs, Tag } from 'antd'
+import { App, Button, Descriptions, Popconfirm, Space, Tabs, Tag } from 'antd'
 import { PrinterOutlined } from '@ant-design/icons'
 import AttachmentsPanel from '../../../components/AttachmentsPanel'
 import Auth from '../../../components/Auth'
@@ -141,8 +142,9 @@ export default function ContractDetailDrawer({
 
   return (
     <>
-      <Drawer
-        width={860}
+      <ResizableDrawer
+        drawerKey="crm/contract/DetailDrawer"
+        width={980}
         open={open}
         onClose={() => onOpenChange(false)}
         title={detail ? `合同详情:${detail.name}` : '合同详情'}
@@ -347,7 +349,7 @@ export default function ContractDetailDrawer({
             ]}
           />
         )}
-      </Drawer>
+      </ResizableDrawer>
 
       {/* 套打文档预览 */}
       {printOpen && detail && <PrintModal contractId={detail.id} onClose={() => setPrintOpen(false)} />}

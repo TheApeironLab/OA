@@ -13,6 +13,7 @@ const apiProxy = {
 
 export default defineConfig({
   plugins: [react()],
+  optimizeDeps: { include: ['xlsx'] },
   server: {
     port: 5173,
     proxy: {

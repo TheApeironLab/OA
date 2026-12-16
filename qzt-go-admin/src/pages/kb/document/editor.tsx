@@ -1,6 +1,7 @@
+import ResizableDrawer from '../../../components/ResizableDrawer'
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { App, Button, Card, Drawer, Space, Timeline, Input } from 'antd'
+import { App, Button, Card, Space, Timeline, Input } from 'antd'
 import { useEditor, EditorContent } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { Table } from '@tiptap/extension-table'
@@ -268,11 +269,12 @@ export default function DocumentEditorPage() {
       </Card>
 
       {/* 版本历史 Drawer */}
-      <Drawer
+      <ResizableDrawer
+        drawerKey="kb/document/editor"
         title="版本历史"
         open={versionDrawerOpen}
         onClose={() => setVersionDrawerOpen(false)}
-        width={400}
+        width={520}
       >
         <Timeline
           items={versions.map((v) => ({
@@ -287,7 +289,7 @@ export default function DocumentEditorPage() {
           }))}
         />
         {versions.length === 0 && <div style={{ color: 'var(--ant-color-text-tertiary)', textAlign: 'center' }}>暂无版本历史</div>}
-      </Drawer>
+      </ResizableDrawer>
     </div>
   )
 }

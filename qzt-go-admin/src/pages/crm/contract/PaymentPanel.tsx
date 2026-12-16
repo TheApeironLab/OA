@@ -1,5 +1,6 @@
+import ResizableDrawer from '../../../components/ResizableDrawer'
 import { useState } from 'react'
-import { App, Button, Drawer, Form, Popconfirm, Select, Space, Statistic, Table, Tag, type TableProps } from 'antd'
+import { App, Button, Form, Popconfirm, Select, Space, Statistic, Table, Tag, type TableProps } from 'antd'
 import { PaperClipOutlined, PlusOutlined } from '@ant-design/icons'
 import { ModalForm, ProForm, ProFormDatePicker, ProFormDigit, ProFormTextArea } from '@ant-design/pro-components'
 import dayjs, { type Dayjs } from 'dayjs'
@@ -335,13 +336,14 @@ export default function PaymentPanel({ contract, summary, records, loading, onRe
       </Space>
 
       {/* 回款记录附件 */}
-      <Drawer
+      <ResizableDrawer
+        drawerKey="crm/contract/PaymentPanel"
         title={
           paymentAttachTarget
             ? `回款附件:¥${paymentAttachTarget.amount}(${paymentAttachTarget.received_date ?? '-'})`
             : '回款附件'
         }
-        width={560}
+        width={680}
         open={!!paymentAttachTarget}
         onClose={() => setPaymentAttachTarget(null)}
         destroyOnHidden
@@ -354,7 +356,7 @@ export default function PaymentPanel({ contract, summary, records, loading, onRe
             deletePerm="crm:payment:edit"
           />
         )}
-      </Drawer>
+      </ResizableDrawer>
 
       {/* 新增/编辑回款计划 */}
       <ModalForm<PlanFormValues>

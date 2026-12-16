@@ -1,7 +1,8 @@
+import ResizableDrawer from '../../components/ResizableDrawer'
 import { useState, useEffect, useCallback } from 'react'
 import {
   App, Button, Card, Popconfirm, Space, Table, Tabs, Tag, Upload, Input, Breadcrumb,
-  Drawer, Form, Modal, Radio, Typography,
+  Form, Modal, Radio, Typography,
 } from 'antd'
 import {
   FolderOutlined, FileOutlined, DeleteOutlined, EditOutlined,
@@ -462,9 +463,10 @@ export default function CloudPage() {
       </Modal>
 
       {/* 我的分享 */}
-      <Drawer
+      <ResizableDrawer
+        drawerKey="cloud"
         title="我的分享"
-        width={720}
+        width={840}
         open={sharesOpen}
         onClose={() => setSharesOpen(false)}
         destroyOnHidden
@@ -486,7 +488,7 @@ export default function CloudPage() {
           }}
           locale={{ emptyText: '暂无分享' }}
         />
-      </Drawer>
+      </ResizableDrawer>
     </Card>
   )
 }

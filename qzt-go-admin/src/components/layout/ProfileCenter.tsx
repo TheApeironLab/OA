@@ -1,3 +1,5 @@
+import ReceivingAccountTab from './ReceivingAccountTab'
+import ResizableDrawer from '../ResizableDrawer'
 import { DownloadOutlined, EditOutlined, KeyOutlined, QrcodeOutlined, ReloadOutlined } from '@ant-design/icons'
 import {
   Alert,
@@ -5,7 +7,6 @@ import {
   Button,
   Collapse,
   Divider,
-  Drawer,
   Empty,
   Form,
   Input,
@@ -822,15 +823,16 @@ export function ApiKeyTab() {
 /** 个人中心抽屉,受控组件,可在布局与页面中复用 */
 export default function ProfileCenter({ open, onClose }: ProfileCenterProps) {
   return (
-    <Drawer title="个人中心" width={520} open={open} onClose={onClose} destroyOnHidden>
+    <ResizableDrawer drawerKey="layout/ProfileCenter" title="个人中心" width={680} open={open} onClose={onClose} destroyOnHidden>
       <Tabs
         items={[
           { key: 'basic', label: '基本信息', children: <BasicInfoTab /> },
+          { key: 'receiving', label: '收款账户', destroyOnHidden: true, children: <ReceivingAccountTab /> },
           { key: 'password', label: '修改密码', children: <PasswordTab onClose={onClose} /> },
           { key: 'wecom', label: '企业微信', children: <WecomTab /> },
           { key: 'apikey', label: 'API Key', children: <ApiKeyTab /> },
         ]}
       />
-    </Drawer>
+    </ResizableDrawer>
   )
 }

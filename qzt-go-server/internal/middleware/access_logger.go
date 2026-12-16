@@ -34,7 +34,7 @@ const (
 // 一级敏感字段名：脱敏时把顶层与 data. 下的这些键替换为 ****。
 var sensitiveRoots = []string{
 	"password", "pwd", "token", "secret", "access_token", "refresh_token",
-	"data.access_token", "data.refresh_token",
+	"data.access_token", "data.refresh_token", "receiving_account",
 }
 
 // 数组内脱敏路径（* 通配任意下标），如 data.list.*.operator_id。

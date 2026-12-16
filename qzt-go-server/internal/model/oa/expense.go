@@ -95,12 +95,20 @@ type OaExpenseItem struct {
 
 func (OaExpenseItem) TableName() string { return "oa_expense_item" }
 
+type ReceivingAccount struct {
+	AccountName string `json:"account_name"`
+	Bank        string `json:"bank"`
+	AccountNo   string `json:"account_no"`
+	IsMasked    bool   `json:"is_masked,omitempty" gorm:"-"`
+}
+
 // ExpenseDetail 报销单详情(主表 + 明细行)。
 type ExpenseDetail struct {
-	ApprovalIDs []uint            `json:"approval_ids"`
-	Expense     OaExpense         `json:"expense"`
-	Items       []OaExpenseItem   `json:"items"`
-	Payment     *OaExpensePayment `json:"payment,omitempty"`
+	ReceivingAccount *ReceivingAccount `json:"receiving_account,omitempty"`
+	ApprovalIDs      []uint            `json:"approval_ids"`
+	Expense          OaExpense         `json:"expense"`
+	Items            []OaExpenseItem   `json:"items"`
+	Payment          *OaExpensePayment `json:"payment,omitempty"`
 }
 
 // OaExpensePayment records the cashier's acknowledgement of a bank payment.

@@ -1,11 +1,14 @@
+import { AccountNumber } from '../../../components/ReceivingAccount'
+import FilePreview from '../../../components/FilePreview'
 import { useEffect, useState } from 'react'
-import { Alert, Button, Descriptions, List, Space, Spin, Table, Typography } from 'antd'
-import { downloadOAEvidence, expenseEvidenceLabels } from '../../../components/OAEvidencePanel'
+import { Alert, Descriptions, List, Space, Spin, Table, Typography } from 'antd'
+import { expenseEvidenceLabels } from '../../../components/OAEvidencePanel'
 import type { Attachment } from '../../../types/attachment'
-import type { OaExpense, OaExpenseItem } from '../../../types/oa'
+import type { IReceivingAccount, OaExpense, OaExpenseItem } from '../../../types/oa'
 import request from '../../../utils/request'
 
 interface Snapshot {
+  receiving_account?: IReceivingAccount
   expense: OaExpense
   items: OaExpenseItem[]
   evidence: Attachment[]
@@ -34,6 +37,11 @@ export default function ExpenseApprovalSnapshot({ resourceId, instanceId }: { re
       <Descriptions.Item label="标题">{expense.title}</Descriptions.Item>
       <Descriptions.Item label="费用日期">{expense.occur_date?.slice(0, 10)}</Descriptions.Item>
       {expense.description && <Descriptions.Item label="说明" span={2}>{expense.description}</Descriptions.Item>}
+      {snapshot.receiving_account && <Descriptions.Item label="银行开户名">{snapshot.receiving_account.account_name || '-'}</Descriptions.Item>}
+      {snapshot.receiving_account && <Descriptions.Item label="开户行">{snapshot.receiving_account.bank || '-'}</Descriptions.Item>}
+      {snapshot.receiving_account && <Descriptions.Item label="收款账号" span={2}>
+        <AccountNumber account={snapshot.receiving_account} />
+      </Descriptions.Item>}
     </Descriptions>
     <Table size="small" pagination={false} rowKey="id" dataSource={items}
       columns={[
@@ -44,7 +52,8 @@ export default function ExpenseApprovalSnapshot({ resourceId, instanceId }: { re
       ]} />
     <List size="small" dataSource={evidence} locale={{ emptyText: '无原始凭证' }} renderItem={(f) =>
       <List.Item><Space wrap>
-        <Button type="link" onClick={() => { void downloadOAEvidence(f, `/oa/expenses/${resourceId}/submissions/${instanceId}/evidence/${f.id}/sign`).catch(() => undefined) }}>{f.file_name}</Button>
+        <FilePreview name={f.file_name} getFile={() =>
+          request.get<unknown, { url: string }>(`/oa/expenses/${resourceId}/submissions/${instanceId}/evidence/${f.id}/sign`)} />
         <Typography.Text type="secondary">{expenseEvidenceLabels[f.kind ?? '']}</Typography.Text>
       </Space></List.Item>} />
   </Space>

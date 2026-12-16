@@ -1,9 +1,9 @@
+import { ResizableDrawerForm } from '../../../components/ResizableDrawer'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { App, Button, Form, Popconfirm, Tag, Tooltip, Typography } from 'antd'
 import { PlusOutlined } from '@ant-design/icons'
 import {
-  DrawerForm,
   ProFormSelect,
   ProFormText,
   ProFormTextArea,
@@ -215,14 +215,15 @@ export default function MpArticlePage() {
         ]}
         headerTitle="公众号文章"
       />
-      <DrawerForm<ArticleCreateValues>
+      <ResizableDrawerForm<ArticleCreateValues>
+        drawerKey="mp/article"
         title="新建文章"
         form={form}
         open={createOpen}
         onOpenChange={setCreateOpen}
         drawerProps={{ destroyOnHidden: true, maskClosable: false }}
         onFinish={handleCreate}
-        width={560}
+        width={680}
       >
         <ProFormSelect
           name="account_id"
@@ -249,7 +250,7 @@ export default function MpArticlePage() {
           placeholder={'每行一个要点,如:\n面向中小企业的获客方法\n结合知识库案例'}
           extra="换行分隔,每行一个要点"
         />
-      </DrawerForm>
+      </ResizableDrawerForm>
     </>
   )
 }

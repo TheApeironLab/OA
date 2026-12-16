@@ -1,3 +1,4 @@
+import ReceivingAccountTab from '../../components/layout/ReceivingAccountTab'
 import { useEffect, useRef, useState } from 'react'
 import { Avatar, Button, Card, Col, Descriptions, Row, Space, Spin, Statistic, Tabs, Tag, Typography } from 'antd'
 import { ArrowLeftOutlined, CheckCircleOutlined, EditOutlined } from '@ant-design/icons'
@@ -167,6 +168,7 @@ export default function ProfilePage() {
                 onChange={setActiveTab}
                 items={[
                   { key: 'basic', label: '基本信息', children: <BasicInfoTab /> },
+                  { key: 'receiving', label: '收款账户', destroyOnHidden: true, children: <ReceivingAccountTab /> },
                   { key: 'password', label: '修改密码', children: <PasswordTab /> },
                   { key: 'wecom', label: '企业微信', children: <WecomTab /> },
                   { key: 'apikey', label: 'API Key', children: <ApiKeyTab /> },

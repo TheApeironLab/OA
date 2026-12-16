@@ -1,8 +1,8 @@
+import ResizableDrawer from '../../../components/ResizableDrawer'
 import { useCallback, useEffect, useState } from 'react'
 import {
   App,
   Button,
-  Drawer,
   Form,
   Image,
   InputNumber,
@@ -117,9 +117,10 @@ export default function SkuDrawer({ product, open, onClose }: SkuDrawerProps) {
   const isSingleSpec = list.length === 1 && list[0].spec === ''
 
   return (
-    <Drawer
+    <ResizableDrawer
+      drawerKey="crm/product/SkuDrawer"
       title={product ? `规格管理 — ${product.name}` : '规格管理'}
-      width={720}
+      width={840}
       open={open}
       onClose={onClose}
       destroyOnHidden
@@ -237,6 +238,6 @@ export default function SkuDrawer({ product, open, onClose }: SkuDrawerProps) {
           <ImageUpload folder="product" />
         </Form.Item>
       </ModalForm>
-    </Drawer>
+    </ResizableDrawer>
   )
 }

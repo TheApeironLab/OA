@@ -1,5 +1,6 @@
+import ResizableDrawer from '../../../components/ResizableDrawer'
 import { useEffect, useState } from 'react'
-import { Button, Descriptions, Drawer, Space, Tabs, Tag } from 'antd'
+import { Button, Descriptions, Space, Tabs, Tag } from 'antd'
 import AttachmentsPanel from '../../../components/AttachmentsPanel'
 import Auth from '../../../components/Auth'
 import { DictTag } from '../../../components/DictSelect'
@@ -48,11 +49,12 @@ export default function LeadDetailDrawer({ lead, onClose, onEdit }: DetailDrawer
   const detailTarget = lead
 
   return (
-    <Drawer
+    <ResizableDrawer
+      drawerKey="crm/lead/DetailDrawer"
       title="线索详情"
       open={!!detailTarget}
       onClose={onClose}
-      width={560}
+      width={680}
       extra={
         detailTarget && (
           <Space>
@@ -156,6 +158,6 @@ export default function LeadDetailDrawer({ lead, onClose, onEdit }: DetailDrawer
           ]}
         />
       )}
-    </Drawer>
+    </ResizableDrawer>
   )
 }

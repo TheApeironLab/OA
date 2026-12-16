@@ -1,9 +1,9 @@
+import ResizableDrawer from '../../../components/ResizableDrawer'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   App,
   Button,
   Descriptions,
-  Drawer,
   Form,
   Input,
   Popconfirm,
@@ -284,9 +284,10 @@ function RunDetailDrawer({ run, onClose }: { run: GeoRun | null; onClose: () => 
   ]
 
   return (
-    <Drawer
+    <ResizableDrawer
+      drawerKey="marketing/geo"
       title={`轮次 #${run?.id ?? ''} 明细`}
-      width="min(1100px, 92vw)"
+      width={1180}
       open={!!run}
       onClose={onClose}
       destroyOnHidden
@@ -321,7 +322,7 @@ function RunDetailDrawer({ run, onClose }: { run: GeoRun | null; onClose: () => 
             ),
         }}
       />
-    </Drawer>
+    </ResizableDrawer>
   )
 }
 

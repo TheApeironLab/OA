@@ -7,8 +7,10 @@ import (
 
 	"gorm.io/gorm"
 
+	apprmodel "qzt-go-server/internal/model/approval"
 	oamodel "qzt-go-server/internal/model/oa"
 	"qzt-go-server/internal/pkg/numbergen"
+	apprrepo "qzt-go-server/internal/repository/approval"
 	"qzt-go-server/internal/repository"
 	oarepo "qzt-go-server/internal/repository/oa"
 	"qzt-go-server/pkg/xtime"
@@ -71,7 +73,16 @@ func (s *TripService) Create(ctx context.Context, req *CreateTripRequest, userID
 }
 
 func (s *TripService) List(ctx context.Context, page, pageSize int, applicantID uint, tripNo, title, destination, approvalStatus string) ([]oamodel.OaBusinessTrip, int64, error) {
-	return s.repo.PageList(ctx, page, pageSize, applicantID, tripNo, title, destination, approvalStatus)
+	rows, total, err := s.repo.PageList(ctx, page, pageSize, applicantID, tripNo, title, destination, approvalStatus)
+	if err != nil {
+		return nil, 0, err
+	}
+	targets := make(map[uint]*uint, len(rows))
+	for i := range rows {
+		targets[rows[i].ID] = &rows[i].ApprovalInstanceID
+	}
+	err = apprrepo.AttachLatestIDs(ctx, apprmodel.FormTypeTrip, targets, 0)
+	return rows, total, err
 }
 
 func (s *TripService) GetByID(ctx context.Context, id uint) (*oamodel.OaBusinessTrip, error) {

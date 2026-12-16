@@ -167,7 +167,7 @@ func shouldLog(method string) bool {
 // captureRequest 读取（截断的）请求体并恢复供 handler 使用，返回脱敏后的
 // JSON 字符串 {"query":..., "body":...}。仅捕获 JSON / urlencoded 体（跳过文件上传）。
 func captureRequest(c *gin.Context) string {
-	if strings.Contains(c.FullPath(), "/oa/payment-requests") || strings.HasPrefix(c.ContentType(), "multipart/") {
+	if strings.Contains(c.FullPath(), "/oa/expenses") || strings.Contains(c.FullPath(), "/oa/me/receiving-account") || strings.Contains(c.FullPath(), "/oa/payment-requests") || strings.HasPrefix(c.ContentType(), "multipart/") {
 		return ""
 	}
 	var bodyStr string

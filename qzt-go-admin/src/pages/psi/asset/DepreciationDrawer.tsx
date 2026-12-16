@@ -1,5 +1,6 @@
+import ResizableDrawer from '../../../components/ResizableDrawer'
 import { useEffect, useState } from 'react'
-import { Descriptions, Drawer, Empty, Spin, Table, Tag } from 'antd'
+import { Descriptions, Empty, Spin, Table, Tag } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { useUserStore } from '../../../stores/users'
 import { listAssetDepreciationLogs } from '../../../services/psi'
@@ -36,8 +37,9 @@ export default function DepreciationDrawer({ open, asset, onClose }: Depreciatio
   const statusInfo = asset ? ASSET_STATUS[asset.status] : undefined
 
   return (
-    <Drawer
-      width={760}
+    <ResizableDrawer
+      drawerKey="psi/asset/DepreciationDrawer"
+      width={880}
       open={open}
       onClose={onClose}
       title={asset ? `折旧记录:${asset.asset_no} ${asset.name}` : '折旧记录'}
@@ -72,6 +74,6 @@ export default function DepreciationDrawer({ open, asset, onClose }: Depreciatio
           scroll={{ x: 'max-content' }}
         />
       )}
-    </Drawer>
+    </ResizableDrawer>
   )
 }

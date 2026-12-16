@@ -1,3 +1,4 @@
+import ResizableDrawer from '../ResizableDrawer'
 import {
   CheckOutlined,
   CopyOutlined,
@@ -9,7 +10,6 @@ import {
   Button,
   ColorPicker,
   Divider,
-  Drawer,
   Segmented,
   Slider,
   Space,
@@ -92,7 +92,7 @@ export default function LayoutSettings() {
           onClick={() => setOpen(true)}
         />
       </Tooltip>
-      <Drawer title="布局设置" open={open} onClose={() => setOpen(false)} width={340}>
+      <ResizableDrawer drawerKey="layout/LayoutSettings" title="布局设置" open={open} onClose={() => setOpen(false)} width={460}>
         <Typography.Title level={5} style={{ marginTop: 0 }}>
           主题风格
         </Typography.Title>
@@ -204,7 +204,7 @@ export default function LayoutSettings() {
             </Button>
           </Badge>
         </div>
-      </Drawer>
+      </ResizableDrawer>
     </>
   )
 }

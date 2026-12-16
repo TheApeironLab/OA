@@ -43,6 +43,9 @@ def run(h):
             row = h.api("/oa/expenses", original, owner)
         row_id = row["id"]
         path = f"/oa/expenses/{row_id}"
+        h.api(path, {**original, "receiving_account": {
+            "account_name": "模拟员工", "bank": "虚构测试银行", "account_no": "000000001234",
+        }}, owner, "PUT")
         push = {"id": row_id, "form_type": "EXPENSE"}
         h.call("oa_workflow_submit", push, h.applicant_key, expect_error=True)
         h.api_error(path, None, reviewer, "GET")

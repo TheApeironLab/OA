@@ -1,3 +1,4 @@
+import ApplicationDrawer from '../ApplicationDrawer'
 import { useRef, useState } from 'react'
 import { App, Button, Popconfirm, Select, Space, Tag } from 'antd'
 import { PlusOutlined } from '@ant-design/icons'
@@ -13,6 +14,7 @@ const REPAY_TEXT: Record<number, string> = { 0: '未还', 1: '部分', 2: '已�
 const REPAY_COLOR: Record<number, string> = { 0: 'default', 1: 'warning', 2: 'success' }
 
 export default function LoanPage() {
+  const [detail, setDetail] = useState<OaLoan | null>(null)
   const { message } = App.useApp()
   const actionRef = useRef<ActionType>(null)
   const [editOpen, setEditOpen] = useState(false)
@@ -38,7 +40,9 @@ export default function LoanPage() {
 
   const columns: ProColumns<OaLoan>[] = [
     pageIndexColumn({ width: 60 }),
-    { title: '单号', dataIndex: 'loan_no', width: 150 },
+    { title: '单号', dataIndex: 'loan_no', width: 150,
+      render: (_, row) => <Button type="link" style={{ padding: 0 }} onClick={() => setDetail(row)}>{row.loan_no}</Button>,
+    },
     { title: '标题', dataIndex: 'title', width: 180, ellipsis: true },
     { title: '类型', dataIndex: 'loan_type', width: 100 },
     { title: '金额', dataIndex: 'amount', width: 100, search: false, render: (_, r) => `¥${r.amount}` },
@@ -121,6 +125,7 @@ export default function LoanPage() {
           </Space>
         }
       />
+      {detail && <ApplicationDrawer row={detail} repayment={REPAY_TEXT[detail.repaid_status]} onClose={() => setDetail(null)} />}
       <LoanEditModal open={editOpen} editingId={editingId} onOpenChange={setEditOpen} onSuccess={() => actionRef.current?.reload()} />
     </>
   )

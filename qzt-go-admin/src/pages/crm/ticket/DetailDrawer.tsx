@@ -1,5 +1,6 @@
+import ResizableDrawer from '../../../components/ResizableDrawer'
 import { useEffect, useState, useCallback } from 'react'
-import { App, Button, Descriptions, Drawer, Form, Input, Modal, Select, Spin, Tag, Timeline } from 'antd'
+import { App, Button, Descriptions, Form, Input, Modal, Select, Spin, Tag, Timeline } from 'antd'
 import { getTicket, changeTicketStatus } from '../../../services/crm'
 import { TICKET_STATUS, TICKET_PRIORITY, type TicketDetail } from '../../../types/crm'
 
@@ -45,7 +46,7 @@ export default function TicketDetailDrawer({ open, ticketId, onOpenChange, onSuc
   const statusInfo = t ? TICKET_STATUS[t.status] || TICKET_STATUS[1] : TICKET_STATUS[1]
 
   return (
-    <Drawer title="工单详情" open={open} onClose={() => onOpenChange(false)} width={680} destroyOnHidden>
+    <ResizableDrawer drawerKey="crm/ticket/DetailDrawer" title="工单详情" open={open} onClose={() => onOpenChange(false)} width={840} destroyOnHidden>
       {loading ? (
         <div style={{ textAlign: 'center', paddingTop: 80 }}><Spin size="large" /></div>
       ) : detail && t ? (
@@ -99,6 +100,6 @@ export default function TicketDetailDrawer({ open, ticketId, onOpenChange, onSuc
           </Form.Item>
         </Form>
       </Modal>
-    </Drawer>
+    </ResizableDrawer>
   )
 }

@@ -1,6 +1,7 @@
 import request from '../utils/request'
 import type { PageParams } from '../types'
 import type {
+  IReceivingAccount,
   OaBusinessTrip,
   OaExpense,
   OaExpenseDetail,
@@ -37,6 +38,12 @@ export interface ExpenseQuery extends PageParams {
 export const listExpenses = (params: ExpenseQuery) =>
   request.get<unknown, PageResult<OaExpense>>('/oa/expenses', { params })
 
+export const getMyAccount = () =>
+  request.get<unknown, { receiving_account: IReceivingAccount | null }>('/oa/me/receiving-account')
+
+export const saveMyAccount = (receiving_account: IReceivingAccount) =>
+  request.put('/oa/me/receiving-account', { receiving_account })
+
 /** 报销单详情 */
 export const getExpense = (id: number) =>
   request.get<unknown, OaExpenseDetail>(`/oa/expenses/${id}`)
@@ -48,6 +55,7 @@ export const createExpense = (data: {
   amount: string
   occur_date?: string
   description?: string
+  receiving_account?: IReceivingAccount
   items: OaExpenseItem[]
 }) => request.post<unknown, OaExpense>('/oa/expenses', data)
 
@@ -61,6 +69,7 @@ export const updateExpense = (
     amount?: string
     occur_date?: string
     description?: string
+    receiving_account?: IReceivingAccount
     items: OaExpenseItem[]
   },
 ) => request.put(`/oa/expenses/${id}`, data)

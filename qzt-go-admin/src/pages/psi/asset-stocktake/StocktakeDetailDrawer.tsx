@@ -1,5 +1,6 @@
+import ResizableDrawer from '../../../components/ResizableDrawer'
 import { useCallback, useEffect, useState } from 'react'
-import { App, Button, Descriptions, Drawer, Input, Popconfirm, Progress, Radio, Space, Spin, Table, Tag } from 'antd'
+import { App, Button, Descriptions, Input, Popconfirm, Progress, Radio, Space, Spin, Table, Tag } from 'antd'
 import { SaveOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
 import Auth, { usePerm } from '../../../components/Auth'
@@ -194,8 +195,9 @@ export default function AssetStocktakeDetailDrawer({ open, stocktakeId, deptName
   const statusInfo = detail ? ASSET_STOCKTAKE_STATUS[detail.status] : undefined
 
   return (
-    <Drawer
-      width={980}
+    <ResizableDrawer
+      drawerKey="psi/asset-stocktake/StocktakeDetailDrawer"
+      width={1060}
       open={open}
       onClose={onClose}
       title={detail ? `盘点详情:${detail.stocktake_no}` : '盘点详情'}
@@ -255,6 +257,6 @@ export default function AssetStocktakeDetailDrawer({ open, stocktakeId, deptName
       ) : (
         <div style={{ textAlign: 'center', paddingTop: 80, color: 'var(--ant-color-text-tertiary)' }}>无数据</div>
       )}
-    </Drawer>
+    </ResizableDrawer>
   )
 }

@@ -1,5 +1,9 @@
+import { AccountNumber } from '../../../components/ReceivingAccount'
+import { getApprovalInstance } from '../../../services/approval'
+import PrintButton from '../PrintButton'
+import { ApprovalDetailDrawer } from '../../../components/ResizableDrawer'
 import { useEffect, useState } from 'react'
-import { Alert, Button, Descriptions, Drawer, Space, Spin, Table, Tag } from 'antd'
+import { Alert, Button, Descriptions, Space, Spin, Table, Tag } from 'antd'
 import { DictTag } from '../../../components/DictSelect'
 import { getExpense } from '../../../services/oa'
 import { APPROVAL_STATUS_MAP, canResubmitApproval, type OaExpenseDetail } from '../../../types/oa'
@@ -57,11 +61,15 @@ export default function ExpenseDetailDrawer({ open, expenseId, onOpenChange }: D
   ]
 
   return (
-    <Drawer
+    <ApprovalDetailDrawer
       title="报销单详情"
+      extra={e && e.id === expenseId && (
+        <PrintButton title="报销单" number={e.expense_no}
+          status={statusInfo.text} applicant={useUserStore.getState().nickname(e.applicant_id)}
+          loadApproval={detail.approval_ids?.length ? () => getApprovalInstance(detail.approval_ids[0]) : undefined} />
+      )}
       open={open}
       onClose={() => onOpenChange(false)}
-      width={680}
       destroyOnHidden
     >
       {loading ? (
@@ -89,6 +97,11 @@ export default function ExpenseDetailDrawer({ open, expenseId, onOpenChange }: D
             {!!e.description?.trim() && (
               <Descriptions.Item label="说明" span={2}>{e.description}</Descriptions.Item>
             )}
+            {detail.receiving_account && <Descriptions.Item label="银行开户名">{detail.receiving_account.account_name || '-'}</Descriptions.Item>}
+            {detail.receiving_account && <Descriptions.Item label="开户行">{detail.receiving_account.bank || '-'}</Descriptions.Item>}
+            {detail.receiving_account && <Descriptions.Item label="收款账号" span={2}>
+              <AccountNumber account={detail.receiving_account} />
+            </Descriptions.Item>}
           </Descriptions>
 
           {detail.payment && <h3 style={sectionTitleStyle}>付款登记</h3>}
@@ -124,6 +137,6 @@ export default function ExpenseDetailDrawer({ open, expenseId, onOpenChange }: D
       ) : (
         <div style={{ textAlign: 'center', paddingTop: 80, color: 'var(--ant-color-text-tertiary)' }}>无数据</div>
       )}
-    </Drawer>
+    </ApprovalDetailDrawer>
   )
 }

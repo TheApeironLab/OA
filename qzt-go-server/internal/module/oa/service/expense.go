@@ -34,14 +34,15 @@ func NewExpenseService() *ExpenseService {
 
 // CreateExpenseRequest 新建报销单。
 type CreateExpenseRequest struct {
-	Title       string             `json:"title" binding:"required"`
-	ApplicantID uint               `json:"applicant_id"`
-	DeptID      *uint              `json:"dept_id"`
-	ExpenseType string             `json:"expense_type" binding:"required"`
-	Amount      string             `json:"amount" binding:"required"`
-	OccurDate   string             `json:"occur_date"`
-	Description string             `json:"description"`
-	Items       []ExpenseItemInput `json:"items"`
+	ReceivingAccount *oamodel.ReceivingAccount `json:"receiving_account"`
+	Title            string                    `json:"title" binding:"required"`
+	ApplicantID      uint                      `json:"applicant_id"`
+	DeptID           *uint                     `json:"dept_id"`
+	ExpenseType      string                    `json:"expense_type" binding:"required"`
+	Amount           string                    `json:"amount" binding:"required"`
+	OccurDate        string                    `json:"occur_date"`
+	Description      string                    `json:"description"`
+	Items            []ExpenseItemInput        `json:"items"`
 }
 
 // ExpenseItemInput 明细行输入。
@@ -121,6 +122,16 @@ func (s *ExpenseService) Create(ctx context.Context, req *CreateExpenseRequest, 
 	row := &oamodel.OaExpense{ExpenseNo: number, Title: req.Title, ApplicantID: userID, DeptID: user.DeptID, ExpenseType: req.ExpenseType, Amount: amount, OccurDate: d, Description: req.Description, ApprovalStatus: oamodel.ApprovalStatusNone}
 	err = repository.Transaction(ctx, func(ctx context.Context) error {
 		if err := s.repo.Create(ctx, row); err != nil {
+			return err
+		}
+		account := req.ReceivingAccount
+		if account == nil {
+			account, err = MyReceivingAccount(ctx, userID)
+			if err != nil {
+				return err
+			}
+		}
+		if err := saveExpenseAccount(ctx, row.ID, account); err != nil {
 			return err
 		}
 		for i := range items {
@@ -207,6 +218,29 @@ func (s *ExpenseService) loadVisibleDetail(ctx context.Context, id uint) (*oamod
 	if err := history.Order("id DESC").Pluck("id", &detail.ApprovalIDs).Error; err != nil {
 		return nil, err
 	}
+	if oamodel.CanEditApproval(expense.ApprovalStatus) {
+		if viewer == expense.ApplicantID {
+			detail.ReceivingAccount, err = readAccount(ctx, "EXPENSE", id)
+			if err != nil {
+				return nil, err
+			}
+		}
+	} else if len(detail.ApprovalIDs) > 0 {
+		// Never substitute the current profile or an older visible version.
+		var latestID uint
+		if err := db.Table("approval_instance").Where("type = ? AND resource_id = ? AND deleted_at IS NULL", "EXPENSE", id).Select("MAX(id)").Scan(&latestID).Error; err != nil {
+			return nil, err
+		}
+		if latestID == detail.ApprovalIDs[0] {
+			snapshot, err := expenseSubmissionForUser(ctx, id, latestID, viewer)
+			if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+				return nil, err
+			}
+			if err == nil {
+				detail.ReceivingAccount = snapshot.ReceivingAccount
+			}
+		}
+	}
 	if expense.PaymentStatus == oamodel.PaymentStatusPaid {
 		var payment oamodel.OaExpensePayment
 		err := repository.DBFrom(ctx).First(&payment, "expense_id = ?", id).Error
@@ -221,13 +255,14 @@ func (s *ExpenseService) loadVisibleDetail(ctx context.Context, id uint) (*oamod
 
 // UpdateExpenseRequest 编辑报销单(仅 NONE/REJECTED 状态可改)。
 type UpdateExpenseRequest struct {
-	Title       string             `json:"title" binding:"required"`
-	DeptID      *uint              `json:"dept_id"`
-	ExpenseType string             `json:"expense_type"`
-	Amount      string             `json:"amount"`
-	OccurDate   string             `json:"occur_date"`
-	Description string             `json:"description"`
-	Items       []ExpenseItemInput `json:"items"`
+	ReceivingAccount *oamodel.ReceivingAccount `json:"receiving_account"`
+	Title            string                    `json:"title" binding:"required"`
+	DeptID           *uint                     `json:"dept_id"`
+	ExpenseType      string                    `json:"expense_type"`
+	Amount           string                    `json:"amount"`
+	OccurDate        string                    `json:"occur_date"`
+	Description      string                    `json:"description"`
+	Items            []ExpenseItemInput        `json:"items"`
 }
 
 // Update replaces both header and lines under the same lock used at submission.
@@ -265,6 +300,9 @@ func (s *ExpenseService) Update(ctx context.Context, id uint, req *UpdateExpense
 				return err
 			}
 		}
+		if err := saveExpenseAccount(ctx, id, req.ReceivingAccount); err != nil {
+			return err
+		}
 		if err := s.repo.Update(ctx, row); err != nil {
 			return err
 		}
@@ -289,6 +327,9 @@ func (s *ExpenseService) Delete(ctx context.Context, id uint) error {
 			return errors.New("仅申请人可删除未提交的报销单")
 		}
 		if err := s.itemRepo.DeleteByExpense(ctx, id); err != nil {
+			return err
+		}
+		if err := deleteExpenseAccount(ctx, id); err != nil {
 			return err
 		}
 		return s.repo.Delete(ctx, id)
@@ -356,6 +397,13 @@ func ValidateExpenseSubmission(ctx context.Context, id, actor uint) error {
 	}
 	if strings.TrimSpace(row.Title) == "" || row.OccurDate.IsZero() {
 		return errors.New("报销标题和费用发生日期必填")
+	}
+	account, err := readAccount(ctx, "EXPENSE", id)
+	if err != nil {
+		return err
+	}
+	if err := validateAccount(account, true); err != nil {
+		return err
 	}
 	items, err := svc.itemRepo.ListByExpense(ctx, id)
 	if err != nil {

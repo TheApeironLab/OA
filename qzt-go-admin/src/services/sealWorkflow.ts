@@ -6,18 +6,13 @@ export const uploadSealDocument = (id: number, file: File) => {
   return request.post(`/oa/seal-applications/${id}/documents`, data)
 }
 
-export async function downloadSealDocument(id: number, version: number, name: string) {
+export async function getSealDocument(id: number, version: number) {
   const blob = await request.get<unknown, Blob>(`/oa/seal-applications/${id}/documents/${version}`, { responseType: 'blob' })
   if (blob.type.includes('application/json')) {
     const body = JSON.parse(await blob.text())
     throw new Error(body.msg || '无法下载定稿')
   }
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = name
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  return blob
 }
 
 export const completeSeal = (id: number, actual_copies: number, version: number, sha256: string) =>

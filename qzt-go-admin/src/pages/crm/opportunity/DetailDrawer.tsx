@@ -1,5 +1,6 @@
+import ResizableDrawer from '../../../components/ResizableDrawer'
 import { useEffect, useState } from 'react'
-import { Button, Descriptions, Drawer, Spin, Table, Tabs, Tag, type TableProps } from 'antd'
+import { Button, Descriptions, Spin, Table, Tabs, Tag, type TableProps } from 'antd'
 import AttachmentsPanel from '../../../components/AttachmentsPanel'
 import { DictTag } from '../../../components/DictSelect'
 import FollowPanel from '../customer/FollowPanel'
@@ -84,9 +85,10 @@ export default function DetailDrawer({ opportunityId, customerName, open, onClos
   ]
 
   return (
-    <Drawer
+    <ResizableDrawer
+      drawerKey="crm/opportunity/DetailDrawer"
       title={o ? `商机详情:${o.name}` : '商机详情'}
-      width={640}
+      width={760}
       open={open}
       onClose={onClose}
       destroyOnHidden
@@ -207,6 +209,6 @@ export default function DetailDrawer({ opportunityId, customerName, open, onClos
           />
         )}
       </Spin>
-    </Drawer>
+    </ResizableDrawer>
   )
 }

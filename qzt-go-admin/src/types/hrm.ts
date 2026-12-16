@@ -117,6 +117,8 @@ export interface HrmEmployeeChange {
 
 /** 请假单 */
 export interface HrmLeave {
+  approval_instance_id?: number
+  employee_name?: string
   id: number
   leave_no: string
   employee_id: number

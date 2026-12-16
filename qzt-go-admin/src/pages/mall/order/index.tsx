@@ -1,5 +1,6 @@
+import ResizableDrawer from '../../../components/ResizableDrawer'
 import { useRef, useState } from 'react'
-import { App, Button, Descriptions, Drawer, Popconfirm, Space, Table, Tag, Timeline } from 'antd'
+import { App, Button, Descriptions, Popconfirm, Space, Table, Tag, Timeline } from 'antd'
 import { ProTable, type ActionType, type ProColumns, ModalForm, ProFormSelect, ProFormText, ProFormTextArea } from '@ant-design/pro-components'
 import Auth from '../../../components/Auth'
 import { listMallOrders, getMallOrder, markPaidMallOrder, shipMallOrder, cancelMallOrder, listMallOrderTracks, generateMallSalesOrder } from '../../../services/mall'
@@ -117,7 +118,7 @@ export default function MallOrderPage() {
         headerTitle="商城订单"
       />
 
-      <Drawer title={`订单详情 ${detail?.order_no ?? ''}`} width={640} open={detailOpen} onClose={() => setDetailOpen(false)}>
+      <ResizableDrawer drawerKey="mall/order" title={`订单详情 ${detail?.order_no ?? ''}`} width={760} open={detailOpen} onClose={() => setDetailOpen(false)}>
         {detail && (
           <>
             <Descriptions column={2} size="small" bordered>
@@ -193,7 +194,7 @@ export default function MallOrderPage() {
             )}
           </>
         )}
-      </Drawer>
+      </ResizableDrawer>
 
       <ModalForm<ShipFormValues>
         key={`ship-${shipTarget?.id ?? 0}`}

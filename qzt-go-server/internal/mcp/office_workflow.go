@@ -61,7 +61,11 @@ func registerOfficeWorkflow(s *server.MCPServer) {
 		uid := userIDFromContext(ctx)
 		switch r.GetString("form_type", "") {
 		case "EXPENSE":
-			return officeResultOf(svc.ExpenseSubmissionForUser(ctx, id, instance, uid))
+			snapshot, err := svc.ExpenseSubmissionForUser(ctx, id, instance, uid)
+			if snapshot != nil {
+				snapshot.ReceivingAccount = nil
+			}
+			return officeResultOf(snapshot, err)
 		case "SEAL":
 			return officeResultOf(svc.NewSealApplicationService().Submission(ctx, id, instance, uid))
 		case "PAYMENT", "PAYMENT_RETRY":

@@ -1,5 +1,6 @@
+import ResizableDrawer from '../../../components/ResizableDrawer'
 import { useEffect, useRef, useState } from 'react'
-import { App, Button, Descriptions, Drawer, Tag } from 'antd'
+import { App, Button, Descriptions, Tag } from 'antd'
 import { ProTable, type ActionType, type ProColumns } from '@ant-design/pro-components'
 import Auth from '../../../components/Auth'
 import { getLog, listAccounts, listLogs, type LogQuery } from '../../../services/marketing'
@@ -153,11 +154,12 @@ export default function MarketingLogPage() {
         headerTitle="同步日志"
       />
 
-      <Drawer
+      <ResizableDrawer
+        drawerKey="marketing/log"
         title="线索同步详情"
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
-        width={560}
+        width={680}
       >
         {detail && (
           <>
@@ -196,7 +198,7 @@ export default function MarketingLogPage() {
             </pre>
           </>
         )}
-      </Drawer>
+      </ResizableDrawer>
     </>
   )
 }
