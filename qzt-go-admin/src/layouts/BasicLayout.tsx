@@ -22,7 +22,7 @@ import { fetchUserInfo, logout } from '../services/auth'
 import { getSiteConfig, getVersion } from '../services/system'
 import type { SysMenu, SysSiteConfig, SystemVersionInfo } from '../types'
 import { CHANGELOG } from '../config/changelog'
-import { DEFAULT_SITE_NAME, siteLogo } from '../config/brand'
+import { resolveSiteName, siteLogo } from '../config/brand'
 import ErrorBoundary from '../components/ErrorBoundary'
 import MessageBox from '../components/layout/MessageBox'
 import NotificationHandler from '../components/layout/NotificationHandler'
@@ -252,7 +252,7 @@ export default function BasicLayout() {
     </Dropdown>
   )
 
-  const siteName = siteCfg?.site_name || DEFAULT_SITE_NAME
+  const siteName = resolveSiteName(siteCfg?.site_name)
   const workspaceNav = (
     <WorkspaceNav
       modules={allModules}
