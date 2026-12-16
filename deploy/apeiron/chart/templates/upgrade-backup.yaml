@@ -13,29 +13,33 @@
   {{- fail "Configure vasi.consumes.objectStorage or upgradeBackup.destinationSecret" }}
 {{- end }}
 {{- $name := printf "%s-upgrade-backup" .Release.Name }}
-{{/* The installed 0.5.0 policy only allows app pods. Never select the Job as an HTTP backend. */}}
+{{/* The hook also covers upgrades from releases without the persistent backup policy. */}}
+{{- range $isHook := list true false }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: {{ $name }}
+  name: {{ $name }}{{ if not $isHook }}-mysql{{ end }}
+  {{- if $isHook }}
   annotations:
     helm.sh/hook: pre-upgrade
     helm.sh/hook-weight: "-20"
     helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded,hook-failed
+  {{- end }}
 spec:
   podSelector:
     matchLabels:
-      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/instance: {{ $.Release.Name }}
       app.kubernetes.io/component: mysql
   policyTypes: [Ingress]
   ingress:
     - from:
         - podSelector:
             matchLabels:
-              app.kubernetes.io/instance: {{ .Release.Name }}
+              app.kubernetes.io/instance: {{ $.Release.Name }}
               app.kubernetes.io/component: upgrade-backup
       ports: [{ protocol: TCP, port: 3306 }]
 ---
+{{ end -}}
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -80,6 +84,16 @@ spec:
           args:
             - |
               umask 077
+              attempt=1
+              until mysql --connect-timeout=4 -h "$MYSQL_HOST" -uqzt -Dqztgo -Ne 'SELECT 1' >/dev/null; do
+                if [ "$attempt" -ge 15 ]; then
+                  echo "MySQL readiness check failed after $attempt attempts, aborting backup" >&2
+                  exit 1
+                fi
+                echo "Waiting for MySQL at $MYSQL_HOST:3306 (attempt $attempt/15)" >&2
+                sleep 2
+                attempt=$((attempt + 1))
+              done
               exec mysqldump -h "$MYSQL_HOST" -uqzt --single-transaction --quick --no-tablespaces \
                 --set-gtid-purged=OFF --hex-blob --routines --events --triggers \
                 --result-file=/backup/qztgo.sql --databases qztgo
