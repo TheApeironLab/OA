@@ -18,7 +18,7 @@ vasi:
 images:
   app:
     repository: apps/qzt
-    tag: 0.6.1
+    tag: 0.6.2
   mysql:
     repository: library/mysql
     tag: "8.4"
@@ -47,6 +47,8 @@ ingress:
 storage:
   mysql: 10Gi
   files: 5Gi
+imagePullSecrets:
+  - name: vasi-registry-pull
 upgradeBackup:
   enabled: true
   caConfigMap: ""
