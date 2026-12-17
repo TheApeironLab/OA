@@ -37,9 +37,10 @@ export default function ExpenseApprovalSnapshot({ resourceId, instanceId }: { re
       <Descriptions.Item label="标题">{expense.title}</Descriptions.Item>
       <Descriptions.Item label="费用日期">{expense.occur_date?.slice(0, 10)}</Descriptions.Item>
       {expense.description && <Descriptions.Item label="说明" span={2}>{expense.description}</Descriptions.Item>}
-      {snapshot.receiving_account && <Descriptions.Item label="银行开户名">{snapshot.receiving_account.account_name || '-'}</Descriptions.Item>}
+      {snapshot.receiving_account && <Descriptions.Item label="收款人姓名">{snapshot.receiving_account.account_name || '-'}</Descriptions.Item>}
+      {snapshot.receiving_account && <Descriptions.Item label="所属银行">{snapshot.receiving_account.bank_name || '-'}</Descriptions.Item>}
       {snapshot.receiving_account && <Descriptions.Item label="开户行">{snapshot.receiving_account.bank || '-'}</Descriptions.Item>}
-      {snapshot.receiving_account && <Descriptions.Item label="收款账号" span={2}>
+      {snapshot.receiving_account && <Descriptions.Item label="银行卡号">
         <AccountNumber account={snapshot.receiving_account} />
       </Descriptions.Item>}
     </Descriptions>

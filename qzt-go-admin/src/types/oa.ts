@@ -35,6 +35,7 @@ export interface OaExpenseItem {
 
 export interface IReceivingAccount {
   account_name: string
+  bank_name?: string
   bank: string
   account_no: string
   is_masked?: boolean

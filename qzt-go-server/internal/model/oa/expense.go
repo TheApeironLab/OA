@@ -97,6 +97,7 @@ func (OaExpenseItem) TableName() string { return "oa_expense_item" }
 
 type ReceivingAccount struct {
 	AccountName string `json:"account_name"`
+	BankName    string `json:"bank_name"`
 	Bank        string `json:"bank"`
 	AccountNo   string `json:"account_no"`
 	IsMasked    bool   `json:"is_masked,omitempty" gorm:"-"`

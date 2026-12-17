@@ -90,4 +90,4 @@ curl -fsS http://127.0.0.1:5180/prod-api/api/health
 3. 开启「重复审批人仅审一次」后，每个审批节点限一人，同一人在路径中只保留首次出现的节点。需要多人会签或或签时关闭此开关。去重不会自动跳过申请人本人。
 4. 保存并启用流程。新提交的单据固定使用提交时的审批路径和人员，后续改配置不会重新分配已提交的单据。旧实例继续按原流程版本处理。审批人在「审批中心 → 我的待办」办理。
 
-报销收款账户功能上线前，先执行 `deploy/apeiron/migrations/receiving_account.sql`（本地用 `.oa.local/db < deploy/apeiron/migrations/receiving_account.sql`）。仅新建收款信息表，不回填历史单据。账号按原值存入该表和送审 JSON，数据库和备份需限制访问。只有申请人、对应版本的「财务复核」审批人及审批通过后的出纳可查看完整账号，修改节点名时需同步核对权限。
+报销收款账户功能上线前，先执行 `deploy/apeiron/migrations/receiving_account.sql` 和 `deploy/apeiron/migrations/receiving_account_bank_name.sql`（本地分别用 `.oa.local/db < deploy/apeiron/migrations/receiving_account.sql` 和 `.oa.local/db < deploy/apeiron/migrations/receiving_account_bank_name.sql`）。仅新建/补充收款信息表，不回填历史单据。账号按原值存入该表和送审 JSON，数据库和备份需限制访问。只有申请人、对应版本的「财务复核」审批人及审批通过后的出纳可查看完整账号，修改节点名时需同步核对权限。

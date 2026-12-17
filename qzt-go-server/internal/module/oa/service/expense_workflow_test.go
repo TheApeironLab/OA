@@ -113,10 +113,13 @@ func TestExpenseOwnershipSubmissionAndPayment(t *testing.T) {
 	ctx := context.Background()
 	svc := NewExpenseService()
 	identity := func(id uint) context.Context { return context.WithValue(ctx, datascope.CtxUserIDKey, id) }
-	if err := ValidateExpenseSubmission(ctx, row.ID, 1); err == nil || err.Error() != "请编辑报销单，补全银行开户名、开户行和收款账号" {
+	if err := ValidateExpenseSubmission(ctx, row.ID, 1); err == nil || err.Error() != "请编辑报销单，补全收款人姓名、所属银行、开户行和银行卡号" {
 		t.Fatal("expected missing account", err)
 	}
-	account := oa.ReceivingAccount{AccountName: "演示", Bank: "测试银行", AccountNo: "0099 8877"}
+	if err := SaveMyReceivingAccount(ctx, 1, &oa.ReceivingAccount{AccountName: "演示", Bank: "测试支行", AccountNo: "0099 8877"}); err == nil {
+		t.Fatal("expected missing bank name")
+	}
+	account := oa.ReceivingAccount{AccountName: "演示", BankName: "测试银行", Bank: "测试支行", AccountNo: "0099 8877"}
 	if err := SaveMyReceivingAccount(ctx, 1, &account); err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +128,7 @@ func TestExpenseOwnershipSubmissionAndPayment(t *testing.T) {
 	if err := svc.Update(identity(1), row.ID, &update); err != nil {
 		t.Fatal(err)
 	}
-	if a, err := MyReceivingAccount(ctx, 1); err != nil || a == nil || a.AccountNo != "00998877" {
+	if a, err := MyReceivingAccount(ctx, 1); err != nil || a == nil || a.BankName != "测试银行" || a.AccountNo != "00998877" {
 		t.Fatal("default unexpectedly changed", err)
 	}
 	if a, err := MyReceivingAccount(ctx, 2); err != nil || a != nil {

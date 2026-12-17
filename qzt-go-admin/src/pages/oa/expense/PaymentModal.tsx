@@ -48,9 +48,10 @@ export default function ExpensePaymentModal({ expense, close, onPaid }: {
     {detail && !detail.receiving_account && <Alert type="warning" style={{ marginBottom: 16 }}
       message="此单未留存收款账户，请另行核实。" />}
     {detail?.receiving_account && <Descriptions size="small" column={1} style={{ marginBottom: 16 }}>
-      <Descriptions.Item label="银行开户名">{detail.receiving_account.account_name}</Descriptions.Item>
-      <Descriptions.Item label="开户行">{detail.receiving_account.bank}</Descriptions.Item>
-      <Descriptions.Item label="收款账号"><AccountNumber account={detail.receiving_account} /></Descriptions.Item>
+      <Descriptions.Item label="收款人姓名">{detail.receiving_account.account_name || '-'}</Descriptions.Item>
+      <Descriptions.Item label="所属银行">{detail.receiving_account.bank_name || '-'}</Descriptions.Item>
+      <Descriptions.Item label="开户行">{detail.receiving_account.bank || '-'}</Descriptions.Item>
+      <Descriptions.Item label="银行卡号"><AccountNumber account={detail.receiving_account} /></Descriptions.Item>
     </Descriptions>}
     <ProFormDatePicker name="payment_date" label="实际付款日期" rules={[{ required: true }]} />
     <ProFormText name="voucher_no" label="记账凭证编号" rules={[{ required: true, whitespace: true }]} fieldProps={{ maxLength: 100 }} />
