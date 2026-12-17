@@ -6,26 +6,32 @@ import type { IReceivingAccount } from '../types/oa'
 export function AccountFields({ isRequired }: { isRequired: boolean }) {
   return (
     <Row gutter={16}>
-      <Col xs={24} md={7}>
-        <Form.Item name={['receiving_account', 'account_name']} label="银行开户名"
-          rules={[{ required: isRequired, whitespace: true, message: '请输入银行开户名' }]}>
-          <Input maxLength={100} placeholder="本人开户名" />
+      <Col xs={24} md={12}>
+        <Form.Item name={['receiving_account', 'account_name']} label="收款人姓名"
+          rules={[{ required: isRequired, whitespace: true, message: '请输入收款人姓名' }]}>
+          <Input maxLength={100} placeholder="本人真实姓名" />
         </Form.Item>
       </Col>
-      <Col xs={24} md={8}>
+      <Col xs={24} md={12}>
+        <Form.Item name={['receiving_account', 'bank_name']} label="所属银行"
+          rules={[{ required: isRequired, whitespace: true, message: '请输入所属银行' }]}>
+          <Input maxLength={100} placeholder="如：招商银行" />
+        </Form.Item>
+      </Col>
+      <Col xs={24} md={12}>
         <Form.Item name={['receiving_account', 'bank']} label="开户行"
           rules={[{ required: isRequired, whitespace: true, message: '请输入开户行' }]}>
-          <Input maxLength={200} placeholder="银行及支行名称" />
+          <Input maxLength={200} placeholder="开户支行，如：北京中关村支行" />
         </Form.Item>
       </Col>
-      <Col xs={24} md={9}>
-        <Form.Item name={['receiving_account', 'account_no']} label="收款账号"
+      <Col xs={24} md={12}>
+        <Form.Item name={['receiving_account', 'account_no']} label="银行卡号"
           normalize={(value: string) => value.replace(/\s/g, '')}
           rules={[
-            { required: isRequired, message: '请输入收款账号' },
+            { required: isRequired, message: '请输入银行卡号' },
             { pattern: /^[0-9]{6,32}$/, message: '请输入 6 至 32 位数字' },
           ]}>
-          <Input.Password autoComplete="off" inputMode="numeric" placeholder="本人银行账号" />
+          <Input.Password autoComplete="off" inputMode="numeric" placeholder="本人银行卡号" />
         </Form.Item>
       </Col>
     </Row>
@@ -43,10 +49,10 @@ export function AccountNumber({ account }: { account: IReceivingAccount }) {
   const masked = '**** ' + account.account_no.slice(-4)
   return (
     <Space size={4} data-print-account={masked}>
-      <Typography.Text copyable={{ text: account.account_no, tooltips: ['复制完整账号', '已复制'] }}>
+      <Typography.Text copyable={{ text: account.account_no, tooltips: ['复制完整卡号', '已复制'] }}>
         {isVisible ? account.account_no : masked}
       </Typography.Text>
-      <Button type="text" size="small" aria-label={isVisible ? '隐藏收款账号' : '查看完整收款账号'}
+      <Button type="text" size="small" aria-label={isVisible ? '隐藏银行卡号' : '查看完整银行卡号'}
         icon={isVisible ? <EyeInvisibleOutlined /> : <EyeOutlined />} onClick={() => setIsVisible(!isVisible)} />
     </Space>
   )

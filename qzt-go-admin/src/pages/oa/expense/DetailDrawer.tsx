@@ -92,9 +92,10 @@ export default function ExpenseDetailDrawer({ open, expenseId, onOpenChange }: D
             {!!e.description?.trim() && (
               <Descriptions.Item label="说明" span={2}>{e.description}</Descriptions.Item>
             )}
-            {detail.receiving_account && <Descriptions.Item label="银行开户名">{detail.receiving_account.account_name || '-'}</Descriptions.Item>}
+            {detail.receiving_account && <Descriptions.Item label="收款人姓名">{detail.receiving_account.account_name || '-'}</Descriptions.Item>}
+            {detail.receiving_account && <Descriptions.Item label="所属银行">{detail.receiving_account.bank_name || '-'}</Descriptions.Item>}
             {detail.receiving_account && <Descriptions.Item label="开户行">{detail.receiving_account.bank || '-'}</Descriptions.Item>}
-            {detail.receiving_account && <Descriptions.Item label="收款账号" span={2}>
+            {detail.receiving_account && <Descriptions.Item label="银行卡号">
               <AccountNumber account={detail.receiving_account} />
             </Descriptions.Item>}
           </Descriptions>

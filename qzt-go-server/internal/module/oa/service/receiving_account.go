@@ -33,19 +33,20 @@ var accountDigits = regexp.MustCompile("^[0-9]{6,32}$")
 
 func validateAccount(a *oa.ReceivingAccount, isRequired bool) error {
 	if a == nil {
-		return errors.New("请编辑报销单，补全银行开户名、开户行和收款账号")
+		return errors.New("请编辑报销单，补全收款人姓名、所属银行、开户行和银行卡号")
 	}
 	a.AccountName = strings.TrimSpace(a.AccountName)
+	a.BankName = strings.TrimSpace(a.BankName)
 	a.Bank = strings.TrimSpace(a.Bank)
 	a.AccountNo = strings.Join(strings.Fields(a.AccountNo), "")
-	if isRequired && (a.AccountName == "" || a.Bank == "" || a.AccountNo == "") {
-		return errors.New("请补全银行开户名、开户行和收款账号")
+	if isRequired && (a.AccountName == "" || a.BankName == "" || a.Bank == "" || a.AccountNo == "") {
+		return errors.New("请补全收款人姓名、所属银行、开户行和银行卡号")
 	}
-	if utf8.RuneCountInString(a.AccountName) > 100 || utf8.RuneCountInString(a.Bank) > 200 {
-		return errors.New("银行开户名或开户行过长")
+	if utf8.RuneCountInString(a.AccountName) > 100 || utf8.RuneCountInString(a.BankName) > 100 || utf8.RuneCountInString(a.Bank) > 200 {
+		return errors.New("收款人姓名、所属银行或开户行过长")
 	}
 	if a.AccountNo != "" && !accountDigits.MatchString(a.AccountNo) {
-		return errors.New("收款账号应为 6 至 32 位数字")
+		return errors.New("银行卡号应为 6 至 32 位数字")
 	}
 	return nil
 }
@@ -94,7 +95,7 @@ func saveExpenseAccount(ctx context.Context, id uint, a *oa.ReceivingAccount) er
 	if err := validateAccount(a, false); err != nil {
 		return err
 	}
-	if a.AccountName == "" && a.Bank == "" && a.AccountNo == "" {
+	if a.AccountName == "" && a.BankName == "" && a.Bank == "" && a.AccountNo == "" {
 		return deleteExpenseAccount(ctx, id)
 	}
 	return saveAccount(ctx, "EXPENSE", id, a)
