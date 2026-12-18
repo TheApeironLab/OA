@@ -15,7 +15,18 @@ FROM sys_dict d CROSS JOIN (
     UNION ALL SELECT '办公费用', 'OFFICE', 5
     UNION ALL SELECT '商务费用', 'BUSINESS', 6
     UNION ALL SELECT '合同付款', 'CONTRACT', 7
-    UNION ALL SELECT '其他费用', 'OTHER', 8
+    UNION ALL SELECT '工资', 'SALARY', 8
+    UNION ALL SELECT '其他费用', 'OTHER', 9
 ) c
 WHERE d.code='OA_PAYMENT_CATEGORY' AND @payment_category_created=1;
+
+-- 已有环境幂等补充「工资」类别，保留管理员对其他选项的调整。
+INSERT INTO sys_dict_item (dict_id, label, value, sort, status, created_at, updated_at)
+SELECT d.id, '工资', 'SALARY', 8, 1, NOW(), NOW()
+FROM sys_dict d
+WHERE d.code='OA_PAYMENT_CATEGORY' AND d.deleted_at IS NULL
+  AND NOT EXISTS (
+      SELECT 1 FROM sys_dict_item i
+      WHERE i.dict_id = d.id AND i.deleted_at IS NULL AND (i.value = 'SALARY' OR i.label = '工资')
+  );
 COMMIT;

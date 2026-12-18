@@ -31,19 +31,72 @@ function settlementText(row: PaymentRequest) {
 function PaymentFields({ accountsOnly }: { accountsOnly: boolean }) {
   const dictionary = useDictStore(s => s.dicts.find(d => d.code === 'OA_PAYMENT_CATEGORY'))
   const category = Form.useWatch('category')
+  const isSalary = category === 'SALARY'
   const options = dictionary?.status === 1 ? useDictStore.getState().options(dictionary.code) : []
   if (category === 'SERVICE') {
     options.push({ value: 'SERVICE', label: '购买服务' })
   }
   return <>
-    <Form.Item label="请款类别" name="category"><Select showSearch optionFilterProp="label" disabled={accountsOnly} options={options} placeholder="请选择请款类别" /></Form.Item>
-    <Form.Item label="请款金额（元）" name="amount"><InputNumber stringMode min="0" precision={2} disabled={accountsOnly} style={{ width: '100%' }} /></Form.Item>
-    <Form.Item label="收款单位" name="beneficiary"><Input maxLength={150} /></Form.Item>
-    <Form.Item label="开户行" name="bank"><Input maxLength={150} /></Form.Item>
-    <Form.Item label="收款账号" name="account_no"><Input maxLength={64} autoComplete="off" /></Form.Item>
-    <Form.Item label="用途" name="purpose"><Input.TextArea maxLength={500} disabled={accountsOnly} /></Form.Item>
-    <Form.Item label="付款依据" name="basis"><Input.TextArea placeholder="合同编号、订单或其他付款依据" maxLength={500} disabled={accountsOnly} /></Form.Item>
-    <Form.Item name="ordinary_non_related" valuePropName="checked"><Checkbox disabled={accountsOnly}>此单符合试点范围（普通非关联采购或服务，单笔不超过 500 万元）</Checkbox></Form.Item>
+    <Form.Item label="请款类别" name="category" rules={[{ required: true, message: '请选择请款类别' }]}>
+      <Select showSearch optionFilterProp="label" disabled={accountsOnly} options={options} placeholder="请选择请款类别" />
+    </Form.Item>
+    <Form.Item
+      label="请款金额（元）"
+      name="amount"
+      rules={[
+        { required: true, message: '请输入请款金额' },
+        {
+          validator: (_, v) => {
+            if (v === undefined || v === null || v === '') return Promise.resolve()
+            const num = Number(v)
+            if (!(num > 0)) return Promise.reject(new Error('请款金额须大于 0'))
+            if (num > 5000000) return Promise.reject(new Error('单笔请款金额不能超过 500 万元'))
+            return Promise.resolve()
+          },
+        },
+      ]}
+    >
+      <InputNumber stringMode min="0" precision={2} disabled={accountsOnly} style={{ width: '100%' }} />
+    </Form.Item>
+    {!isSalary && <>
+      <Form.Item label="收款单位" name="beneficiary" rules={[{ required: true, whitespace: true, message: '请输入收款单位' }]}><Input maxLength={150} /></Form.Item>
+      <Form.Item label="开户行" name="bank" rules={[{ required: true, whitespace: true, message: '请输入开户行' }]}><Input maxLength={150} /></Form.Item>
+      <Form.Item
+        label="收款账号"
+        name="account_no"
+        rules={[
+          { required: true, whitespace: true, message: '请输入收款账号' },
+          {
+            validator: (_, v) => {
+              const cleaned = typeof v === 'string' ? v.replace(/\s+/g, '') : ''
+              if (!cleaned) return Promise.resolve()
+              return /^[0-9A-Za-z-]{4,64}$/.test(cleaned)
+                ? Promise.resolve()
+                : Promise.reject(new Error('收款账号仅支持 4-64 位字母、数字或短横线'))
+            },
+          },
+        ]}
+      >
+        <Input maxLength={64} autoComplete="off" />
+      </Form.Item>
+    </>}
+    <Form.Item label="用途" name="purpose" rules={[{ required: true, whitespace: true, message: '请输入用途' }]}><Input.TextArea maxLength={500} disabled={accountsOnly} /></Form.Item>
+    <Form.Item label="付款依据" name="basis" rules={[{ required: true, whitespace: true, message: '请输入付款依据' }]}>
+      <Input.TextArea placeholder={isSalary ? '如：2026年12月工资表（保存后请上传工资明细表附件）' : '合同编号、订单或其他付款依据'} maxLength={500} disabled={accountsOnly} />
+    </Form.Item>
+    {!isSalary && (
+      <Form.Item
+        name="ordinary_non_related"
+        valuePropName="checked"
+        rules={[
+          {
+            validator: (_, v) => (v ? Promise.resolve() : Promise.reject(new Error('请确认此单符合试点范围'))),
+          },
+        ]}
+      >
+        <Checkbox disabled={accountsOnly}>此单符合试点范围（普通非关联采购或服务，单笔不超过 500 万元）</Checkbox>
+      </Form.Item>
+    )}
   </>
 }
 
@@ -86,7 +139,10 @@ export default function PaymentPage() {
     setEdit(mode)
   }
   const saveDraft = async () => {
-    const input = await form.validateFields()
+    const raw = await form.validateFields()
+    const input: PaymentInput = raw.category === 'SALARY'
+      ? { ...raw, beneficiary: '', bank: '', account_no: '', ordinary_non_related: false }
+      : raw
     setBusy(true)
     try {
       if (edit === 'new') {
@@ -133,7 +189,7 @@ export default function PaymentPage() {
   const columns: ProColumns<PaymentRequest>[] = [
     { title: '请款单', dataIndex: 'request_no', render: (_, value) => <Button type="link" onClick={() => show(value.id)}>{value.request_no}</Button> },
     { title: '类型', render: (_, value) => kinds[value.kind] },
-    { title: '收款单位', dataIndex: 'beneficiary' },
+    { title: '收款单位', dataIndex: 'beneficiary', render: (_, value) => value.category === 'SALARY' && !value.beneficiary ? '工资总额代发' : (value.beneficiary || '-') },
     { title: '金额（元）', dataIndex: 'amount', align: 'right' },
     { title: '审批', render: (_, value) => approvalTag(value.approval_status) },
     { title: '付款', render: (_, value) => settlementText(value) },
@@ -172,9 +228,11 @@ export default function PaymentPage() {
           { key: 'paid', label: '付款', children: settlementText(row) },
           { key: 'cat', label: '请款类别', children: row.category === 'SERVICE' ? '购买服务' : categoryLabel },
           { key: 'amount', label: '金额', children: '¥' + row.amount },
-          { key: 'name', label: '收款单位', children: row.beneficiary, span: 2 },
-          { key: 'bank', label: '开户行', children: row.bank, span: 2 },
-          { key: 'account', label: '收款账号', children: row.account_no, span: 2 },
+          ...(row.category !== 'SALARY' || row.beneficiary || row.bank || row.account_no ? [
+            { key: 'name', label: '收款单位', children: row.beneficiary, span: 2 },
+            { key: 'bank', label: '开户行', children: row.bank, span: 2 },
+            { key: 'account', label: '收款账号', children: row.account_no, span: 2 },
+          ] : []),
           { key: 'purpose', label: '用途', children: row.purpose, span: 2 },
           { key: 'basis', label: '付款依据', children: row.basis, span: 2 },
         ]} />
@@ -186,7 +244,10 @@ export default function PaymentPage() {
         {!!row.submissions.length && <Collapse key={row.id} items={row.submissions.map(s => ({
           key: s.id,
           label: '送审快照 · ' + dayjs(s.created_at).format('YYYY-MM-DD HH:mm:ss'),
-          children: <Space direction="vertical"><span>{s.terms.beneficiary} · ¥{s.terms.amount}</span><span>{s.terms.bank} · {s.terms.account_no}</span><span>{s.terms.purpose} · {s.terms.basis}</span>
+          children: <Space direction="vertical">
+            <span>{[s.terms.beneficiary || (s.terms.category === 'SALARY' ? '工资总额代发' : ''), '¥' + s.terms.amount].filter(Boolean).join(' · ')}</span>
+            {(s.terms.bank || s.terms.account_no) && <span>{[s.terms.bank, s.terms.account_no].filter(Boolean).join(' · ')}</span>}
+            <span>{s.terms.purpose} · {s.terms.basis}</span>
             {s.evidence.map(file => s.instance_id ? (
               <FilePreview key={file.id} name={file.file_name} getFile={() => signPaymentEvidence(row.id, s.instance_id!, file.id)} />
             ) : <span key={file.id}>{file.file_name}</span>)}</Space>,
@@ -206,7 +267,10 @@ export default function PaymentPage() {
       <Form form={cashierForm} layout="vertical">
         <Form.Item label={action === 'pay' ? '实际付款日期' : '退回或发现日期'} name="date" rules={[{ required: true }]}><Input type="date" /></Form.Item>
         {action === 'pay' ? <Form.Item label="银行回单编号" name="receipt_no" rules={[{ required: true }]}><Input maxLength={100} /></Form.Item> : <>
-          <Form.Item label="退回原因类型" name="kind"><Select options={[{ value: 'BANK_RETRY', label: '网银制单错误，由出纳重办' }, { value: 'ACCOUNT_CHANGE', label: '收款信息错误，由经办人更正' }]} /></Form.Item>
+          <Form.Item label="退回原因类型" name="kind"><Select options={[
+            { value: 'BANK_RETRY', label: '网银制单错误，由出纳重办' },
+            ...(row?.category === 'SALARY' ? [] : [{ value: 'ACCOUNT_CHANGE', label: '收款信息错误，由经办人更正' }]),
+          ]} /></Form.Item>
           <Form.Item label="原因说明" name="reason" rules={[{ required: true }]}><Input.TextArea maxLength={500} /></Form.Item>
           <Alert type="info" message="原单将停止付款，新单须补充依据并重新审批。" />
         </>}
