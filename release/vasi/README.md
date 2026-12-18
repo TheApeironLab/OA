@@ -14,7 +14,7 @@
 python3 -m venv .oa.local/vasi-env
 source .oa.local/vasi-env/bin/activate
 python -m pip install -r release/vasi/requirements.txt
-python release/vasi/package.py build --ref "$(git rev-parse HEAD)" --version 0.6.7 --arch arm64
+python release/vasi/package.py build --ref "$(git rev-parse HEAD)" --version 0.6.8 --arch arm64
 ```
 
 工具从指定提交提取 OA 前后端、部署目录和许可证。未提交的业务代码、本地数据库和开发环境配置不会进入构建上下文。打包脚本自身取自当前工作区，发布时应检出目标提交。MySQL 和 Redis 使用脚本中固定的多架构索引摘要，升级时同步核对 Chart 标签与 `LOCK`。应用基础镜像仍沿用 Dockerfile 的标签，重新构建可能产生不同摘要。
@@ -26,7 +26,7 @@ python release/vasi/package.py build --ref "$(git rev-parse HEAD)" --version 0.6
 从可信来源取得校验文件，将其与包放在同一目录并保留原文件名。离线校验只需要安装了上述依赖的 Python 环境和足够的临时空间。
 
 ```sh
-python release/vasi/package.py verify .oa.local/packages/qzt-0.6.7-linux-arm64.tar.gz --arch arm64
+python release/vasi/package.py verify .oa.local/packages/qzt-0.6.8-linux-arm64.tar.gz --arch arm64
 ```
 
 校验覆盖外部 SHA256、包内文件清单、Chart 版本与镜像绑定、OCI 架构、各层内容与顺序。校验文件用于检查传输完整性，不能证明发布者身份。
