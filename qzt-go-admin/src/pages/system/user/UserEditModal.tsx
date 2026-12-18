@@ -167,7 +167,7 @@ export default function UserEditModal({ open, editing, deptTree, prefillDept, on
       <ProFormText name="phone" label="手机号" colProps={{ span: 12 }} />
       <Col span={12}>
         <ProForm.Item name="role_ids" label="角色">
-          <Select mode="multiple" allowClear placeholder="选择角色" options={roleOptions} disabled={isRoot} />
+          <Select mode="multiple" allowClear showSearch optionFilterProp="label" placeholder="选择角色" options={roleOptions} disabled={isRoot} />
         </ProForm.Item>
       </Col>
       <Col span={12}>

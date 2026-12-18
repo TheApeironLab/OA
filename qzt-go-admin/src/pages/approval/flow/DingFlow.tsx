@@ -1161,6 +1161,8 @@ function DingNodeDrawer({
                 return (
                   <div key={i} style={{ border: '1px solid #f0f0f0', borderRadius: 8, padding: 10 }}>
                     <Select
+                      showSearch
+                      optionFilterProp="label"
                       style={{ width: '100%', marginBottom: 8 }}
                       placeholder="选择字段"
                       value={c.field || undefined}
@@ -1269,6 +1271,8 @@ function ConditionValueInput({
     case 'enum':
       return (
         <Select
+          showSearch
+          optionFilterProp="label"
           style={{ flex: 1, minWidth: 120 }}
           placeholder="选择值"
           value={value || undefined}

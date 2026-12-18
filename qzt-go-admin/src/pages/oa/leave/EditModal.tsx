@@ -67,6 +67,8 @@ export default function LeaveEditModal({ open, onOpenChange, onSuccess }: EditMo
         name="employee_id"
         label="请假人"
         options={employees}
+        showSearch
+        fieldProps={{ optionFilterProp: 'label' }}
         rules={[{ required: true, message: '请选择员工' }]}
         colProps={{ span: 24 }}
       />

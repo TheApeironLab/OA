@@ -107,6 +107,8 @@ export default function MeetingBookingEditModal({ open, editingId, onOpenChange,
         name="room_id"
         label="会议室"
         options={roomOptions}
+        showSearch
+        fieldProps={{ optionFilterProp: 'label' }}
         rules={[{ required: true, message: '请选择' }]}
         colProps={{ span: 24 }}
         placeholder={rooms.length === 0 ? '请先在会议室管理中添加会议室' : '请选择'}

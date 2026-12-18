@@ -64,7 +64,7 @@ export default function PerfEditModal({ open, onOpenChange, onSuccess }: EditMod
       grid
     >
       <ProFormText name="title" label="考核标题" rules={[{ required: true, message: '请输入' }]} colProps={{ span: 24 }} />
-      <ProFormSelect name="employee_id" label="被考核人" options={employees} rules={[{ required: true, message: '请选择' }]} colProps={{ span: 12 }} />
+      <ProFormSelect name="employee_id" label="被考核人" options={employees} showSearch fieldProps={{ optionFilterProp: 'label' }} rules={[{ required: true, message: '请选择' }]} colProps={{ span: 12 }} />
       <ProFormText name="period" label="考核周期" placeholder="如 2026-Q3" colProps={{ span: 12 }} />
       <ProFormDatePicker name="start_date" label="开始日期" rules={[{ required: true, message: '请选择' }]} colProps={{ span: 12 }} />
       <ProFormDatePicker name="end_date" label="结束日期" rules={[{ required: true, message: '请选择' }]} colProps={{ span: 12 }} />

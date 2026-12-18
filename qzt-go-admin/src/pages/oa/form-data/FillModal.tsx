@@ -45,7 +45,7 @@ function renderField(field: FormField) {
     case 'datetime':
       return <ProFormDateTimePicker key={field.key} {...commonProps} fieldProps={{ style: { width: '100%' }, format: 'YYYY-MM-DD HH:mm:ss' }} />
     case 'select':
-      return <ProFormSelect key={field.key} {...commonProps} options={field.options || []} />
+      return <ProFormSelect key={field.key} {...commonProps} showSearch fieldProps={{ optionFilterProp: 'label' }} options={field.options || []} />
     case 'radio':
       return <ProFormRadio.Group key={field.key} {...commonProps} options={field.options || []} />
     case 'checkbox':
