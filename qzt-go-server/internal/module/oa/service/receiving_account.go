@@ -118,7 +118,7 @@ func filterSubmittedAccount(ctx context.Context, instance *appr.ApprovalInstance
 	var count int64
 	err := repository.DBFrom(ctx).Model(&appr.ApprovalTask{}).
 		Joins("JOIN approval_node n ON n.id = approval_task.node_id AND n.flow_version_id = ?", instance.FlowVersionID).
-		Where("approval_task.instance_id = ? AND approval_task.approver_id = ? AND approval_task.type <> 'CC' AND approval_task.status <> 'REVOKED' AND n.name = ?", instance.ID, actor, "财务复核").Count(&count).Error
+		Where("approval_task.instance_id = ? AND approval_task.approver_id = ? AND approval_task.type <> 'CC' AND approval_task.status <> 'REVOKED' AND (n.name = ? OR n.name LIKE ?)", instance.ID, actor, "财务复核", "%出纳%").Count(&count).Error
 	if err != nil {
 		return err
 	}

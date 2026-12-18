@@ -100,8 +100,11 @@ export const returnBackTask = (data: ReturnBackPayload) =>
 
 // ---------- 审批操作 ----------
 
-export const approveTask = (taskId: number, comment?: string) =>
-  request.post('/approval/actions/approve', { task_id: taskId, comment })
+export const approveTask = (
+  taskId: number,
+  comment?: string,
+  payment?: { payment_date: string; voucher_no: string },
+) => request.post('/approval/actions/approve', { task_id: taskId, comment, ...payment })
 
 export const rejectTask = (taskId: number, comment: string) =>
   request.post('/approval/actions/reject', { task_id: taskId, comment })

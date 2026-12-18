@@ -412,6 +412,57 @@ type ExpensePaymentRequest struct {
 	VoucherNo   string `json:"voucher_no" binding:"required"`
 }
 
+// IsExpenseCashierNode reports whether an approval node represents the cashier payout step.
+func IsExpenseCashierNode(nodeName string) bool {
+	return strings.Contains(strings.TrimSpace(nodeName), "出纳")
+}
+
+func validateExpensePaymentInput(req ExpensePaymentRequest) (xtime.DateTime, string, error) {
+	date, err := parseExpenseDate(req.PaymentDate)
+	voucher := strings.TrimSpace(req.VoucherNo)
+	if err != nil || date.IsZero() || voucher == "" || utf8.RuneCountInString(voucher) > 100 {
+		return xtime.DateTime{}, "", errors.New("请填写付款日期和有效的记账凭证编号（最多100字）")
+	}
+	return date, voucher, nil
+}
+
+// RecordExpensePaymentFromApproval records bank payment inside the approval engine's transaction
+// when the cashier payout node approves an expense.
+func RecordExpensePaymentFromApproval(ctx context.Context, id, actor uint, req ExpensePaymentRequest) error {
+	date, voucher, err := validateExpensePaymentInput(req)
+	if err != nil {
+		return err
+	}
+	row, err := oarepo.NewExpenseRepo().Lock(ctx, id)
+	if err != nil {
+		return err
+	}
+	return recordExpensePaymentLocked(ctx, row, actor, req.PaymentDate, date, voucher)
+}
+
+func recordExpensePaymentLocked(ctx context.Context, row *oamodel.OaExpense, actor uint, rawDate string, date xtime.DateTime, voucher string) error {
+	db := repository.DBFrom(ctx)
+	if row.PaymentStatus == oamodel.PaymentStatusPaid {
+		var prev oamodel.OaExpensePayment
+		err := db.First(&prev, "expense_id = ?", row.ID).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return errors.New("历史报销单已打款")
+		}
+		if err != nil {
+			return err
+		}
+		if prev.CashierID == actor && prev.VoucherNo == voucher && prev.PaymentDate.Time().Format(time.DateOnly) == rawDate {
+			return nil
+		}
+		return errors.New("本单已登记付款，请核对原记录")
+	}
+	payment := oamodel.OaExpensePayment{ExpenseID: row.ID, CashierID: actor, PaymentDate: date, VoucherNo: voucher, RecordedAt: xtime.Now()}
+	if err := db.Create(&payment).Error; err != nil {
+		return err
+	}
+	return db.Model(row).Update("payment_status", oamodel.PaymentStatusPaid).Error
+}
+
 func (s *ExpenseService) MarkPaid(ctx context.Context, id, actor uint, req ExpensePaymentRequest) error {
 	cashier, err := IsOACashier(ctx, actor)
 	if err != nil {
@@ -420,10 +471,9 @@ func (s *ExpenseService) MarkPaid(ctx context.Context, id, actor uint, req Expen
 	if !cashier {
 		return errors.New("仅指定出纳可登记付款")
 	}
-	date, err := parseExpenseDate(req.PaymentDate)
-	voucher := strings.TrimSpace(req.VoucherNo)
-	if err != nil || date.IsZero() || voucher == "" || utf8.RuneCountInString(voucher) > 100 {
-		return errors.New("请填写付款日期和有效的记账凭证编号（最多100字）")
+	date, voucher, err := validateExpensePaymentInput(req)
+	if err != nil {
+		return err
 	}
 	return repository.Transaction(ctx, func(ctx context.Context) error {
 		row, err := s.repo.Lock(ctx, id)
@@ -433,26 +483,7 @@ func (s *ExpenseService) MarkPaid(ctx context.Context, id, actor uint, req Expen
 		if row.ApprovalStatus != oamodel.ApprovalStatusApproved {
 			return errors.New("审批通过后才可登记付款")
 		}
-		db := repository.DBFrom(ctx)
-		if row.PaymentStatus == oamodel.PaymentStatusPaid {
-			var prev oamodel.OaExpensePayment
-			err := db.First(&prev, "expense_id = ?", id).Error
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return errors.New("历史报销单已打款")
-			}
-			if err != nil {
-				return err
-			}
-			if prev.CashierID == actor && prev.VoucherNo == voucher && prev.PaymentDate.Time().Format(time.DateOnly) == req.PaymentDate {
-				return nil
-			}
-			return errors.New("本单已登记付款，请核对原记录")
-		}
-		payment := oamodel.OaExpensePayment{ExpenseID: id, CashierID: actor, PaymentDate: date, VoucherNo: voucher, RecordedAt: xtime.Now()}
-		if err := db.Create(&payment).Error; err != nil {
-			return err
-		}
-		return db.Model(row).Update("payment_status", oamodel.PaymentStatusPaid).Error
+		return recordExpensePaymentLocked(ctx, row, actor, req.PaymentDate, date, voucher)
 	})
 }
 

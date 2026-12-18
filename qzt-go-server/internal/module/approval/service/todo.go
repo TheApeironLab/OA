@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	apprmodel "qzt-go-server/internal/model/approval"
+	oasvc "qzt-go-server/internal/module/oa/service"
 	"qzt-go-server/internal/repository"
 	apprrepo "qzt-go-server/internal/repository/approval"
 )
@@ -65,11 +66,44 @@ type enrichedInstance struct {
 // enrichTask 给任务附加 instance 信息 + resource_title + 加签链信息(仅加签任务有 add_sign_*)。
 type enrichedTask struct {
 	apprmodel.ApprovalTask
+	// 当前审批节点名称
+	NodeName string `json:"node_name,omitempty"`
+	// 是否为报销出纳付款节点(通过时须填付款日期与记账凭证编号)
+	RequireExpensePayment bool `json:"require_expense_payment,omitempty"`
 	// 加签类型(BEFORE前加签/AFTER后加签,仅加签任务),展示"来自 X 的加签"
 	AddSignMode string `json:"add_sign_mode,omitempty"`
 	// 加签发起人姓名
 	AddSignByName string            `json:"add_sign_by_name,omitempty"`
 	Instance      *enrichedInstance `json:"instance"`
+}
+
+func nodeNameMap(ctx context.Context, tasks []apprmodel.ApprovalTask) map[uint]string {
+	ids := make([]uint, 0, len(tasks))
+	seen := make(map[uint]struct{}, len(tasks))
+	for _, t := range tasks {
+		if t.NodeID == 0 {
+			continue
+		}
+		if _, ok := seen[t.NodeID]; !ok {
+			seen[t.NodeID] = struct{}{}
+			ids = append(ids, t.NodeID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	var rows []struct {
+		ID   uint
+		Name string
+	}
+	if err := repository.DBFrom(ctx).Table("approval_node").Select("id, name").Where("id IN ?", ids).Scan(&rows).Error; err != nil {
+		return nil
+	}
+	out := make(map[uint]string, len(rows))
+	for _, r := range rows {
+		out[r.ID] = r.Name
+	}
+	return out
 }
 
 // TodoService 审批待办服务。
@@ -172,14 +206,18 @@ func (s *TodoService) ListTodo(ctx context.Context, page, pageSize int, userID u
 
 	out := make([]enrichedTask, 0, len(tasks))
 	signMap := s.addSignInfoMap(ctx, tasks)
+	nodes := nodeNameMap(ctx, tasks)
 	for _, t := range tasks {
-		et := enrichedTask{ApprovalTask: t}
+		et := enrichedTask{ApprovalTask: t, NodeName: nodes[t.NodeID]}
 		if row := signMap[t.ID]; row != nil {
 			et.AddSignMode = row.Type
 			et.AddSignByName = userDisplayName(ctx, s.userRepo, row.InitiatorID)
 		}
 		if inst, ok := instMap[t.InstanceID]; ok {
 			et.Instance = inst
+			if inst.Type == apprmodel.FormTypeExpense && t.Type != apprmodel.TaskTypeSign && oasvc.IsExpenseCashierNode(et.NodeName) {
+				et.RequireExpensePayment = true
+			}
 		}
 		out = append(out, et)
 	}
@@ -220,8 +258,9 @@ func (s *TodoService) ListProcessed(ctx context.Context, page, pageSize int, use
 
 	out := make([]enrichedTask, 0, len(tasks))
 	signMap := s.addSignInfoMap(ctx, tasks)
+	nodes := nodeNameMap(ctx, tasks)
 	for _, t := range tasks {
-		et := enrichedTask{ApprovalTask: t}
+		et := enrichedTask{ApprovalTask: t, NodeName: nodes[t.NodeID]}
 		if row := signMap[t.ID]; row != nil {
 			et.AddSignMode = row.Type
 			et.AddSignByName = userDisplayName(ctx, s.userRepo, row.InitiatorID)
@@ -260,6 +299,8 @@ func (s *TodoService) ListInitiated(ctx context.Context, page, pageSize int, use
 // detailTask 详情任务行:原任务 + 加签链信息(仅加签任务有值)。
 type detailTask struct {
 	apprmodel.ApprovalTask
+	NodeName              string `json:"node_name,omitempty"`
+	RequireExpensePayment bool   `json:"require_expense_payment,omitempty"`
 	// 加签类型(BEFORE前加签/AFTER后加签,仅加签任务)
 	AddSignMode string `json:"add_sign_mode,omitempty"`
 	// 加签发起人姓名(展示"来自 X 的加签")
@@ -316,7 +357,7 @@ func (s *TodoService) GetDetail(ctx context.Context, instanceID uint) (*Instance
 
 	// 查全部任务并附加加签链信息
 	tasks, _ := s.taskRepo.ListByInstance(ctx, instanceID)
-	detail.Tasks = s.enrichTasksWithAddSign(ctx, tasks)
+	detail.Tasks = s.enrichTasksWithAddSign(ctx, instance, tasks)
 
 	// 已办任务的 node_round 会被重置为 -1，按记录的任务 ID 关联。
 	// 转办、委托和加减签会改变任务归属，操作人沿用原审计意见。
@@ -351,12 +392,18 @@ func (s *TodoService) addSignInfoMap(ctx context.Context, tasks []apprmodel.Appr
 	return rowMap
 }
 
-// enrichTasksWithAddSign 批量给任务附加加签链信息(发起人姓名 + 模式)。
-func (s *TodoService) enrichTasksWithAddSign(ctx context.Context, tasks []apprmodel.ApprovalTask) []detailTask {
+// enrichTasksWithAddSign 批量给任务附加加签链信息(发起人姓名 + 模式)及节点信息。
+func (s *TodoService) enrichTasksWithAddSign(ctx context.Context, instance *apprmodel.ApprovalInstance, tasks []apprmodel.ApprovalTask) []detailTask {
 	rowMap := s.addSignInfoMap(ctx, tasks)
+	nodes := nodeNameMap(ctx, tasks)
 	out := make([]detailTask, 0, len(tasks))
 	for _, t := range tasks {
-		dt := detailTask{ApprovalTask: t}
+		nodeName := nodes[t.NodeID]
+		dt := detailTask{
+			ApprovalTask:          t,
+			NodeName:              nodeName,
+			RequireExpensePayment: instance != nil && instance.Type == apprmodel.FormTypeExpense && t.Type != apprmodel.TaskTypeSign && oasvc.IsExpenseCashierNode(nodeName),
+		}
 		if row := rowMap[t.ID]; row != nil {
 			dt.AddSignMode = row.Type
 			dt.AddSignByName = userDisplayName(ctx, s.userRepo, row.InitiatorID)
