@@ -36,7 +36,7 @@ function PaymentFields({ accountsOnly }: { accountsOnly: boolean }) {
     options.push({ value: 'SERVICE', label: '购买服务' })
   }
   return <>
-    <Form.Item label="请款类别" name="category"><Select disabled={accountsOnly} options={options} placeholder="请选择请款类别" /></Form.Item>
+    <Form.Item label="请款类别" name="category"><Select showSearch optionFilterProp="label" disabled={accountsOnly} options={options} placeholder="请选择请款类别" /></Form.Item>
     <Form.Item label="请款金额（元）" name="amount"><InputNumber stringMode min="0" precision={2} disabled={accountsOnly} style={{ width: '100%' }} /></Form.Item>
     <Form.Item label="收款单位" name="beneficiary"><Input maxLength={150} /></Form.Item>
     <Form.Item label="开户行" name="bank"><Input maxLength={150} /></Form.Item>
