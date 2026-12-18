@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { App, Button, Popconfirm, Select, Space, Tag } from 'antd'
 import { PlusOutlined } from '@ant-design/icons'
 import { ProTable, type ActionType, type ProColumns } from '@ant-design/pro-components'
@@ -11,6 +11,8 @@ import ExpenseEditModal from './EditModal'
 import ExpensePaymentModal from './PaymentModal'
 import OfficeSubmitButton from '../../../components/OfficeSubmitButton'
 import { useAuthStore } from '../../../stores/auth'
+import { useUserStore } from '../../../stores/users'
+import UserSelect from '../../../components/UserSelect'
 import ExpenseDetailDrawer from './DetailDrawer'
 import ApprovalFlowSetup from '../../../components/ApprovalFlowSetup'
 import { pageIndexColumn } from '../../../components/IndexTag'
@@ -18,7 +20,12 @@ import { pageIndexColumn } from '../../../components/IndexTag'
 export default function ExpensePage() {
   const { message } = App.useApp()
   const profile = useAuthStore((s) => s.profile)
+  const loadUsers = useUserStore((s) => s.load)
   const cashier = profile?.roles?.some((r) => r.code === 'oa_cashier' && r.status === 1)
+
+  useEffect(() => {
+    void loadUsers().catch(() => undefined)
+  }, [loadUsers])
   const [payment, setPayment] = useState<OaExpense | null>(null)
   const [awaitingPayment, setAwaitingPayment] = useState(false)
   const actionRef = useRef<ActionType>(null)
@@ -65,6 +72,13 @@ export default function ExpensePage() {
           {r.expense_no}
         </Button>
       ),
+    },
+    {
+      title: '报销人',
+      dataIndex: 'applicant_id',
+      width: 100,
+      renderFormItem: () => <UserSelect placeholder="全部" />,
+      render: (_, r) => r.applicant_name || `#${r.applicant_id}`,
     },
     { title: '标题', dataIndex: 'title', width: 200, ellipsis: true },
     {

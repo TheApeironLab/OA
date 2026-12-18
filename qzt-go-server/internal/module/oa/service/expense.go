@@ -187,7 +187,52 @@ func (s *ExpenseService) List(ctx context.Context, page, pageSize int, applicant
 	if err != nil {
 		return nil, 0, err
 	}
-	return s.repo.PageList(ctx, page, pageSize, applicantID, expenseNo, title, expenseType, approvalStatus, paymentStatus, viewer, cashier)
+	list, total, err := s.repo.PageList(ctx, page, pageSize, applicantID, expenseNo, title, expenseType, approvalStatus, paymentStatus, viewer, cashier)
+	if err != nil {
+		return nil, 0, err
+	}
+	if err := fillExpenseApplicantNames(ctx, list); err != nil {
+		return nil, 0, err
+	}
+	return list, total, nil
+}
+
+func fillExpenseApplicantNames(ctx context.Context, rows []oamodel.OaExpense) error {
+	if len(rows) == 0 {
+		return nil
+	}
+	ids := make([]uint, 0, len(rows))
+	seen := make(map[uint]struct{}, len(rows))
+	for _, r := range rows {
+		if r.ApplicantID == 0 {
+			continue
+		}
+		if _, ok := seen[r.ApplicantID]; !ok {
+			seen[r.ApplicantID] = struct{}{}
+			ids = append(ids, r.ApplicantID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	var users []struct {
+		ID   uint
+		Name string
+	}
+	if err := repository.DBFrom(ctx).Table("sys_user").
+		Select("id, COALESCE(NULLIF(nickname,''), username) AS name").
+		Where("id IN ?", ids).
+		Scan(&users).Error; err != nil {
+		return err
+	}
+	names := make(map[uint]string, len(users))
+	for _, u := range users {
+		names[u.ID] = u.Name
+	}
+	for i := range rows {
+		rows[i].ApplicantName = names[rows[i].ApplicantID]
+	}
+	return nil
 }
 
 // GetByID 报销单详情(含明细行)。
@@ -214,6 +259,11 @@ func (s *ExpenseService) loadVisibleDetail(ctx context.Context, id uint) (*oamod
 	if err != nil {
 		return nil, repository.NotFoundOr(err, "报销单不存在")
 	}
+	single := []oamodel.OaExpense{*expense}
+	if err := fillExpenseApplicantNames(ctx, single); err != nil {
+		return nil, err
+	}
+	expense.ApplicantName = single[0].ApplicantName
 	items, err := s.itemRepo.ListByExpense(ctx, id)
 	if err != nil {
 		return nil, err

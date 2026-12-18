@@ -60,7 +60,7 @@ export default function ExpenseDetailDrawer({ open, expenseId, onOpenChange }: D
       title="报销单详情"
       extra={e && e.id === expenseId && (
         <PrintButton title="报销单" number={e.expense_no}
-          status={statusInfo.text} applicant={useUserStore.getState().nickname(e.applicant_id)}
+          status={statusInfo.text} applicant={e.applicant_name || useUserStore.getState().nickname(e.applicant_id)}
           loadApproval={detail.approval_ids?.length ? () => getApprovalInstance(detail.approval_ids[0]) : undefined} />
       )}
       open={open}
@@ -79,6 +79,7 @@ export default function ExpenseDetailDrawer({ open, expenseId, onOpenChange }: D
               <Tag color={statusInfo.color}>{statusInfo.text}</Tag>
             </Descriptions.Item>
             <Descriptions.Item label="标题" span={2}>{e.title}</Descriptions.Item>
+            <Descriptions.Item label="报销人">{e.applicant_name || `#${e.applicant_id}`}</Descriptions.Item>
             <Descriptions.Item label="费用类型">
               <DictTag code="EXPENSE_TYPE" value={e.expense_type} />
             </Descriptions.Item>
@@ -88,7 +89,7 @@ export default function ExpenseDetailDrawer({ open, expenseId, onOpenChange }: D
               {e.payment_status === 1 ? <Tag color="success">已打款</Tag> : <Tag>未打款</Tag>}
             </Descriptions.Item>
             <Descriptions.Item label="创建时间">{e.created_at}</Descriptions.Item>
-            <Descriptions.Item label="更新时间">{e.updated_at}</Descriptions.Item>
+            <Descriptions.Item label="更新时间" span={2}>{e.updated_at}</Descriptions.Item>
             {!!e.description?.trim() && (
               <Descriptions.Item label="说明" span={2}>{e.description}</Descriptions.Item>
             )}
