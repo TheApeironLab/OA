@@ -264,3 +264,60 @@ func TestExpenseOwnershipSubmissionAndPayment(t *testing.T) {
 		t.Fatalf("disabled role granted access: %v %v", yes, err)
 	}
 }
+
+func TestExpenseApplicantName(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sqlDB, _ := db.DB()
+	sqlDB.SetMaxOpenConns(1)
+	prev := app.DB
+	app.DB = db
+	t.Cleanup(func() { app.DB = prev; sqlDB.Close() })
+	if err := db.AutoMigrate(&model.SysRole{}, &model.SysUser{}, &oa.OaExpense{}, &oa.OaExpenseItem{}, &oa.OaExpensePayment{},
+		&appr.ApprovalInstance{}, &appr.ApprovalTask{}, &receivingAccountRow{}); err != nil {
+		t.Fatal(err)
+	}
+	cashierRole := model.SysRole{Code: "oa_cashier", Name: "出纳", Status: 1}
+	if err := db.Create(&cashierRole).Error; err != nil {
+		t.Fatal(err)
+	}
+	alice := model.SysUser{Username: "alice", Nickname: "张三", Status: 1}
+	bob := model.SysUser{Username: "bob", Nickname: "", Status: 0}
+	cashier := model.SysUser{Username: "cashier", Nickname: "出纳", Status: 1, Roles: []model.SysRole{cashierRole}}
+	for _, u := range []*model.SysUser{&alice, &bob, &cashier} {
+		if err := db.Create(u).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Soft-delete alice to verify archived/departed users still resolve to nickname.
+	if err := db.Delete(&alice).Error; err != nil {
+		t.Fatal(err)
+	}
+	e1 := oa.OaExpense{ExpenseNo: "EXP-101", ApplicantID: alice.ID, ApprovalStatus: oa.ApprovalStatusApproved, Title: "差旅", ExpenseType: oa.ExpenseTypeTravel, Amount: decimal.NewFromInt(100)}
+	e2 := oa.OaExpense{ExpenseNo: "EXP-102", ApplicantID: bob.ID, ApprovalStatus: oa.ApprovalStatusApproved, Title: "办公", ExpenseType: oa.ExpenseTypeOffice, Amount: decimal.NewFromInt(50)}
+	if err := db.Create(&e1).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Create(&e2).Error; err != nil {
+		t.Fatal(err)
+	}
+	svc := NewExpenseService()
+	ctx := context.WithValue(context.Background(), datascope.CtxUserIDKey, cashier.ID)
+	list, total, err := svc.List(ctx, 1, 10, 0, "", "", "", "", -1)
+	if err != nil || total != 2 || len(list) != 2 {
+		t.Fatalf("unexpected list: total=%d len=%d err=%v", total, len(list), err)
+	}
+	got := map[uint]string{}
+	for _, item := range list {
+		got[item.ID] = item.ApplicantName
+	}
+	if got[e1.ID] != "张三" || got[e2.ID] != "bob" {
+		t.Fatalf("unexpected applicant names in list: %+v", got)
+	}
+	detail, err := svc.GetByID(ctx, e1.ID)
+	if err != nil || detail.Expense.ApplicantName != "张三" {
+		t.Fatalf("unexpected detail applicant_name: %+v err=%v", detail, err)
+	}
+}

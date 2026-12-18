@@ -343,6 +343,8 @@ export default function NodeConfigPanel({ node, formType, formKey, onChange }: N
                     <Space key={i} direction="vertical" size={4} style={{ display: 'flex', marginBottom: 8 }}>
                       <Select
                         size="small"
+                        showSearch
+                        optionFilterProp="label"
                         style={{ width: '100%' }}
                         placeholder="选择字段"
                         value={c.field || undefined}
@@ -454,6 +456,8 @@ function ConditionValueInput({
       return (
         <Select
           size="small"
+          showSearch
+          optionFilterProp="label"
           style={{ width: 160 }}
           placeholder="选择值"
           value={value || undefined}

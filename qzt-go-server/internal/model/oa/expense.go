@@ -56,6 +56,8 @@ type OaExpense struct {
 	Title string `json:"title" gorm:"size:200;not null;comment:报销标题"`
 	// 申请人ID
 	ApplicantID uint `json:"applicant_id" gorm:"index;not null;comment:申请人ID"`
+	// 申请人姓名(接口查询填充,不落库)
+	ApplicantName string `json:"applicant_name,omitempty" gorm:"-"`
 	// 部门ID
 	DeptID *uint `json:"dept_id" gorm:"index;comment:部门ID"`
 	// 费用类型

@@ -123,6 +123,10 @@ export interface ApprovalTask {
   instance_id: number
   node_id: number
   node_round: number
+  /** 当前审批节点名称 */
+  node_name?: string
+  /** 是否为报销出纳付款节点(通过时须填付款日期和记账凭证编号) */
+  require_expense_payment?: boolean
   approver_id?: number
   /** 上一手审批人(转办让渡/委托代审留痕,委托时=原审批人) */
   delegator_id?: number | null

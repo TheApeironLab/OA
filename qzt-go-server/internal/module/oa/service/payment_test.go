@@ -83,7 +83,7 @@ func paymentTestDB(t *testing.T) *gorm.DB {
 	}
 	for _, sql := range []string{
 		"INSERT INTO sys_dict (id,code,name,status) VALUES (1,'OA_PAYMENT_CATEGORY','请款类别',1)",
-		"INSERT INTO sys_dict_item (dict_id,label,value,status) VALUES (1,'商品采购','GOODS',1),(1,'技术服务','TECH_SERVICE',1),(1,'停用','DISABLED',0)",
+		"INSERT INTO sys_dict_item (dict_id,label,value,status) VALUES (1,'商品采购','GOODS',1),(1,'技术服务','TECH_SERVICE',1),(1,'工资','SALARY',1),(1,'停用','DISABLED',0)",
 		"CREATE TABLE sys_role (id INTEGER PRIMARY KEY, code TEXT, status INTEGER, deleted_at TIMESTAMP)",
 		"CREATE TABLE sys_user (id INTEGER PRIMARY KEY, status INTEGER, deleted_at TIMESTAMP, nickname TEXT, username TEXT, dept_id INTEGER)",
 		"CREATE TABLE sys_user_role (sys_role_id INTEGER,sys_user_id INTEGER)",
@@ -379,5 +379,73 @@ func TestPaymentReviewerReadsOnlyTheirVersion(t *testing.T) {
 	}
 	if newer.Submissions[0].Terms.AccountNo != input.AccountNo {
 		t.Fatal("new snapshot has wrong account")
+	}
+}
+
+func TestPaymentDraftRequiredAndSalaryWorkflow(t *testing.T) {
+	db := paymentTestDB(t)
+	ctx := context.Background()
+	svc := NewPaymentService()
+	const owner, cashier = uint(11), uint(12)
+
+	// Non-salary draft rejects missing required fields on Create.
+	if _, err := svc.Create(ctx, owner, PaymentInput{Category: "GOODS", Amount: "100", Purpose: "采购", Basis: "合同"}); err == nil {
+		t.Fatal("accepted non-salary draft without receiving account")
+	}
+	if _, err := svc.Create(ctx, owner, PaymentInput{Category: "SALARY", Amount: "0", Purpose: "12月工资", Basis: "工资表"}); err == nil {
+		t.Fatal("accepted zero-amount salary draft")
+	}
+
+	// Salary draft allows omitted receiving account and unchecked OrdinaryNonRelated, and clears stale account fields.
+	row, err := svc.Create(ctx, owner, PaymentInput{
+		Category:           "SALARY",
+		Amount:             "258000.50",
+		Beneficiary:        "不应保留",
+		Bank:               "不应保留",
+		AccountNo:          "111122223333",
+		Purpose:            "2026年12月全员工资",
+		Basis:              "2026年12月工资明细表",
+		OrdinaryNonRelated: true,
+	})
+	if err != nil {
+		t.Fatalf("salary create failed: %v", err)
+	}
+	if row.Beneficiary != "" || row.Bank != "" || row.AccountNo != "" || row.OrdinaryNonRelated {
+		t.Fatalf("salary draft retained account or scope fields: %+v", row)
+	}
+	if err := db.Create(&model.SysAttachment{BizType: "PAYMENT", Kind: "VOUCHER", ResourceID: row.ID, UploaderID: owner, Visibility: "private", Size: 32, FileName: "payroll.xlsx", ObjectKey: "payroll-key", URL: "payroll-key"}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Transaction(func(tx *gorm.DB) error {
+		if err := ValidatePaymentSubmission(tx, "PAYMENT", row.ID, owner); err != nil {
+			return err
+		}
+		return tx.Model(&oa.PaymentRequest{}).Where("id=?", row.ID).Update("approval_status", oa.ApprovalStatusApproved).Error
+	}); err != nil {
+		t.Fatalf("salary submit failed: %v", err)
+	}
+	var snapshot oa.PaymentSubmission
+	if err := db.Where("request_id=?", row.ID).First(&snapshot).Error; err != nil || snapshot.Terms.CategoryLabel != "工资" || snapshot.Terms.Beneficiary != "" {
+		t.Fatalf("unexpected salary snapshot: %+v %v", snapshot, err)
+	}
+
+	// Salary return rejects ACCOUNT_CHANGE, allows BANK_RETRY.
+	if _, err := svc.Return(ctx, row.ID, cashier, PaymentReturn{Kind: paymentAccountChange, Date: "2026-12-18", Reason: "误选账户变更"}); err == nil {
+		t.Fatal("accepted ACCOUNT_CHANGE for salary payment")
+	}
+	if _, err := svc.Return(ctx, row.ID, cashier, PaymentReturn{Kind: paymentBankRetry, Date: "2026-12-18", Reason: "网银代发失败"}); err != nil {
+		t.Fatalf("salary BANK_RETRY failed: %v", err)
+	}
+
+	// Salary still enforces <= 5,000,000 limit on submission.
+	over, err := svc.Create(ctx, owner, PaymentInput{Category: "SALARY", Amount: "5000000.01", Purpose: "超大额工资", Basis: "工资表"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Create(&model.SysAttachment{BizType: "PAYMENT", Kind: "VOUCHER", ResourceID: over.ID, UploaderID: owner, Visibility: "private", Size: 16, FileName: "payroll2.xlsx", ObjectKey: "payroll-key-2", URL: "payroll-key-2"}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Transaction(func(tx *gorm.DB) error { return ValidatePaymentSubmission(tx, "PAYMENT", over.ID, owner) }); err == nil {
+		t.Fatal("accepted salary payment over 5,000,000 limit")
 	}
 }

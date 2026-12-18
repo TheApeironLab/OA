@@ -319,7 +319,7 @@ export default function MenuPage() {
               {type === 1 && (
                 <Col span={24}>
                   <ProForm.Item name="api_ids" label="关联 API">
-                    <Select mode="multiple" allowClear placeholder="选择关联的 API" options={apiOptions} />
+                    <Select mode="multiple" allowClear showSearch optionFilterProp="label" placeholder="选择关联的 API" options={apiOptions} />
                   </ProForm.Item>
                 </Col>
               )}

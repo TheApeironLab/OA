@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
+
+	"gorm.io/gorm/clause"
 
 	apprmodel "qzt-go-server/internal/model/approval"
 	hrm "qzt-go-server/internal/model/hrm"
@@ -229,8 +232,28 @@ func (s *ApprovalService) push(ctx context.Context, req *PushRequest, submitterI
 
 // ApproveRequest 审批通过请求。
 type ApproveRequest struct {
-	TaskID  uint   `json:"task_id" binding:"required"`
-	Comment string `json:"comment"`
+	TaskID      uint   `json:"task_id" binding:"required"`
+	Comment     string `json:"comment"`
+	PaymentDate string `json:"payment_date"`
+	VoucherNo   string `json:"voucher_no"`
+}
+
+func (s *ApprovalService) isExpenseCashierTask(ctx context.Context, task *apprmodel.ApprovalTask) (*apprmodel.ApprovalInstance, bool, error) {
+	if task.Type == apprmodel.TaskTypeSign {
+		return nil, false, nil
+	}
+	instance, err := s.instanceRepo.GetByID(ctx, task.InstanceID)
+	if err != nil {
+		return nil, false, err
+	}
+	if instance.Type != apprmodel.FormTypeExpense {
+		return instance, false, nil
+	}
+	node, err := s.nodeRepo.GetByID(ctx, task.NodeID)
+	if err != nil {
+		return instance, false, err
+	}
+	return instance, oasvc.IsExpenseCashierNode(node.Name), nil
 }
 
 // Approve 审批通过。
@@ -240,6 +263,26 @@ func (s *ApprovalService) Approve(ctx context.Context, req *ApproveRequest, user
 		if err != nil {
 			return err
 		}
+		instance, cashierPayout, err := s.isExpenseCashierTask(ctx, task)
+		if err != nil {
+			return err
+		}
+		comment := strings.TrimSpace(req.Comment)
+		if cashierPayout {
+			paymentReq := oasvc.ExpensePaymentRequest{
+				PaymentDate: strings.TrimSpace(req.PaymentDate),
+				VoucherNo:   strings.TrimSpace(req.VoucherNo),
+			}
+			if err := oasvc.RecordExpensePaymentFromApproval(ctx, instance.ResourceID, userID, paymentReq); err != nil {
+				return err
+			}
+			paymentNote := fmt.Sprintf("已付款（付款日期：%s，记账凭证：%s）", paymentReq.PaymentDate, paymentReq.VoucherNo)
+			if comment == "" {
+				comment = paymentNote
+			} else {
+				comment = comment + "；" + paymentNote
+			}
+		}
 		// 标记任务通过
 		task.Status = apprmodel.TaskStatusApproved
 		task.Action = apprmodel.ActionApprove
@@ -247,7 +290,7 @@ func (s *ApprovalService) Approve(ctx context.Context, req *ApproveRequest, user
 			return err
 		}
 		// 写审批记录
-		if err := s.saveRecord(ctx, task, apprmodel.ActionApprove, req.Comment); err != nil {
+		if err := s.saveRecord(ctx, task, apprmodel.ActionApprove, comment); err != nil {
 			return err
 		}
 		// 加签任务(SN)走链状态机,不参与节点流转(见 addsign.go)
@@ -924,7 +967,12 @@ func (s *ApprovalService) nextDesignNode(ctx context.Context, instance *apprmode
 func (s *ApprovalService) loadAndCheckTask(ctx context.Context, taskID, userID uint, expectedStatus string) (*apprmodel.ApprovalTask, error) {
 	// Serialize simultaneous decisions on the same instance before reading task state.
 	var lockID uint
-	if err := repository.DBFrom(ctx).Raw("SELECT i.id FROM approval_instance i JOIN approval_task t ON t.instance_id=i.id WHERE t.id=? FOR UPDATE", taskID).Scan(&lockID).Error; err != nil {
+	if err := repository.DBFrom(ctx).Table("approval_instance i").
+		Select("i.id").
+		Joins("JOIN approval_task t ON t.instance_id=i.id").
+		Where("t.id=?", taskID).
+		Clauses(clause.Locking{Strength: "UPDATE"}).
+		Scan(&lockID).Error; err != nil {
 		return nil, err
 	}
 	task, err := s.taskRepo.GetByID(ctx, taskID)

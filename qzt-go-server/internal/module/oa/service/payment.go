@@ -20,10 +20,15 @@ import (
 )
 
 const (
-	paymentOrdinary      = "ORDINARY"
-	paymentAccountChange = "ACCOUNT_CHANGE"
-	paymentBankRetry     = "BANK_RETRY"
+	paymentOrdinary       = "ORDINARY"
+	paymentAccountChange  = "ACCOUNT_CHANGE"
+	paymentBankRetry      = "BANK_RETRY"
+	paymentCategorySalary = "SALARY"
 )
+
+func isSalaryPayment(category string) bool {
+	return category == paymentCategorySalary
+}
 
 type PaymentInput = oa.PaymentTerms
 
@@ -83,7 +88,24 @@ func normalizePayment(input PaymentInput) (PaymentInput, error) {
 		return input, errors.New("金额无效")
 	}
 	input.Amount = amount.StringFixed(2)
+	if isSalaryPayment(input.Category) {
+		input.Beneficiary, input.Bank, input.AccountNo = "", "", ""
+		input.OrdinaryNonRelated = false
+	}
 	return input, nil
+}
+
+func validatePaymentTerms(terms PaymentInput) error {
+	if terms.Category == "" || terms.Purpose == "" || terms.Basis == "" || terms.Amount == "0.00" {
+		if isSalaryPayment(terms.Category) {
+			return errors.New("请补齐请款类别、金额、用途及付款依据")
+		}
+		return errors.New("请补齐请款类别、金额、用途、收款信息及付款依据")
+	}
+	if !isSalaryPayment(terms.Category) && (terms.Beneficiary == "" || terms.Bank == "" || terms.AccountNo == "") {
+		return errors.New("请补齐请款类别、金额、用途、收款信息及付款依据")
+	}
+	return nil
 }
 
 func newPayment(input PaymentInput, applicantID uint) *oa.PaymentRequest {
@@ -103,6 +125,9 @@ func (s *PaymentService) Create(ctx context.Context, userID uint, input PaymentI
 		return nil, err
 	}
 	if _, err := paymentCategoryLabel(repository.DBFrom(ctx), terms.Category); err != nil {
+		return nil, err
+	}
+	if err := validatePaymentTerms(terms); err != nil {
 		return nil, err
 	}
 	row := newPayment(terms, userID)
@@ -140,9 +165,15 @@ func (s *PaymentService) Update(ctx context.Context, id, userID uint, input Paym
 			if (input.Amount != "" && terms.Amount != original.Amount) || (input.Purpose != "" && terms.Purpose != original.Purpose) || (input.Basis != "" && terms.Basis != original.Basis) || (input.Category != "" && terms.Category != original.Category) {
 				return errors.New("账户变更只能修改收款单位、开户行和账号")
 			}
+			if terms.Beneficiary == "" || terms.Bank == "" || terms.AccountNo == "" {
+				return errors.New("请补齐收款单位、开户行和收款账号")
+			}
 			row.Beneficiary, row.Bank, row.AccountNo = terms.Beneficiary, terms.Bank, terms.AccountNo
 		default:
 			if _, err := paymentCategoryLabel(tx, terms.Category); err != nil {
+				return err
+			}
+			if err := validatePaymentTerms(terms); err != nil {
 				return err
 			}
 			row.PaymentTerms = terms
@@ -344,15 +375,19 @@ func ValidatePaymentSubmission(tx *gorm.DB, formType string, id, userID uint) er
 	if err != nil {
 		return err
 	}
-	if terms.Category == "" || terms.Purpose == "" || terms.Basis == "" || terms.Beneficiary == "" || terms.Bank == "" || terms.AccountNo == "" || terms.Amount == "0.00" {
-		return errors.New("请补齐请款类别、金额、用途、收款信息及付款依据")
+	if err := validatePaymentTerms(terms); err != nil {
+		return err
 	}
 	terms.CategoryLabel, err = paymentCategoryLabel(tx, terms.Category)
 	if err != nil {
 		return err
 	}
 	amount, _ := decimal.NewFromString(terms.Amount)
-	if !terms.OrdinaryNonRelated || amount.GreaterThan(paymentOrdinaryLimit) {
+	if isSalaryPayment(terms.Category) {
+		if amount.GreaterThan(paymentOrdinaryLimit) {
+			return errors.New("单笔工资请款金额不能超过 500 万元")
+		}
+	} else if !terms.OrdinaryNonRelated || amount.GreaterThan(paymentOrdinaryLimit) {
 		return errors.New("请款试点仅受理单笔不超过 500 万元的普通非关联采购或服务，其他事项请按现行制度办理")
 	}
 	var exception *oa.PaymentExceptionData
@@ -491,6 +526,9 @@ func (s *PaymentService) Return(ctx context.Context, id, userID uint, input Paym
 		}
 		if row.ApprovalStatus != oa.ApprovalStatusApproved {
 			return errors.New("仅已批准的单据可办理付款退回")
+		}
+		if isSalaryPayment(row.Category) && input.Kind == paymentAccountChange {
+			return errors.New("工资请款无单一收款账户，如需重办请选择网银退回重办")
 		}
 		if row.SettlementStatus == "RETURNED" {
 			var existing oa.PaymentRequest

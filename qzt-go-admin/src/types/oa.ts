@@ -6,6 +6,7 @@ export interface OaExpense {
   expense_no: string
   title: string
   applicant_id: number
+  applicant_name?: string
   dept_id: number | null
   /** 费用类型, 字典 EXPENSE_TYPE */
   expense_type: string
