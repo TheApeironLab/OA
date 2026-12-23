@@ -103,7 +103,7 @@ export const returnBackTask = (data: ReturnBackPayload) =>
 export const approveTask = (
   taskId: number,
   comment?: string,
-  payment?: { payment_date: string; voucher_no: string },
+  payment?: { payment_date: string; voucher_no?: string },
 ) => request.post('/approval/actions/approve', { task_id: taskId, comment, ...payment })
 
 export const rejectTask = (taskId: number, comment: string) =>

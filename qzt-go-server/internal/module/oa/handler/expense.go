@@ -194,7 +194,7 @@ func (h *ExpenseHandler) MarkPaid(c *gin.Context) {
 	}
 	var req service.ExpensePaymentRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		response.Fail(c, errcode.ErrParam, "付款日期和记账凭证编号必填")
+		response.Fail(c, errcode.ErrParam, "请填写有效的付款日期")
 		return
 	}
 	if err := h.svc.MarkPaid(c.Request.Context(), uint(id), middleware.GetUserID(c), req); err != nil {

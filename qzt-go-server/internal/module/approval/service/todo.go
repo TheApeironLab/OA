@@ -68,7 +68,7 @@ type enrichedTask struct {
 	apprmodel.ApprovalTask
 	// 当前审批节点名称
 	NodeName string `json:"node_name,omitempty"`
-	// 是否为报销出纳付款节点(通过时须填付款日期与记账凭证编号)
+	// 是否为报销出纳付款节点(通过时付款日期必填，记账凭证编号选填)
 	RequireExpensePayment bool `json:"require_expense_payment,omitempty"`
 	// 加签类型(BEFORE前加签/AFTER后加签,仅加签任务),展示"来自 X 的加签"
 	AddSignMode string `json:"add_sign_mode,omitempty"`

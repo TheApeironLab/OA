@@ -28,7 +28,7 @@ export default function ExpensePaymentModal({ expense, close, onPaid }: {
     return () => { isActive = false }
   }, [expense.id])
 
-  return <ModalForm<{ payment_date: string; voucher_no: string }>
+  return <ModalForm<{ payment_date: string; voucher_no?: string }>
     open title={'登记付款 · ' + expense.expense_no} width={440}
     submitter={{ submitButtonProps: { disabled: !detail } }}
     initialValues={{ payment_date: dayjs() }}
@@ -36,7 +36,7 @@ export default function ExpensePaymentModal({ expense, close, onPaid }: {
     onFinish={async (values) => {
       await markExpensePaid(expense.id, {
         payment_date: dayjs(values.payment_date).format('YYYY-MM-DD'),
-        voucher_no: values.voucher_no.trim(),
+        voucher_no: values.voucher_no?.trim(),
       })
       message.success('已登记付款')
       onPaid()
@@ -54,6 +54,6 @@ export default function ExpensePaymentModal({ expense, close, onPaid }: {
       <Descriptions.Item label="银行卡号"><AccountNumber account={detail.receiving_account} /></Descriptions.Item>
     </Descriptions>}
     <ProFormDatePicker name="payment_date" label="实际付款日期" rules={[{ required: true }]} />
-    <ProFormText name="voucher_no" label="记账凭证编号" rules={[{ required: true, whitespace: true }]} fieldProps={{ maxLength: 100 }} />
+    <ProFormText name="voucher_no" label="记账凭证编号（选填）" fieldProps={{ maxLength: 100 }} />
   </ModalForm>
 }

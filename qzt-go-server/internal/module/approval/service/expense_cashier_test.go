@@ -155,7 +155,7 @@ func TestExpenseCashierNodeApprovalRecordsPayment(t *testing.T) {
 		t.Fatalf("step 1 approve failed: %v", err)
 	}
 
-	// Step 2: 出纳打款 requires payment_date & voucher_no, and can see unmasked account during APPROVING.
+	// Step 2: 出纳打款 requires payment_date, and can see unmasked account during APPROVING.
 	todos, total, err = todoSvc.ListTodo(ctx, 1, 10, finance.ID)
 	if err != nil || total != 1 || todos[0].NodeName != "出纳打款" || !todos[0].RequireExpensePayment {
 		t.Fatalf("unexpected step 2 todo: %+v err=%v", todos, err)
@@ -165,7 +165,7 @@ func TestExpenseCashierNodeApprovalRecordsPayment(t *testing.T) {
 		t.Fatalf("cashier node should see unmasked account during APPROVING: %+v err=%v", snap, err)
 	}
 	if err := apprSvc.Approve(ctx, &ApproveRequest{TaskID: todos[0].ID}, finance.ID); err == nil {
-		t.Fatal("approved cashier payout node without payment_date and voucher_no")
+		t.Fatal("approved cashier payout node without payment_date")
 	}
 	if err := apprSvc.Approve(ctx, &ApproveRequest{
 		TaskID:      todos[0].ID,

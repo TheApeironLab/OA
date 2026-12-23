@@ -75,7 +75,7 @@ func registerOaExpenseTools(s *server.MCPServer) {
 		mcp.NewTool("oa_expense_mark_paid",
 			mcp.WithDescription("出纳登记已完成的报销打款"),
 			mcp.WithString("payment_date", mcp.Required(), mcp.Description("实际付款日期 YYYY-MM-DD")),
-			mcp.WithString("voucher_no", mcp.Required(), mcp.Description("记账凭证编号")),
+			mcp.WithString("voucher_no", mcp.Description("记账凭证编号")),
 			mcp.WithNumber("id", mcp.Required(), mcp.Description("报销单ID")),
 		),
 		handleOaExpenseMarkPaid,

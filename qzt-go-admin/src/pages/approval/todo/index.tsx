@@ -114,7 +114,7 @@ export default function ApprovalTodoPage() {
     const payment = current.require_expense_payment
       ? {
           payment_date: dayjs(values.payment_date).format('YYYY-MM-DD'),
-          voucher_no: (values.voucher_no || '').trim(),
+          voucher_no: values.voucher_no?.trim(),
         }
       : undefined
     await approveTask(current.id, values.comment || undefined, payment)
@@ -271,8 +271,7 @@ export default function ApprovalTodoPage() {
             />
             <ProFormText
               name="voucher_no"
-              label="记账凭证编号"
-              rules={[{ required: true, whitespace: true, message: '请填写记账凭证编号' }]}
+              label="记账凭证编号（选填）"
               fieldProps={{ maxLength: 100 }}
             />
           </>

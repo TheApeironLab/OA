@@ -219,7 +219,7 @@ func TestExpenseOwnershipSubmissionAndPayment(t *testing.T) {
 	if _, n, err := svc.List(identity(2), 1, 10, 0, "", "", "", "", -1); err != nil || n != 0 {
 		t.Fatalf("unexpected unrelated list %d %v", n, err)
 	}
-	payment := ExpensePaymentRequest{PaymentDate: time.Now().Format(time.DateOnly), VoucherNo: "P-01"}
+	payment := ExpensePaymentRequest{PaymentDate: time.Now().Format(time.DateOnly)}
 	if err := svc.MarkPaid(ctx, row.ID, 3, payment); err == nil {
 		t.Fatal("paid before approval")
 	}
@@ -250,7 +250,7 @@ func TestExpenseOwnershipSubmissionAndPayment(t *testing.T) {
 		t.Fatalf("cashier list %d %v", n, err)
 	}
 	detail, err := svc.GetByID(identity(1), row.ID)
-	if err != nil || detail.Payment == nil || detail.Expense.PaymentStatus != 1 || detail.Payment.VoucherNo != "P-01" || detail.Payment.CashierID != 3 {
+	if err != nil || detail.Payment == nil || detail.Expense.PaymentStatus != 1 || detail.Payment.VoucherNo != "" || detail.Payment.CashierID != 3 {
 		t.Fatalf("invalid payment %+v %v", detail, err)
 	}
 	payment.VoucherNo = "P-02"
