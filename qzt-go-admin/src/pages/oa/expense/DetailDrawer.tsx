@@ -104,7 +104,7 @@ export default function ExpenseDetailDrawer({ open, expenseId, onOpenChange }: D
           {detail.payment && <h3 style={sectionTitleStyle}>付款登记</h3>}
           {detail.payment && <Descriptions column={2} bordered size="small">
             <Descriptions.Item label="付款日期">{detail.payment.payment_date.slice(0, 10)}</Descriptions.Item>
-            <Descriptions.Item label="记账凭证">{detail.payment.voucher_no}</Descriptions.Item>
+            <Descriptions.Item label="记账凭证">{detail.payment.voucher_no || '-'}</Descriptions.Item>
             <Descriptions.Item label="登记出纳">{users.find((u) => u.id === detail.payment?.cashier_id)?.nickname || '#' + detail.payment.cashier_id}</Descriptions.Item>
             <Descriptions.Item label="登记时间">{detail.payment.recorded_at}</Descriptions.Item>
           </Descriptions>}

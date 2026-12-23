@@ -78,7 +78,7 @@ export const updateExpense = (
 export const deleteExpense = (id: number) => request.delete(`/oa/expenses/${id}`)
 
 /** 标记已打款 */
-export const markExpensePaid = (id: number, payment: { payment_date: string; voucher_no: string }) =>
+export const markExpensePaid = (id: number, payment: { payment_date: string; voucher_no?: string }) =>
   request.post(`/oa/expenses/${id}/mark-paid`, payment)
 
 /** 提交审批(封装审批引擎 push) */

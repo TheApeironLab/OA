@@ -276,7 +276,11 @@ func (s *ApprovalService) Approve(ctx context.Context, req *ApproveRequest, user
 			if err := oasvc.RecordExpensePaymentFromApproval(ctx, instance.ResourceID, userID, paymentReq); err != nil {
 				return err
 			}
-			paymentNote := fmt.Sprintf("已付款（付款日期：%s，记账凭证：%s）", paymentReq.PaymentDate, paymentReq.VoucherNo)
+			paymentNote := "已付款（付款日期：" + paymentReq.PaymentDate
+			if paymentReq.VoucherNo != "" {
+				paymentNote += "，记账凭证：" + paymentReq.VoucherNo
+			}
+			paymentNote += "）"
 			if comment == "" {
 				comment = paymentNote
 			} else {

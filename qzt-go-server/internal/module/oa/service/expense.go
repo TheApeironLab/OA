@@ -409,7 +409,7 @@ func (s *ExpenseService) Delete(ctx context.Context, id uint) error {
 
 type ExpensePaymentRequest struct {
 	PaymentDate string `json:"payment_date" binding:"required"`
-	VoucherNo   string `json:"voucher_no" binding:"required"`
+	VoucherNo   string `json:"voucher_no"`
 }
 
 // IsExpenseCashierNode reports whether an approval node represents the cashier payout step.
@@ -420,8 +420,11 @@ func IsExpenseCashierNode(nodeName string) bool {
 func validateExpensePaymentInput(req ExpensePaymentRequest) (xtime.DateTime, string, error) {
 	date, err := parseExpenseDate(req.PaymentDate)
 	voucher := strings.TrimSpace(req.VoucherNo)
-	if err != nil || date.IsZero() || voucher == "" || utf8.RuneCountInString(voucher) > 100 {
-		return xtime.DateTime{}, "", errors.New("请填写付款日期和有效的记账凭证编号（最多100字）")
+	if err != nil || date.IsZero() {
+		return xtime.DateTime{}, "", errors.New("请填写有效的付款日期")
+	}
+	if utf8.RuneCountInString(voucher) > 100 {
+		return xtime.DateTime{}, "", errors.New("记账凭证编号不能超过100字")
 	}
 	return date, voucher, nil
 }

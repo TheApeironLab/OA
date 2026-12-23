@@ -38,7 +38,6 @@ export default function ApprovalDonePage() {
         )
       },
     },
-    { title: '轮次', dataIndex: 'node_round', width: 70, search: false },
     {
       title: '我的操作',
       dataIndex: 'action',
