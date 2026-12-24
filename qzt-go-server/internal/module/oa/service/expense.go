@@ -533,8 +533,8 @@ func ValidateExpenseSubmission(ctx context.Context, id, actor uint) error {
 func validateExpenseSubmission(row oamodel.OaExpense, items []oamodel.OaExpenseItem, evidence map[string]bool) error {
 	switch row.ExpenseType {
 	case oamodel.ExpenseTypeOffice:
-		if !evidence["PURCHASE_APPROVAL"] || !evidence["SALES_LIST"] || !evidence["INVOICE"] {
-			return errors.New("办公用品须附采购申请、发票及货物销售清单")
+		if !evidence["INVOICE"] {
+			return errors.New("办公用品须附发票")
 		}
 	case oamodel.ExpenseTypeCommunication:
 		if !evidence["INVOICE"] {

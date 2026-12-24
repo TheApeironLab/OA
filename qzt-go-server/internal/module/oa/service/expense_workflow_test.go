@@ -21,16 +21,22 @@ import (
 func TestExpenseSubmissionMaterials(t *testing.T) {
 	office := oa.OaExpense{ExpenseType: oa.ExpenseTypeOffice, Amount: decimal.RequireFromString("24.30")}
 	items := []oa.OaExpenseItem{{ItemType: "文具", InvoiceNo: "INV-01", Amount: office.Amount}}
-	kinds := map[string]bool{"INVOICE": true, "SALES_LIST": true, "PURCHASE_APPROVAL": true}
+	kinds := map[string]bool{"INVOICE": true}
 	if err := validateExpenseSubmission(office, items, kinds); err != nil {
 		t.Fatal(err)
 	}
-	for kind := range kinds {
-		kinds[kind] = false
-		if validateExpenseSubmission(office, items, kinds) == nil {
-			t.Fatalf("accepted missing %s", kind)
+	for _, missing := range []map[string]bool{
+		{},
+		{"PURCHASE_APPROVAL": true, "SALES_LIST": true},
+		{"VOUCHER": true},
+	} {
+		if validateExpenseSubmission(office, items, missing) == nil {
+			t.Fatalf("accepted office expense without invoice: %v", missing)
 		}
-		kinds[kind] = true
+	}
+	items[0].InvoiceNo = " "
+	if validateExpenseSubmission(office, items, kinds) == nil {
+		t.Fatal("accepted office expense without invoice number")
 	}
 	items[0].InvoiceNo = ""
 	for _, code := range []string{oa.ExpenseTypeTravel, "HOSPITALITY", "OTHER", "MEAL", "TRAINING", "COURIER", "PARKING_TOLL", "CUSTOM"} {
