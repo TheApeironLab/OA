@@ -51,13 +51,14 @@ def run(h):
     }, h.admin)
     assert_denied(lambda: h.api("/oa/seals", {"name": "越权", "type": "OFFICIAL"}, owner))
     assert any(s["id"] == seal["id"] for s in h.call("oa_seal_list", {}, h.applicant_key))
-    fields = {"scope": "GENERAL_NON_CONTRACT", "title": "项目说明用印", "reason": "本地验收",
+    fields = {"title": "项目说明用印", "reason": "本地验收",
               "copies": 2, "seal_date": "2026-12-07", "seal_id": seal["id"]}
-    h.call("oa_seal_save", {**fields, "scope": "CONTRACT"}, h.applicant_key, expect_error=True)
+    h.call("oa_seal_save", {**fields, "scope": "UNKNOWN"}, h.applicant_key, expect_error=True)
 
     # Round one starts via the web API, uploads by multipart and submits via MCP.
     # Round two starts via MCP and submits by the web API.
-    for web_draft in (True, False):
+    for web_draft, scope in ((True, "GENERAL_NON_CONTRACT"), (False, "CONTRACT")):
+        fields["scope"] = scope
         draft = h.api("/oa/seal-applications", fields, owner) if web_draft else h.call(
             "oa_seal_save", fields, h.applicant_key)
         resource_id = draft["id"]
@@ -110,6 +111,7 @@ def run(h):
             h.approve(instance["id"], person, key)
         approved = h.api(path, token=owner)
         assert approved["approval_status"] == "APPROVED"
+        assert approved["workflow"]["scope"] == scope
         assert not approved["workflow"]["completed_at"]
         queue = h.api("/oa/seal-applications?pending_keeper=true&page=1&page_size=100", token=keeper)
         assert any(a["id"] == resource_id for a in queue["list"])

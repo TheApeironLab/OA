@@ -14,6 +14,14 @@ import (
 )
 
 func TestSealReviewAndFulfillment(t *testing.T) {
+	for _, scope := range []string{oamodel.GeneralSealScope, oamodel.ContractSealScope} {
+		t.Run(scope, func(t *testing.T) {
+			testSealReviewAndFulfillment(t, scope)
+		})
+	}
+}
+
+func testSealReviewAndFulfillment(t *testing.T, scope string) {
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 	if err != nil {
 		t.Fatal(err)
@@ -57,7 +65,14 @@ func TestSealReviewAndFulfillment(t *testing.T) {
 	must(db.Create(&a).Error)
 	ctx := context.Background()
 	svc := NewSealApplicationService()
+	denied(validateSealApplication(ctx, "UNKNOWN", seal.ID))
+	contractSeal := oamodel.OaSeal{Name: "合同章", Type: "CONTRACT", Status: 1, KeeperID: &keeper}
+	must(db.Create(&contractSeal).Error)
+	denied(validateSealApplication(ctx, scope, contractSeal.ID))
 	id := a.ID
+	must(svc.Update(ctx, id, &UpdateSealApplicationRequest{
+		Scope: scope, Title: a.Title, SealID: seal.ID, Copies: a.Copies, Reason: a.Reason,
+	}, owner))
 	denied(ValidateSealSubmission(ctx, id, owner)) // draft requires actual bytes
 	_, err = svc.UploadDocument(ctx, id, 99, "a.txt", []byte("v1"))
 	denied(err)
@@ -124,7 +139,7 @@ func TestSealReviewAndFulfillment(t *testing.T) {
 	must(svc.Complete(ctx, id, keeper, req))
 	w, err := svc.GetByID(ctx, id, keeper)
 	must(err)
-	if w.Workflow.CompletedAt == nil || w.Workflow.CompletedBy != keeper || w.Workflow.ActualCopies != 2 {
+	if w.Workflow.Scope != scope || w.Workflow.CompletedAt == nil || w.Workflow.CompletedBy != keeper || w.Workflow.ActualCopies != 2 {
 		t.Fatal("missing completion audit")
 	}
 	must(svc.Complete(ctx, id, keeper, req))

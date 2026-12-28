@@ -65,7 +65,10 @@ export default function SealApplicationEditModal({ open, editingId, onOpenChange
         return true
       }}>
       <ProFormText name="title" label="申请标题" rules={[{ required: true }]} colProps={{ span: 24 }} />
-      <ProFormSelect name="scope" label="文件类别" rules={[{ required: true }]} options={[{ value: 'GENERAL_NON_CONTRACT', label: '普通非合同文件' }]} colProps={{ span: 12 }} />
+      <ProFormSelect name="scope" label="文件类别" rules={[{ required: true }]} colProps={{ span: 12 }} options={[
+        { value: 'GENERAL_NON_CONTRACT', label: '普通非合同文件' },
+        { value: 'CONTRACT', label: '合同文件' },
+      ]} />
       <ProFormSelect name="seal_id" label="公章" rules={[{ required: true }]} options={seals} fieldProps={{ showSearch: true, optionFilterProp: 'label' }} colProps={{ span: 12 }} />
       <ProFormText name="document_name" label="文件名称" colProps={{ span: 24 }} />
       <Form.Item label="待用印定稿" extra={currentFile ? `当前定稿：${currentFile}。重新上传会保留旧版本。` : '审批前请上传定稿，单个文件最多 8 MiB。'}>

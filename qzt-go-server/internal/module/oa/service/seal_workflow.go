@@ -19,9 +19,13 @@ import (
 
 const MaxSealDocumentBytes = 8 << 20
 
-func validateGeneralSeal(ctx context.Context, scope string, sealID uint) error {
-	if scope != oamodel.GeneralSealScope {
-		return errors.New("当前仅受理普通非合同文件的公章申请")
+func isValidSealScope(scope string) bool {
+	return scope == oamodel.GeneralSealScope || scope == oamodel.ContractSealScope
+}
+
+func validateSealApplication(ctx context.Context, scope string, sealID uint) error {
+	if !isValidSealScope(scope) {
+		return errors.New("请选择普通非合同文件或合同文件")
 	}
 	var seal oamodel.OaSeal
 	if err := repository.DBFrom(ctx).First(&seal, sealID).Error; err != nil {
@@ -53,8 +57,8 @@ func ValidateSealSubmission(ctx context.Context, id, userID uint) error {
 	if err != nil {
 		return err
 	}
-	if a.Workflow == nil || a.Workflow.Scope != oamodel.GeneralSealScope {
-		return errors.New("请先编辑申请并确认用途为普通非合同公章")
+	if a.Workflow == nil || !isValidSealScope(a.Workflow.Scope) {
+		return errors.New("请先编辑申请并选择文件类别")
 	}
 	if a.Workflow.Version == 0 || a.Workflow.SHA256 == "" {
 		return errors.New("请先上传待用印的定稿文件")
@@ -110,8 +114,8 @@ func (s *SealApplicationService) UploadDocument(ctx context.Context, id, userID 
 			return err
 		}
 		w := a.Workflow
-		if w == nil || w.Scope != oamodel.GeneralSealScope {
-			return errors.New("请先确认非合同公章的用印范围")
+		if w == nil || !isValidSealScope(w.Scope) {
+			return errors.New("请先编辑申请并选择文件类别")
 		}
 		hash := fmt.Sprintf("%x", sha256.Sum256(content))
 		db := repository.DBFrom(ctx)
@@ -170,8 +174,8 @@ func (s *SealApplicationService) Complete(ctx context.Context, id, userID uint, 
 			return err
 		}
 		w := a.Workflow
-		if a.ApprovalStatus != oamodel.ApprovalStatusApproved || w == nil || w.Scope != oamodel.GeneralSealScope || w.Version == 0 {
-			return errors.New("仅可办理已批准且有关联定稿的非合同公章申请")
+		if a.ApprovalStatus != oamodel.ApprovalStatusApproved || w == nil || !isValidSealScope(w.Scope) || w.Version == 0 {
+			return errors.New("仅可办理已批准且有关联定稿的公章申请")
 		}
 		if req.Version != w.Version || req.SHA256 != w.SHA256 || req.ActualCopies < 1 || req.ActualCopies > a.Copies {
 			return errors.New("请核对定稿版本与实际用印份数，份数不得超过已批准数量")
