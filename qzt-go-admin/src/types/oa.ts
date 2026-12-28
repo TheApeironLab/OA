@@ -486,7 +486,7 @@ export const VEHICLE_APPLICATION_STATUS_MAP: Record<number, { text: string; colo
 export interface OaSeal {
   id: number
   name: string
-  /** OFFICIAL公章/CONTRACT合同章/FINANCE财务章/LEGAL法人章/OTHER其他 */
+  /** OFFICIAL公章/CONTRACT合同章/FINANCE财务章/LEGAL法人章/INVOICE发票专用章/OTHER其他 */
   type: string
   /** 保管人ID(sys_user),可空 */
   keeper_id: number | null
@@ -503,6 +503,7 @@ export const SEAL_TYPE_OPTIONS = [
   { label: '合同章', value: 'CONTRACT' },
   { label: '财务章', value: 'FINANCE' },
   { label: '法人章', value: 'LEGAL' },
+  { label: '发票专用章', value: 'INVOICE' },
   { label: '其他', value: 'OTHER' },
 ]
 
@@ -511,6 +512,7 @@ export const SEAL_TYPE_MAP: Record<string, { text: string; color: string }> = {
   CONTRACT: { text: '合同章', color: 'orange' },
   FINANCE: { text: '财务章', color: 'blue' },
   LEGAL: { text: '法人章', color: 'purple' },
+  INVOICE: { text: '发票专用章', color: 'cyan' },
   OTHER: { text: '其他', color: 'default' },
 }
 
