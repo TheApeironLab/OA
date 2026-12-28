@@ -14,6 +14,7 @@ import { genNumber, type ApprovalNodeData } from './graphShared'
 /** 可点击的连线:中点 + 按钮下拉插入审批/条件节点 */
 function ClickableEdge({
   id,
+  data,
   sourceX,
   sourceY,
   targetX,
@@ -114,7 +115,7 @@ function ClickableEdge({
           menu={{
             items: [
               { key: 'APPROVER', label: '审批节点', icon: <PlusOutlined /> },
-              { key: 'CONDITION', label: '条件节点', icon: <PlusOutlined /> },
+              data?.isSeal ? null : { key: 'CONDITION', label: '条件节点', icon: <PlusOutlined /> },
             ],
             onClick: ({ key }) => insertNode(key as 'APPROVER' | 'CONDITION'),
           }}

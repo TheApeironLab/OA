@@ -128,7 +128,8 @@ export default function NodeConfigPanel({ node, formType, formKey, onChange }: N
   const isApprover = data.nodeType === 'APPROVER'
   const isCondition = data.nodeType === 'CONDITION'
   const isLeave = formType === 'LEAVE'
-  const isManual = formType === 'EXPENSE' || formType === 'PAYMENT' || isLeave
+  const isSeal = formType === 'SEAL'
+  const isManual = formType === 'EXPENSE' || formType === 'PAYMENT' || isLeave || isSeal
   const isStart = data.nodeType === 'START'
 
   // 条件字段元数据(仅 CONDITION 节点加载)
@@ -250,13 +251,13 @@ export default function NodeConfigPanel({ node, formType, formKey, onChange }: N
             <>
               <Form.Item label="审批人类型" name="approver_type">
                 <Select
-                  options={isLeave
+                  options={isLeave || isSeal
                     ? APPROVER_TYPE_OPTIONS.filter(item => ['MEMBER', 'SUPERIOR', 'DEPT_HEAD'].includes(item.value))
                     : APPROVER_TYPE_OPTIONS}
                   onChange={(v) => onApproverFieldChange('approver_type', v)}
                 />
               </Form.Item>
-              <Form.Item label="多审批人模式" name="multi_approver_mode">
+              <Form.Item label="多审批人模式" name="multi_approver_mode" hidden={isSeal}>
                 <Select
                   options={MULTI_MODE_OPTIONS}
                   onChange={(v) => onApproverFieldChange('multi_approver_mode', v)}
@@ -266,10 +267,11 @@ export default function NodeConfigPanel({ node, formType, formKey, onChange }: N
                 <Form.Item
                   label="审批人"
                   name="approver_list"
-                  tooltip="类型为指定成员时,选择一个或多个审批人"
+                  tooltip={isSeal ? '请选择一位审批人' : '类型为指定成员时,选择一个或多个审批人'}
                 >
                   <UserSelect
                     mode="multiple"
+                    maxCount={isSeal ? 1 : undefined}
                     placeholder="选择审批人"
                     onChange={(ids: number[]) =>
                       onApproverFieldChange('approver_list', JSON.stringify(ids ?? []))
@@ -311,7 +313,7 @@ export default function NodeConfigPanel({ node, formType, formKey, onChange }: N
                   />
                 </Form.Item>
               )}
-              {!isLeave && (
+              {!isLeave && !isSeal && (
                 <Form.Item label="提交人本人" name="same_submitter_action">
                   <Select
                     options={SAME_SUBMITTER_OPTIONS}

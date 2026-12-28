@@ -37,6 +37,7 @@ function DesignerInner({ flowId, onClose }: DesignerProps) {
   const [saving, setSaving] = useState(false)
   const [isFirstOnly, setIsFirstOnly] = useState(false)
   const [detail, setDetail] = useState<ApprovalFlowDetail | null>(null)
+  const isSeal = detail?.form_type === 'SEAL'
   const { getNodes, getEdges } = useReactFlow()
 
   // 加载流程设计
@@ -202,7 +203,7 @@ function DesignerInner({ flowId, onClose }: DesignerProps) {
         }
       })
 
-      const isManual = detail?.form_type === 'EXPENSE' || detail?.form_type === 'PAYMENT' || detail?.form_type === 'LEAVE'
+      const isManual = isSeal || detail?.form_type === 'EXPENSE' || detail?.form_type === 'PAYMENT' || detail?.form_type === 'LEAVE'
       const reqApprovers = allNodes
         .filter((n) => (n.data as ApprovalNodeData).nodeType === 'APPROVER')
         .map((n) => {
@@ -281,10 +282,10 @@ function DesignerInner({ flowId, onClose }: DesignerProps) {
         <Space>
           <strong>{detail?.name || '流程设计'}</strong>
           <span style={{ color: 'var(--ant-color-text-tertiary)', fontSize: 12 }}>
-            点击连线上的 + 插入节点;点击节点编辑属性;选中条件节点可 + 追加平行分支
+            {isSeal ? '点击连线上的 + 添加审批节点，选中节点后按 Delete 删除。每级需指定一位审批人。' : '点击连线上的 + 插入节点;点击节点编辑属性;选中条件节点可 + 追加平行分支'}
           </span>
           <span style={{ color: 'var(--ant-color-text-tertiary)', fontSize: 12 }}>
-            条件分支按从左到右顺序匹配,首个满足即走;都不满足走兜底分支(未连条件的分支)
+            {isSeal ? '审批通过后由公章保管人登记用印。' : '条件分支按从左到右顺序匹配,首个满足即走;都不满足走兜底分支(未连条件的分支)'}
           </span>
         </Space>
         <Space>
@@ -318,7 +319,7 @@ function DesignerInner({ flowId, onClose }: DesignerProps) {
               onNodeClick={(_, n) => setSelectedId(n.id)}
               nodeTypes={nodeTypes}
               edgeTypes={edgeTypes}
-              defaultEdgeOptions={{ type: 'clickable' }}
+              defaultEdgeOptions={{ type: 'clickable', data: { isSeal } }}
               fitView
               deleteKeyCode={['Backspace', 'Delete']}
               style={{ background: '#fafafa' }}

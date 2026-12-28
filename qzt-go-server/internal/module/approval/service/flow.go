@@ -241,8 +241,8 @@ func (s *FlowService) SaveDesign(ctx context.Context, flowID uint, req *SaveDesi
 			}
 		}
 	}
-	if flow.FormType == apprmodel.FormTypeExpense {
-		if err := orderExpenseNodes(req); err != nil {
+	if label, isCustomSerial := customSerialForms[flow.FormType]; isCustomSerial {
+		if err := orderSerialNodes(req, label); err != nil {
 			return err
 		}
 	}

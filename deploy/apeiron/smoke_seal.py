@@ -41,7 +41,7 @@ def transfer(h, path, token, content=None):
 def run(h):
     parsed = urllib.parse.urlsplit(h.origin)
     assert parsed.hostname in {"127.0.0.1", "localhost", "::1"}, "requires disposable loopback installation"
-    h.configure("SEAL", [h.reviewer["user_id"]] * 3)
+    h.configure("SEAL", [h.reviewer["user_id"], h.manager["user_id"]])
     owner = h.applicant["access_token"]
     reviewer = h.reviewer["access_token"]
     keeper = h.cashier["access_token"]
@@ -105,9 +105,9 @@ def run(h):
 
         completion = {"actual_copies": 2, "version": doc["version"], "sha256": doc["sha256"]}
         assert_denied(lambda: h.api(path + "/complete", completion, keeper))
-        for _ in range(3):
+        for person, key in ((h.reviewer, h.reviewer_key), (h.manager, h.manager_key)):
             assert h.api(path, token=owner)["approval_status"] == "APPROVING", "required seal review was skipped"
-            h.approve(instance["id"], h.reviewer, h.reviewer_key)
+            h.approve(instance["id"], person, key)
         approved = h.api(path, token=owner)
         assert approved["approval_status"] == "APPROVED"
         assert not approved["workflow"]["completed_at"]
