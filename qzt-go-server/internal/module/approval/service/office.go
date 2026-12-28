@@ -16,7 +16,13 @@ var officeStages = map[string][]string{
 	m.FormTypeExpense:      {"部门负责人", "财务复核", "财务负责人", "总经理"},
 	m.FormTypePayment:      {"财务复核", "总经理"},
 	m.FormTypePaymentRetry: {"财务总监"},
-	m.FormTypeSeal:         {"部门负责人", "分管领导", "总经理"},
+	m.FormTypeSeal:         {"部门负责人", "总经理"},
+}
+
+// 这些流程只在初始化时使用模板，保存和提审时按实际连线校验。
+var customSerialForms = map[string]string{
+	m.FormTypeExpense: "报销",
+	m.FormTypeSeal:    "用印",
 }
 
 func isOfficeWorkflow(t string) bool { return len(officeStages[t]) > 0 }
@@ -87,15 +93,15 @@ func (s *ApprovalService) officePath(ctx context.Context, t string, vid, user ui
 		}
 	}
 	count := len(stages)
-	if t == m.FormTypeExpense {
-		// 报销模板只用于初始化。除起点和终点，其余节点必须全部在串行路径上。
+	label, isCustomSerial := customSerialForms[t]
+	if isCustomSerial {
 		nodes, err := s.nodeRepo.ListByVersion(ctx, vid)
 		if err != nil {
 			return nil, err
 		}
 		count = len(nodes) - 2
 		if count < 1 {
-			return nil, errors.New("报销至少需要一个审批节点")
+			return nil, fmt.Errorf("%s至少需要一个审批节点", label)
 		}
 	}
 	for i := 0; i < count; i++ {
@@ -103,9 +109,9 @@ func (s *ApprovalService) officePath(ctx context.Context, t string, vid, user ui
 		if err != nil {
 			return nil, err
 		}
-		if t == m.FormTypeExpense {
+		if isCustomSerial {
 			if n.NodeType != m.NodeTypeApprover {
-				return nil, errors.New("请将全部报销审批节点串联在开始和结束之间")
+				return nil, fmt.Errorf("请将全部%s审批节点串联在开始和结束之间", label)
 			}
 		} else if n.NodeType != m.NodeTypeApprover || n.Name != stages[i] {
 			return nil, fmt.Errorf("请按首期模板配置「%s」审批节点", stages[i])

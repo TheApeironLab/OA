@@ -205,7 +205,7 @@ func TestValidateDesignGraph_StructureRules(t *testing.T) {
 	}
 }
 
-func TestOrderExpenseNodes(t *testing.T) {
+func TestOrderSerialNodes(t *testing.T) {
 	// 设计器将新插入的中间节点追加在数组末尾。
 	req := mkReq([]NodeDesign{
 		{Number: "s", NodeType: nodeTypeStart},
@@ -219,7 +219,7 @@ func TestOrderExpenseNodes(t *testing.T) {
 		{FromNodeNumber: "a", ToNodeNumber: "b"},
 		{FromNodeNumber: "b", ToNodeNumber: "c"},
 	})
-	if err := orderExpenseNodes(req); err != nil {
+	if err := orderSerialNodes(req, "报销"); err != nil {
 		t.Fatal(err)
 	}
 	for i, want := range []int{1, 2, 4, 5, 3} {
@@ -229,12 +229,12 @@ func TestOrderExpenseNodes(t *testing.T) {
 	}
 	for _, target := range []string{"a", "e", ""} {
 		req.Links[2].ToNodeNumber = target
-		if err := orderExpenseNodes(req); err == nil {
+		if err := orderSerialNodes(req, "报销"); err == nil {
 			t.Fatalf("不应允许 a 连到 %q", target)
 		}
 	}
 	empty := mkReq([]NodeDesign{req.Nodes[0], req.Nodes[3]}, nil, []LinkDesign{{FromNodeNumber: "s", ToNodeNumber: "e"}})
-	if err := orderExpenseNodes(empty); err == nil {
+	if err := orderSerialNodes(empty, "报销"); err == nil {
 		t.Fatal("不应允许没有审批人的报销路径")
 	}
 }
