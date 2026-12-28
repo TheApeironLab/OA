@@ -2,7 +2,10 @@ package oa
 
 import "time"
 
-const GeneralSealScope = "GENERAL_NON_CONTRACT"
+const (
+	GeneralSealScope  = "GENERAL_NON_CONTRACT"
+	ContractSealScope = "CONTRACT"
+)
 
 type SealWorkflow struct {
 	ApplicationID uint       `json:"application_id" gorm:"primaryKey;autoIncrement:false"`

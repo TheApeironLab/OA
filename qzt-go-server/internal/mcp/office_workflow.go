@@ -114,7 +114,7 @@ func registerOfficeWorkflow(s *server.MCPServer) {
 		rows, _, err := svc.NewSealService().List(ctx, p, z, "", "OFFICIAL", "1")
 		return officeResultOf(rows, err)
 	})
-	s.AddTool(mcp.NewTool("oa_seal_save", mcp.WithDescription("为普通非合同公章用印建单，或传 id 完整更新本人草稿。"), mcp.WithNumber("id"), mcp.WithString("scope", mcp.Required(), mcp.Enum(oa.GeneralSealScope)), mcp.WithNumber("seal_id", mcp.Required()), mcp.WithString("title", mcp.Required()), mcp.WithString("reason", mcp.Required()), mcp.WithString("seal_date", mcp.Required(), mcp.Description("YYYY-MM-DD")), mcp.WithNumber("copies", mcp.Required())), func(ctx context.Context, r officeCall) (officeResult, error) {
+	s.AddTool(mcp.NewTool("oa_seal_save", mcp.WithDescription("为普通非合同文件或合同文件申请使用公章，或传 id 完整更新本人草稿。"), mcp.WithNumber("id"), mcp.WithString("scope", mcp.Required(), mcp.Enum(oa.GeneralSealScope, oa.ContractSealScope)), mcp.WithNumber("seal_id", mcp.Required()), mcp.WithString("title", mcp.Required()), mcp.WithString("reason", mcp.Required()), mcp.WithString("seal_date", mcp.Required(), mcp.Description("YYYY-MM-DD")), mcp.WithNumber("copies", mcp.Required())), func(ctx context.Context, r officeCall) (officeResult, error) {
 		sid, err := officeID(r, "seal_id")
 		if err != nil {
 			return resultError(err.Error())

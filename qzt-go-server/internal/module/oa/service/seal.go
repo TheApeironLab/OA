@@ -160,7 +160,7 @@ func (s *SealApplicationService) Create(ctx context.Context, req *CreateSealAppl
 	if userID == 0 || (req.ApplicantID != 0 && req.ApplicantID != userID) {
 		return nil, errors.New("仅可为本人建单")
 	}
-	if err := validateGeneralSeal(ctx, req.Scope, req.SealID); err != nil {
+	if err := validateSealApplication(ctx, req.Scope, req.SealID); err != nil {
 		return nil, err
 	}
 	if req.Copies == 0 {
@@ -239,7 +239,7 @@ func (s *SealApplicationService) Update(ctx context.Context, id uint, req *Updat
 		if err != nil {
 			return err
 		}
-		if err := validateGeneralSeal(ctx, req.Scope, req.SealID); err != nil {
+		if err := validateSealApplication(ctx, req.Scope, req.SealID); err != nil {
 			return err
 		}
 		if req.Copies < 1 || strings.TrimSpace(req.Title) == "" || strings.TrimSpace(req.Reason) == "" {
@@ -260,6 +260,10 @@ func (s *SealApplicationService) Update(ctx context.Context, id uint, req *Updat
 		}
 		if app.Workflow == nil {
 			if err := repository.DBFrom(ctx).Create(&oamodel.SealWorkflow{ApplicationID: id, Scope: req.Scope}).Error; err != nil {
+				return err
+			}
+		} else if app.Workflow.Scope != req.Scope {
+			if err := repository.DBFrom(ctx).Model(app.Workflow).Update("scope", req.Scope).Error; err != nil {
 				return err
 			}
 		}
