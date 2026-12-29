@@ -151,6 +151,9 @@ func TestExpenseCashierNodeApprovalRecordsPayment(t *testing.T) {
 	if err != nil || total != 1 || todos[0].NodeName != "财务复核" || todos[0].RequireExpensePayment {
 		t.Fatalf("unexpected step 1 todo: %+v err=%v", todos, err)
 	}
+	if todos[0].Instance == nil || todos[0].Instance.SubmitterName != applicant.Nickname {
+		t.Fatal("pending task missing applicant nickname")
+	}
 	if err := apprSvc.Approve(ctx, &ApproveRequest{TaskID: todos[0].ID, Comment: "核对无误"}, finance.ID); err != nil {
 		t.Fatalf("step 1 approve failed: %v", err)
 	}
@@ -196,5 +199,17 @@ func TestExpenseCashierNodeApprovalRecordsPayment(t *testing.T) {
 	}
 	if records[1].Comment != "网银已转；已付款（付款日期：2026-12-18，记账凭证：PZ-202612-001）" {
 		t.Fatalf("unexpected cashier record comment: %q", records[1].Comment)
+	}
+	if err := db.Model(&applicant).Updates(map[string]any{"nickname": "", "status": 0}).Error; err != nil {
+		t.Fatal(err)
+	}
+	processed, _, err := todoSvc.ListProcessed(ctx, 1, 10, finance.ID)
+	if err != nil || len(processed) != 2 {
+		t.Fatalf("unexpected processed tasks: %v, %v", len(processed), err)
+	}
+	for _, task := range processed {
+		if task.Instance == nil || task.Instance.SubmitterName != applicant.Username {
+			t.Fatal("processed task missing disabled applicant's username")
+		}
 	}
 }

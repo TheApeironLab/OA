@@ -1,4 +1,4 @@
-import { AccountNumber } from '../../../components/ReceivingAccount'
+import { copyAmount, copyText, receivingAccountFields } from '../detailFields'
 import FilePreview from '../../../components/FilePreview'
 import { useEffect, useState } from 'react'
 import { Alert, Descriptions, List, Space, Spin, Table, Typography } from 'antd'
@@ -32,17 +32,12 @@ export default function ExpenseApprovalSnapshot({ resourceId, instanceId }: { re
   const { expense, items, evidence } = snapshot
   return <Space direction="vertical" style={{ width: '100%' }}>
     <Descriptions title="本次送审的报销单" column={2} bordered size="small">
-      <Descriptions.Item label="报销单号">{expense.expense_no}</Descriptions.Item>
-      <Descriptions.Item label="报销金额">¥{Number(expense.amount).toFixed(2)}</Descriptions.Item>
+      <Descriptions.Item label="报销单号">{copyText(expense.expense_no)}</Descriptions.Item>
+      <Descriptions.Item label="报销金额">{copyAmount(expense.amount)}</Descriptions.Item>
       <Descriptions.Item label="标题">{expense.title}</Descriptions.Item>
       <Descriptions.Item label="费用日期">{expense.occur_date?.slice(0, 10)}</Descriptions.Item>
       {expense.description && <Descriptions.Item label="说明" span={2}>{expense.description}</Descriptions.Item>}
-      {snapshot.receiving_account && <Descriptions.Item label="收款人姓名">{snapshot.receiving_account.account_name || '-'}</Descriptions.Item>}
-      {snapshot.receiving_account && <Descriptions.Item label="所属银行">{snapshot.receiving_account.bank_name || '-'}</Descriptions.Item>}
-      {snapshot.receiving_account && <Descriptions.Item label="开户行">{snapshot.receiving_account.bank || '-'}</Descriptions.Item>}
-      {snapshot.receiving_account && <Descriptions.Item label="银行卡号">
-        <AccountNumber account={snapshot.receiving_account} />
-      </Descriptions.Item>}
+      {snapshot.receiving_account && receivingAccountFields(snapshot.receiving_account)}
     </Descriptions>
     <Table size="small" pagination={false} rowKey="id" dataSource={items}
       columns={[

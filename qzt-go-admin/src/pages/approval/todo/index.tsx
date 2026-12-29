@@ -14,12 +14,13 @@ import dayjs from 'dayjs'
 import Auth from '../../../components/Auth'
 import AiSceneModal from '../../../components/ai/AiSceneModal'
 import { useAiEnabled } from '../../../components/ai/useAiEnabled'
-import { AccountNumber } from '../../../components/ReceivingAccount'
+import { copyAmount, copyText, receivingAccountFields } from '../../oa/detailFields'
 import { approveTask, listMyTodos, rejectTask } from '../../../services/approval'
 import type { ApprovalTask } from '../../../types/approval'
 import type { IReceivingAccount, OaExpense } from '../../../types/oa'
 import request from '../../../utils/request'
 import InstanceDrawer from '../InstanceDrawer'
+import { submitterColumn } from '../submitterColumn'
 import TransferModal from '../TransferModal'
 import { pageIndexColumn } from '../../../components/IndexTag'
 
@@ -153,6 +154,7 @@ export default function ApprovalTodoPage() {
         )
       },
     },
+    submitterColumn,
     {
       title: '当前节点',
       dataIndex: 'node_name',
@@ -240,26 +242,9 @@ export default function ApprovalTodoPage() {
             {previewError && <Alert type="warning" message={previewError} style={{ marginBottom: 16 }} />}
             {expensePreview && (
               <Descriptions size="small" column={1} bordered style={{ marginBottom: 16 }}>
-                <Descriptions.Item label="报销单号">{expensePreview.expense.expense_no}</Descriptions.Item>
-                <Descriptions.Item label="报销金额">
-                  ¥{Number(expensePreview.expense.amount).toFixed(2)}
-                </Descriptions.Item>
-                {expensePreview.receiving_account ? (
-                  <>
-                    <Descriptions.Item label="收款人姓名">
-                      {expensePreview.receiving_account.account_name || '-'}
-                    </Descriptions.Item>
-                    <Descriptions.Item label="所属银行">
-                      {expensePreview.receiving_account.bank_name || '-'}
-                    </Descriptions.Item>
-                    <Descriptions.Item label="开户行">
-                      {expensePreview.receiving_account.bank || '-'}
-                    </Descriptions.Item>
-                    <Descriptions.Item label="银行卡号">
-                      <AccountNumber account={expensePreview.receiving_account} />
-                    </Descriptions.Item>
-                  </>
-                ) : (
+                <Descriptions.Item label="报销单号">{copyText(expensePreview.expense.expense_no)}</Descriptions.Item>
+                <Descriptions.Item label="报销金额">{copyAmount(expensePreview.expense.amount)}</Descriptions.Item>
+                {expensePreview.receiving_account ? receivingAccountFields(expensePreview.receiving_account) : (
                   <Descriptions.Item label="收款账户">未留存收款账户，请另行核实</Descriptions.Item>
                 )}
               </Descriptions>

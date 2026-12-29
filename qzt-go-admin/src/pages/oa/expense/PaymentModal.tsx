@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { AccountNumber } from '../../../components/ReceivingAccount'
+import { copyAmount, copyText, receivingAccountFields } from '../detailFields'
 import { Alert, App, Descriptions, Spin } from 'antd'
 import { ModalForm, ProFormDatePicker, ProFormText } from '@ant-design/pro-components'
 import dayjs from 'dayjs'
@@ -29,7 +29,7 @@ export default function ExpensePaymentModal({ expense, close, onPaid }: {
   }, [expense.id])
 
   return <ModalForm<{ payment_date: string; voucher_no?: string }>
-    open title={'登记付款 · ' + expense.expense_no} width={440}
+    open title={<>登记付款 · {copyText(expense.expense_no)}</>} width={440}
     submitter={{ submitButtonProps: { disabled: !detail } }}
     initialValues={{ payment_date: dayjs() }}
     onOpenChange={(v) => { if (!v) close() }}
@@ -47,11 +47,9 @@ export default function ExpensePaymentModal({ expense, close, onPaid }: {
     {!detail && !isFailed && <Spin />}
     {detail && !detail.receiving_account && <Alert type="warning" style={{ marginBottom: 16 }}
       message="此单未留存收款账户，请另行核实。" />}
-    {detail?.receiving_account && <Descriptions size="small" column={1} style={{ marginBottom: 16 }}>
-      <Descriptions.Item label="收款人姓名">{detail.receiving_account.account_name || '-'}</Descriptions.Item>
-      <Descriptions.Item label="所属银行">{detail.receiving_account.bank_name || '-'}</Descriptions.Item>
-      <Descriptions.Item label="开户行">{detail.receiving_account.bank || '-'}</Descriptions.Item>
-      <Descriptions.Item label="银行卡号"><AccountNumber account={detail.receiving_account} /></Descriptions.Item>
+    {detail && <Descriptions size="small" column={1} style={{ marginBottom: 16 }}>
+      <Descriptions.Item label="报销金额">{copyAmount(detail.expense.amount)}</Descriptions.Item>
+      {detail.receiving_account && receivingAccountFields(detail.receiving_account)}
     </Descriptions>}
     <ProFormDatePicker name="payment_date" label="实际付款日期" rules={[{ required: true }]} />
     <ProFormText name="voucher_no" label="记账凭证编号（选填）" fieldProps={{ maxLength: 100 }} />

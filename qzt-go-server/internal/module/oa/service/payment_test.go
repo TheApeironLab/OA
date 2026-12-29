@@ -165,11 +165,17 @@ func TestPaymentApprovalAndExceptions(t *testing.T) {
 	if err := svc.Update(ctx, row.ID, owner, input); err == nil {
 		t.Fatal("edited approved payment")
 	}
-	receipt := PaymentReceipt{Date: "2026-01-01", ReceiptNo: "TEST-R1"}
+	receipt := PaymentReceipt{Date: "2026-01-01"}
+	if err := svc.MarkPaid(ctx, row.ID, cashier, PaymentReceipt{}); err == nil {
+		t.Fatal("registered payment without a date")
+	}
+	if err := svc.MarkPaid(ctx, row.ID, cashier, PaymentReceipt{Date: receipt.Date, ReceiptNo: strings.Repeat("字", 101)}); err == nil {
+		t.Fatal("accepted an oversized receipt number")
+	}
 	if err := svc.MarkPaid(ctx, row.ID, stranger, receipt); err == nil {
 		t.Fatal("non-cashier registered payment")
 	}
-	if got, err := svc.List(ctx, cashier, 1, 10, "cashier"); err != nil || got.Total != 1 || len(got.List) != 1 || got.List[0].AccountNo != "" {
+	if got, err := svc.List(ctx, cashier, 1, 10, "cashier"); err != nil || got.Total != 1 || len(got.List) != 1 || got.List[0].AccountNo != "" || got.List[0].ApplicantName != "申请人" {
 		t.Fatalf("cashier queue exposes the wrong fields or count: %#v %v", got, err)
 	}
 	errs := make(chan error, 6)
@@ -197,6 +203,9 @@ func TestPaymentApprovalAndExceptions(t *testing.T) {
 	if err := svc.MarkPaid(ctx, row.ID, cashier, receipt); err == nil {
 		t.Fatal("paid a returned parent")
 	}
+	if original, err := GetPaymentSubmission(ctx, row.ID, row.ID+100, owner); err != nil || !original.IsHistorical {
+		t.Fatalf("returned payment is not historical: %v", err)
+	}
 	evidence(child.ID, owner)
 	if err := submit(child.ID, owner, "PAYMENT", true); err == nil {
 		t.Fatal("re-approved uncorrected beneficiary")
@@ -219,7 +228,7 @@ func TestPaymentApprovalAndExceptions(t *testing.T) {
 		t.Fatalf("cashier detail: %v %v", check, err)
 	}
 	instance, err := GetPaymentSubmission(ctx, child.ID, child.ID+100, cashier)
-	if err != nil || instance.ExceptionData == nil {
+	if err != nil || instance.IsHistorical || instance.ExceptionData == nil {
 		t.Fatalf("missing linked instance snapshot: %+v %v", instance, err)
 	}
 	if _, err := GetPaymentSubmission(ctx, row.ID, child.ID+100, cashier); err == nil {
@@ -257,8 +266,15 @@ func TestPaymentApprovalAndExceptions(t *testing.T) {
 	if err := submit(retry.ID, cashier, "PAYMENT_RETRY", true); err != nil {
 		t.Fatal(err)
 	}
+	if got, err := svc.List(ctx, owner, 1, 10, "mine"); err != nil || len(got.List) != 3 ||
+		got.List[0].ApplicantName != "出纳" || got.List[1].ApplicantName != "申请人" || got.List[2].ApplicantName != "申请人" {
+		t.Fatalf("wrong applicant names for retry and original requests: %v", err)
+	}
 	if err := svc.MarkPaid(ctx, retry.ID, cashier, PaymentReceipt{Date: "2026-01-05", ReceiptNo: "TEST-R2"}); err != nil {
 		t.Fatal(err)
+	}
+	if paid, err := svc.Get(ctx, retry.ID, cashier); err != nil || paid.ReceiptNo != "TEST-R2" {
+		t.Fatalf("legacy receipt number was not preserved: %v", err)
 	}
 }
 
@@ -361,6 +377,9 @@ func TestPaymentReviewerReadsOnlyTheirVersion(t *testing.T) {
 		t.Fatal("signed another version's evidence")
 	}
 	bind(2, second)
+	if original, err := GetPaymentSubmission(ctx, row.ID, 1, first); err != nil || !original.IsHistorical {
+		t.Fatalf("superseded payment is not historical: %v", err)
+	}
 	if _, err := svc.Get(ctx, row.ID, first); err == nil {
 		t.Fatal("old reviewer read new submission")
 	}

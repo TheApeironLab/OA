@@ -1,5 +1,5 @@
 import { expenseEvidenceHint } from './evidence'
-import { AccountNumber } from '../../../components/ReceivingAccount'
+import { copyAmount, copyText, receivingAccountFields } from '../detailFields'
 import { getApprovalInstance } from '../../../services/approval'
 import PrintButton from '../PrintButton'
 import { ApprovalDetailDrawer } from '../../../components/ResizableDrawer'
@@ -74,7 +74,7 @@ export default function ExpenseDetailDrawer({ open, expenseId, onOpenChange }: D
       ) : detail && e ? (
         <>
           <Descriptions column={2} bordered size="small">
-            <Descriptions.Item label="单号">{e.expense_no}</Descriptions.Item>
+            <Descriptions.Item label="单号">{copyText(e.expense_no)}</Descriptions.Item>
             <Descriptions.Item label="审批状态">
               <Tag color={statusInfo.color}>{statusInfo.text}</Tag>
             </Descriptions.Item>
@@ -83,7 +83,7 @@ export default function ExpenseDetailDrawer({ open, expenseId, onOpenChange }: D
             <Descriptions.Item label="费用类型">
               <DictTag code="EXPENSE_TYPE" value={e.expense_type} />
             </Descriptions.Item>
-            <Descriptions.Item label="金额">¥{Number(e.amount).toFixed(2)}</Descriptions.Item>
+            <Descriptions.Item label="金额">{copyAmount(e.amount)}</Descriptions.Item>
             <Descriptions.Item label="发生日期">{e.occur_date || '-'}</Descriptions.Item>
             <Descriptions.Item label="打款状态">
               {e.payment_status === 1 ? <Tag color="success">已打款</Tag> : <Tag>未打款</Tag>}
@@ -93,18 +93,13 @@ export default function ExpenseDetailDrawer({ open, expenseId, onOpenChange }: D
             {!!e.description?.trim() && (
               <Descriptions.Item label="说明" span={2}>{e.description}</Descriptions.Item>
             )}
-            {detail.receiving_account && <Descriptions.Item label="收款人姓名">{detail.receiving_account.account_name || '-'}</Descriptions.Item>}
-            {detail.receiving_account && <Descriptions.Item label="所属银行">{detail.receiving_account.bank_name || '-'}</Descriptions.Item>}
-            {detail.receiving_account && <Descriptions.Item label="开户行">{detail.receiving_account.bank || '-'}</Descriptions.Item>}
-            {detail.receiving_account && <Descriptions.Item label="银行卡号">
-              <AccountNumber account={detail.receiving_account} />
-            </Descriptions.Item>}
+            {detail.receiving_account && receivingAccountFields(detail.receiving_account)}
           </Descriptions>
 
           {detail.payment && <h3 style={sectionTitleStyle}>付款登记</h3>}
           {detail.payment && <Descriptions column={2} bordered size="small">
             <Descriptions.Item label="付款日期">{detail.payment.payment_date.slice(0, 10)}</Descriptions.Item>
-            <Descriptions.Item label="记账凭证">{detail.payment.voucher_no || '-'}</Descriptions.Item>
+            <Descriptions.Item label="记账凭证">{copyText(detail.payment.voucher_no)}</Descriptions.Item>
             <Descriptions.Item label="登记出纳">{users.find((u) => u.id === detail.payment?.cashier_id)?.nickname || '#' + detail.payment.cashier_id}</Descriptions.Item>
             <Descriptions.Item label="登记时间">{detail.payment.recorded_at}</Descriptions.Item>
           </Descriptions>}

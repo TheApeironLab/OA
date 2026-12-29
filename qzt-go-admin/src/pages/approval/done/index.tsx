@@ -4,6 +4,7 @@ import { ProTable, type ActionType, type ProColumns } from '@ant-design/pro-comp
 import { listMyProcessed } from '../../../services/approval'
 import type { ApprovalTask } from '../../../types/approval'
 import InstanceDrawer from '../InstanceDrawer'
+import { submitterColumn } from '../submitterColumn'
 import { pageIndexColumn } from '../../../components/IndexTag'
 
 export default function ApprovalDonePage() {
@@ -38,6 +39,7 @@ export default function ApprovalDonePage() {
         )
       },
     },
+    submitterColumn,
     {
       title: '我的操作',
       dataIndex: 'action',

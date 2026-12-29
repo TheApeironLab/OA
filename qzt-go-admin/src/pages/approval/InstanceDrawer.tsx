@@ -1,3 +1,4 @@
+import { copyAmount, copyText } from '../oa/detailFields'
 import { ApprovalDetailDrawer } from '../../components/ResizableDrawer'
 import ExpenseApprovalSnapshot from '../oa/expense/ExpenseApprovalSnapshot'
 import PaymentApprovalSnapshot from '../oa/payment/PaymentApprovalSnapshot'
@@ -81,6 +82,24 @@ function dictLabel(code?: string, value?: string) {
   return useDictStore.getState().label(code, value)
 }
 
+// 原单摘要只返回字段标签，按单据类型限定复制范围，避免误匹配自定义表单。
+const summaryCopyFields: Record<string, string[]> = {
+  LOAN: ['借款单号', '借款事由', '借款金额', '已还金额'],
+  TRIP: ['出差单号', '目的地', '预算金额'],
+  LEAVE: ['请假单号'],
+  EXPENSE: ['报销单号', '报销总额'],
+}
+
+function summaryValue(type: string, field: ResourceSummary['fields'][number]) {
+  if (!summaryCopyFields[type]?.includes(field.label)) {
+    return dictLabel(field.dict, field.value) || '-'
+  }
+  if (['借款金额', '已还金额', '预算金额', '报销总额'].includes(field.label)) {
+    return copyAmount(field.value, '')
+  }
+  return copyText(field.value)
+}
+
 /** 原单摘要:字段键值 + 可选明细表 */
 function ResourceSummarySection({ summary }: { summary: ResourceSummary | null }) {
   if (!summary) return null
@@ -102,7 +121,7 @@ function ResourceSummarySection({ summary }: { summary: ResourceSummary | null }
       <Descriptions column={1} bordered size="small">
         {summary.fields.map((f) => (
           <Descriptions.Item key={f.label} label={f.label}>
-            {dictLabel(f.dict, f.value) || '-'}
+            {summaryValue(summary.form_type, f)}
           </Descriptions.Item>
         ))}
       </Descriptions>
@@ -249,7 +268,11 @@ export default function InstanceDrawer({
           <>
             <Descriptions column={1} bordered size="small">
               <Descriptions.Item label="类型">{detail.form_type_label || detail.type || '-'}</Descriptions.Item>
-              <Descriptions.Item label="标题">{detail.resource_title || '-'}</Descriptions.Item>
+              {detail.type === 'PAYMENT' || detail.type === 'PAYMENT_RETRY' ? (
+                <Descriptions.Item label="请款单号">{copyText(detail.resource_title)}</Descriptions.Item>
+              ) : (
+                <Descriptions.Item label="标题">{detail.resource_title || '-'}</Descriptions.Item>
+              )}
               <Descriptions.Item label="状态">
                 {statusTag ? <Tag color={statusTag.color}>{statusTag.text}</Tag> : status || '-'}
               </Descriptions.Item>
