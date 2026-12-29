@@ -16,6 +16,7 @@ import (
 	"qzt-go-server/internal/model"
 	oa "qzt-go-server/internal/model/oa"
 	"qzt-go-server/internal/repository"
+	apprrepo "qzt-go-server/internal/repository/approval"
 	"qzt-go-server/pkg/xtime"
 )
 
@@ -318,10 +319,15 @@ func (d *PaymentDetail) loadProgress(db *gorm.DB) error {
 		Order("t.instance_id, t.id, r.id").Scan(&d.ApprovalSteps).Error
 }
 
+type PaymentListItem struct {
+	oa.PaymentRequest
+	ApplicantName string `json:"applicant_name" gorm:"-"`
+}
+
 type PaymentPage struct {
-	List    []oa.PaymentRequest `json:"list"`
-	Total   int64               `json:"total"`
-	Cashier bool                `json:"cashier"`
+	List    []PaymentListItem `json:"list"`
+	Total   int64             `json:"total"`
+	Cashier bool              `json:"cashier"`
 }
 
 func (s *PaymentService) List(ctx context.Context, userID uint, page, size int, queue string) (*PaymentPage, error) {
@@ -350,8 +356,21 @@ func (s *PaymentService) List(ctx context.Context, userID uint, page, size int, 
 		return nil, err
 	}
 	// Keep full account numbers out of the list response.
-	err = q.Omit("AccountNo").Order("id DESC").Limit(size).Offset((page - 1) * size).Find(&out.List).Error
-	return &out, err
+	if err := q.Omit("AccountNo").Order("id DESC").Limit(size).Offset((page - 1) * size).Find(&out.List).Error; err != nil {
+		return nil, err
+	}
+	ids := make([]uint, len(out.List))
+	for i := range out.List {
+		ids[i] = out.List[i].ApplicantID
+	}
+	names, err := apprrepo.ScanUserNames(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for i := range out.List {
+		out.List[i].ApplicantName = names[out.List[i].ApplicantID]
+	}
+	return &out, nil
 }
 
 // ValidatePaymentSubmission is called inside the approval engine's push transaction.

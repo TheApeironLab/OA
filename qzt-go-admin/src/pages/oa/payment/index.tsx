@@ -193,6 +193,7 @@ export default function PaymentPage() {
     (row?.kind === 'ACCOUNT_CHANGE' && canResubmitApproval(row.approval_status))
   const columns: ProColumns<PaymentRequest>[] = [
     { title: '请款单', dataIndex: 'request_no', render: (_, value) => <Button type="link" onClick={() => show(value.id)}>{value.request_no}</Button> },
+    { title: '申请人', dataIndex: 'applicant_name', width: 100, ellipsis: true, render: (_, row) => row.applicant_name || `#${row.applicant_id}` },
     { title: '类型', render: (_, value) => kinds[value.kind] },
     { title: '收款单位', dataIndex: 'beneficiary', render: (_, value) => value.category === 'SALARY' && !value.beneficiary ? '工资总额代发' : (value.beneficiary || '-') },
     { title: '金额（元）', dataIndex: 'amount', align: 'right' },

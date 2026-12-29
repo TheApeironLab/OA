@@ -59,6 +59,7 @@ var resourceTitleColumn = map[string]string{
 // enrichInstance 给实例附加 resource_title(从业务表查标题)。
 type enrichedInstance struct {
 	apprmodel.ApprovalInstance
+	SubmitterName string `json:"submitter_name,omitempty"`
 	ResourceTitle string `json:"resource_title"`
 	FormTypeLabel string `json:"form_type_label"`
 }
@@ -170,6 +171,44 @@ func fetchResourceTitles(ctx context.Context, instances []apprmodel.ApprovalInst
 	return result
 }
 
+func (s *TodoService) taskInstances(ctx context.Context, tasks []apprmodel.ApprovalTask) (map[uint]*enrichedInstance, error) {
+	instIDs := make([]uint, 0, len(tasks))
+	for _, t := range tasks {
+		if t.InstanceID > 0 {
+			instIDs = append(instIDs, t.InstanceID)
+		}
+	}
+
+	if len(instIDs) == 0 {
+		return nil, nil
+	}
+	instances, err := s.instanceRepo.ListByIDs(ctx, instIDs)
+	if err != nil {
+		return nil, err
+	}
+	submitterIDs := make([]uint, len(instances))
+	for i := range instances {
+		submitterIDs[i] = instances[i].SubmitterID
+	}
+	names, err := apprrepo.ScanUserNames(ctx, submitterIDs)
+	if err != nil {
+		return nil, err
+	}
+	titleMap := fetchResourceTitles(ctx, instances)
+	instMap := make(map[uint]*enrichedInstance, len(instances))
+	for i := range instances {
+		inst := &instances[i]
+		key := fmt.Sprintf("%s:%d", inst.Type, inst.ResourceID)
+		instMap[inst.ID] = &enrichedInstance{
+			ApprovalInstance: *inst,
+			SubmitterName:    names[inst.SubmitterID],
+			ResourceTitle:    titleMap[key],
+			FormTypeLabel:    formTypeLabel[inst.Type],
+		}
+	}
+	return instMap, nil
+}
+
 // ListTodo 待办列表(approverID + status=APPROVING)。
 func (s *TodoService) ListTodo(ctx context.Context, page, pageSize int, userID uint) ([]enrichedTask, int64, error) {
 	tasks, total, err := s.taskRepo.PageByApprover(ctx, page, pageSize, userID, apprmodel.TaskStatusApproving)
@@ -180,28 +219,9 @@ func (s *TodoService) ListTodo(ctx context.Context, page, pageSize int, userID u
 		return []enrichedTask{}, total, nil
 	}
 
-	// 收集 instance IDs,批量查实例
-	instIDs := make([]uint, 0, len(tasks))
-	for _, t := range tasks {
-		if t.InstanceID > 0 {
-			instIDs = append(instIDs, t.InstanceID)
-		}
-	}
-
-	var instances []apprmodel.ApprovalInstance
-	if len(instIDs) > 0 {
-		instances, _ = s.instanceRepo.ListByIDs(ctx, instIDs)
-	}
-	titleMap := fetchResourceTitles(ctx, instances)
-	instMap := make(map[uint]*enrichedInstance, len(instances))
-	for i := range instances {
-		inst := &instances[i]
-		key := fmt.Sprintf("%s:%d", inst.Type, inst.ResourceID)
-		instMap[inst.ID] = &enrichedInstance{
-			ApprovalInstance: *inst,
-			ResourceTitle:    titleMap[key],
-			FormTypeLabel:    formTypeLabel[inst.Type],
-		}
+	instMap, err := s.taskInstances(ctx, tasks)
+	if err != nil {
+		return nil, total, err
 	}
 
 	out := make([]enrichedTask, 0, len(tasks))
@@ -234,26 +254,9 @@ func (s *TodoService) ListProcessed(ctx context.Context, page, pageSize int, use
 		return []enrichedTask{}, total, nil
 	}
 
-	instIDs := make([]uint, 0, len(tasks))
-	for _, t := range tasks {
-		if t.InstanceID > 0 {
-			instIDs = append(instIDs, t.InstanceID)
-		}
-	}
-	var instances []apprmodel.ApprovalInstance
-	if len(instIDs) > 0 {
-		instances, _ = s.instanceRepo.ListByIDs(ctx, instIDs)
-	}
-	titleMap := fetchResourceTitles(ctx, instances)
-	instMap := make(map[uint]*enrichedInstance, len(instances))
-	for i := range instances {
-		inst := &instances[i]
-		key := fmt.Sprintf("%s:%d", inst.Type, inst.ResourceID)
-		instMap[inst.ID] = &enrichedInstance{
-			ApprovalInstance: *inst,
-			ResourceTitle:    titleMap[key],
-			FormTypeLabel:    formTypeLabel[inst.Type],
-		}
+	instMap, err := s.taskInstances(ctx, tasks)
+	if err != nil {
+		return nil, total, err
 	}
 
 	out := make([]enrichedTask, 0, len(tasks))

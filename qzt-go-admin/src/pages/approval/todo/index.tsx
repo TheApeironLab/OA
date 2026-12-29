@@ -20,6 +20,7 @@ import type { ApprovalTask } from '../../../types/approval'
 import type { IReceivingAccount, OaExpense } from '../../../types/oa'
 import request from '../../../utils/request'
 import InstanceDrawer from '../InstanceDrawer'
+import { submitterColumn } from '../submitterColumn'
 import TransferModal from '../TransferModal'
 import { pageIndexColumn } from '../../../components/IndexTag'
 
@@ -153,6 +154,7 @@ export default function ApprovalTodoPage() {
         )
       },
     },
+    submitterColumn,
     {
       title: '当前节点',
       dataIndex: 'node_name',

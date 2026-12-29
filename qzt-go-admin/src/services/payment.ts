@@ -15,6 +15,7 @@ export interface PaymentRequest extends PaymentInput {
   id: number
   request_no: string
   applicant_id: number
+  applicant_name?: string
   owner_id: number
   parent_id?: number
   kind: 'ORDINARY' | 'ACCOUNT_CHANGE' | 'BANK_RETRY'

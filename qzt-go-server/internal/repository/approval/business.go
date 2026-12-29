@@ -74,6 +74,11 @@ func ScanRefNames(ctx context.Context, table, col string, ids []uint) (map[uint]
 	return out, nil
 }
 
+// ScanUserNames 与报销单一致，保留历史申请人的姓名，昵称为空时使用用户名。
+func ScanUserNames(ctx context.Context, ids []uint) (map[uint]string, error) {
+	return ScanRefNames(ctx, "sys_user", "COALESCE(NULLIF(nickname,''), username)", ids)
+}
+
 // UpdateResourceApprovalStatus 更新业务资源的审批状态列(审批通过/驳回/撤回时回写)。
 func UpdateResourceApprovalStatus(ctx context.Context, table string, resourceID uint, status string) error {
 	return repoDB(ctx).Table(table).Where("id = ?", resourceID).

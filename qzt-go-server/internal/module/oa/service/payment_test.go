@@ -169,7 +169,7 @@ func TestPaymentApprovalAndExceptions(t *testing.T) {
 	if err := svc.MarkPaid(ctx, row.ID, stranger, receipt); err == nil {
 		t.Fatal("non-cashier registered payment")
 	}
-	if got, err := svc.List(ctx, cashier, 1, 10, "cashier"); err != nil || got.Total != 1 || len(got.List) != 1 || got.List[0].AccountNo != "" {
+	if got, err := svc.List(ctx, cashier, 1, 10, "cashier"); err != nil || got.Total != 1 || len(got.List) != 1 || got.List[0].AccountNo != "" || got.List[0].ApplicantName != "申请人" {
 		t.Fatalf("cashier queue exposes the wrong fields or count: %#v %v", got, err)
 	}
 	errs := make(chan error, 6)
@@ -259,6 +259,10 @@ func TestPaymentApprovalAndExceptions(t *testing.T) {
 	}
 	if err := submit(retry.ID, cashier, "PAYMENT_RETRY", true); err != nil {
 		t.Fatal(err)
+	}
+	if got, err := svc.List(ctx, owner, 1, 10, "mine"); err != nil || len(got.List) != 3 ||
+		got.List[0].ApplicantName != "出纳" || got.List[1].ApplicantName != "申请人" || got.List[2].ApplicantName != "申请人" {
+		t.Fatalf("wrong applicant names for retry and original requests: %v", err)
 	}
 	if err := svc.MarkPaid(ctx, retry.ID, cashier, PaymentReceipt{Date: "2026-01-05", ReceiptNo: "TEST-R2"}); err != nil {
 		t.Fatal(err)
