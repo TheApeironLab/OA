@@ -116,7 +116,7 @@ export default function PaymentPage() {
   const [action, setAction] = useState<'pay' | 'return' | null>(null)
   const [busy, setBusy] = useState(false)
   const [form] = Form.useForm<PaymentInput>()
-  const [cashierForm] = Form.useForm<{ date: string; receipt_no: string; reason: string; kind: PaymentReturn['kind'] }>()
+  const [cashierForm] = Form.useForm<{ date: string; reason: string; kind: PaymentReturn['kind'] }>()
   const categoryLabel = useDictStore(s => s.label('OA_PAYMENT_CATEGORY', row?.category))
   const userID = useAuthStore(s => s.profile?.id)
 
@@ -171,11 +171,14 @@ export default function PaymentPage() {
   }
   const saveAction = async () => {
     if (!row) return
-    const input = await cashierForm.validateFields()
+    const input = await cashierForm.validateFields().catch(() => null)
+    if (!input) {
+      return
+    }
     setBusy(true)
     try {
       if (action === 'pay') {
-        await markPaymentPaid(row.id, { date: input.date, receipt_no: input.receipt_no })
+        await markPaymentPaid(row.id, { date: input.date })
         message.success('已登记付款')
       } else {
         const child = await returnPayment(row.id, { date: input.date, reason: input.reason, kind: input.kind })
@@ -273,7 +276,7 @@ export default function PaymentPage() {
       ]} />}
       <Form form={cashierForm} layout="vertical">
         <Form.Item label={action === 'pay' ? '实际付款日期' : '退回或发现日期'} name="date" rules={[{ required: true }]}><Input type="date" /></Form.Item>
-        {action === 'pay' ? <Form.Item label="银行回单编号" name="receipt_no" rules={[{ required: true }]}><Input maxLength={100} /></Form.Item> : <>
+        {action === 'return' && <>
           <Form.Item label="退回原因类型" name="kind"><Select options={[
             { value: 'BANK_RETRY', label: '网银制单错误，由出纳重办' },
             ...(row?.category === 'SALARY' ? [] : [{ value: 'ACCOUNT_CHANGE', label: '收款信息错误，由经办人更正' }]),

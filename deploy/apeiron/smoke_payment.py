@@ -76,7 +76,8 @@ def run(h):
     upload(retry, h.cashier_key)
     result = h.call("oa_workflow_submit", {"id": retry, "form_type": "PAYMENT_RETRY"}, h.cashier_key)
     approve_all(result["id"], retry, 1, cashier)
-    h.api(retry_path + "/mark-paid", {"date": "2026-01-13", "receipt_no": "TEST-RECEIPT-B"}, cashier)
+    h.api(retry_path + "/mark-paid", {"date": "2026-01-13"}, cashier)
     final = h.api(retry_path, token=cashier)
+    assert final["paid_date"] == "2026-01-13" and not final["receipt_no"]
     assert final["settlement_status"] == "PAID" and final["account_no"] == "200000000002"
     print("请款普通审批、改户重审、退回重办、账户快照、私有依据和出纳登记通过")

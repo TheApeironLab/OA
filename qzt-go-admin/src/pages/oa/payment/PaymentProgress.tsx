@@ -55,7 +55,7 @@ export default function PaymentProgress({ row }: { row: PaymentDetail }) {
   if (row.approval_status === 'APPROVED') {
     if (row.paid_by) {
       addStep('出纳付款 · ' + (row.cashier_name || '#' + row.paid_by), '已付款', 'green', row.paid_date,
-        '银行回单编号 ' + row.receipt_no)
+        row.receipt_no && '银行回单编号 ' + row.receipt_no)
     }
     if (row.settlement_status === 'RETURNED') {
       addStep('付款退回 · ' + (row.return_operator || '#' + row.return_by), '已退回', 'red', row.return_date, row.return_reason)

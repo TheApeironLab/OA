@@ -165,7 +165,13 @@ func TestPaymentApprovalAndExceptions(t *testing.T) {
 	if err := svc.Update(ctx, row.ID, owner, input); err == nil {
 		t.Fatal("edited approved payment")
 	}
-	receipt := PaymentReceipt{Date: "2026-01-01", ReceiptNo: "TEST-R1"}
+	receipt := PaymentReceipt{Date: "2026-01-01"}
+	if err := svc.MarkPaid(ctx, row.ID, cashier, PaymentReceipt{}); err == nil {
+		t.Fatal("registered payment without a date")
+	}
+	if err := svc.MarkPaid(ctx, row.ID, cashier, PaymentReceipt{Date: receipt.Date, ReceiptNo: strings.Repeat("字", 101)}); err == nil {
+		t.Fatal("accepted an oversized receipt number")
+	}
 	if err := svc.MarkPaid(ctx, row.ID, stranger, receipt); err == nil {
 		t.Fatal("non-cashier registered payment")
 	}
@@ -266,6 +272,9 @@ func TestPaymentApprovalAndExceptions(t *testing.T) {
 	}
 	if err := svc.MarkPaid(ctx, retry.ID, cashier, PaymentReceipt{Date: "2026-01-05", ReceiptNo: "TEST-R2"}); err != nil {
 		t.Fatal(err)
+	}
+	if paid, err := svc.Get(ctx, retry.ID, cashier); err != nil || paid.ReceiptNo != "TEST-R2" {
+		t.Fatalf("legacy receipt number was not preserved: %v", err)
 	}
 }
 

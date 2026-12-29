@@ -74,7 +74,7 @@ export const updatePayment = (id: number, input: PaymentInput) => request.put(`$
 export const submitPayment = (row: PaymentRequest) => request.post('/approval/actions/push', {
   form_type: row.kind === 'BANK_RETRY' ? 'PAYMENT_RETRY' : 'PAYMENT', resource_id: row.id,
 })
-export const markPaymentPaid = (id: number, input: { date: string; receipt_no: string }) =>
+export const markPaymentPaid = (id: number, input: { date: string }) =>
   request.post(`${base}/${id}/mark-paid`, input)
 export const returnPayment = (id: number, input: PaymentReturn) =>
   request.post<unknown, { id: number; request_no: string; applicant_id: number }>(`${base}/${id}/return`, input)

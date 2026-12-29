@@ -508,8 +508,11 @@ func requirePaymentCashier(ctx context.Context, userID uint) error {
 
 func (s *PaymentService) MarkPaid(ctx context.Context, id, userID uint, input PaymentReceipt) error {
 	input.ReceiptNo = strings.TrimSpace(input.ReceiptNo)
-	if input.ReceiptNo == "" || utf8.RuneCountInString(input.ReceiptNo) > 100 || !validPaymentDate(input.Date) {
-		return errors.New("请填写付款日期和银行回单编号（限 100 字）")
+	if !validPaymentDate(input.Date) {
+		return errors.New("请填写正确的实际付款日期")
+	}
+	if utf8.RuneCountInString(input.ReceiptNo) > 100 {
+		return errors.New("银行回单编号不能超过 100 字")
 	}
 	return repository.Transaction(ctx, func(ctx context.Context) error {
 		tx := repository.DBFrom(ctx)
