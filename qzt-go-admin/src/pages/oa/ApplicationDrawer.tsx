@@ -1,3 +1,4 @@
+import { copyAmount, copyText } from './detailFields'
 import ApprovalProgress from './ApprovalProgress'
 import type { ReactNode } from 'react'
 import { Descriptions, Tag } from 'antd'
@@ -32,23 +33,23 @@ export default function ApplicationDrawer({ row, onClose, sealName, repayment }:
     title = '出差申请单'
     number = row.trip_no
     fields = [
-      ['标题', row.title], ['目的地', row.destination], ['出差目的', row.purpose],
+      ['标题', row.title], ['目的地', copyText(row.destination)], ['出差目的', row.purpose],
       ['出发日期', row.start_date?.slice(0, 10)], ['返回日期', row.end_date?.slice(0, 10)],
-      ['交通方式', row.transport], ['预算', row.budget_amount && '¥' + row.budget_amount], ['说明', row.description],
+      ['交通方式', row.transport], ['预算', copyAmount(row.budget_amount)], ['说明', row.description],
     ]
   } else if ('loan_no' in row) {
     title = '借款单'
     number = row.loan_no
     fields = [
-      ['标题', row.title], ['借款类型', row.loan_type], ['借款金额', '¥' + row.amount],
-      ['预计还款日期', row.expected_date?.slice(0, 10)], ['借款事由', row.reason],
-      ['还款状态', repayment], ['已还金额', '¥' + row.repaid_amount],
+      ['标题', row.title], ['借款类型', row.loan_type], ['借款金额', copyAmount(row.amount)],
+      ['预计还款日期', row.expected_date?.slice(0, 10)], ['借款事由', copyText(row.reason)],
+      ['还款状态', repayment], ['已还金额', copyAmount(row.repaid_amount)],
     ]
   } else if ('application_no' in row) {
     title = '用章申请单'
     number = row.application_no
     fields = [
-      ['标题', row.title], ['印章', sealName], ['文件名称', row.document_name],
+      ['标题', copyText(row.title)], ['印章', sealName], ['文件名称', copyText(row.document_name)],
       ['用印份数', row.copies], ['用印日期', row.seal_date?.slice(0, 10)], ['事由', row.reason],
       ['定稿', row.workflow?.version ? `V${row.workflow.version} · ${row.workflow.file_name}` : '待上传'],
     ]
@@ -71,7 +72,7 @@ export default function ApplicationDrawer({ row, onClose, sealName, repayment }:
         status={status?.text || row.approval_status}
         loadApproval={instanceId ? () => getApprovalInstance(instanceId) : undefined} />}>
       <Descriptions bordered size="small" column={1}>
-        <Descriptions.Item label="单号">{number}</Descriptions.Item>
+        <Descriptions.Item label="单号">{copyText(number)}</Descriptions.Item>
         <Descriptions.Item label="审批状态"><Tag color={status?.color}>{status?.text || row.approval_status}</Tag></Descriptions.Item>
         <Descriptions.Item label={'employee_id' in row ? '请假人' : '申请人'}>{applicant}</Descriptions.Item>
         {fields.map(([label, value]) => (

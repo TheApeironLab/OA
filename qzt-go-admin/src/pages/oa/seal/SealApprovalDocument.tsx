@@ -1,3 +1,4 @@
+import { copyText } from '../detailFields'
 import FilePreview from '../../../components/FilePreview'
 import { useEffect, useState } from 'react'
 import { Alert, Descriptions, Spin } from 'antd'
@@ -17,7 +18,9 @@ export default function SealApprovalDocument({ resourceId, instanceId }: { resou
   if (error) return <Alert type="warning" message={error} />
   if (!snapshot) return <Spin />
   return <Descriptions column={1} title="用印申请" size="small">
-    <Descriptions.Item label="标题">{snapshot.title}</Descriptions.Item>
+    <Descriptions.Item label="用印单号">{copyText(snapshot.application_no)}</Descriptions.Item>
+    <Descriptions.Item label="标题">{copyText(snapshot.title)}</Descriptions.Item>
+    <Descriptions.Item label="文件名称">{copyText(snapshot.document_name)}</Descriptions.Item>
     <Descriptions.Item label="公章">{snapshot.seal_name}</Descriptions.Item>
     <Descriptions.Item label="用印事由">{snapshot.reason}</Descriptions.Item>
     <Descriptions.Item label="申请份数">{snapshot.copies}</Descriptions.Item>

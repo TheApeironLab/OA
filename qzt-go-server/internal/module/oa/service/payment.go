@@ -432,13 +432,22 @@ func BindPaymentSubmission(ctx context.Context, id, instanceID uint) error {
 	return nil
 }
 
-func GetPaymentSubmission(ctx context.Context, id, instanceID, userID uint) (*oa.PaymentSubmission, error) {
+type PaymentSubmissionView struct {
+	oa.PaymentSubmission
+	IsHistorical bool `json:"is_historical"`
+}
+
+func GetPaymentSubmission(ctx context.Context, id, instanceID, userID uint) (*PaymentSubmissionView, error) {
 	q, err := paymentSnapshotScope(ctx, id, userID)
 	if err != nil {
 		return nil, err
 	}
-	var snapshot oa.PaymentSubmission
-	err = q.Where("oa_payment_submission.instance_id=?", instanceID).First(&snapshot).Error
+	var snapshot PaymentSubmissionView
+	err = q.Where("oa_payment_submission.instance_id=?", instanceID).
+		Select(`oa_payment_submission.*, (r.settlement_status='RETURNED' OR EXISTS (
+			SELECT 1 FROM oa_payment_submission newer
+			WHERE newer.request_id=r.id AND newer.id>oa_payment_submission.id
+		)) AS is_historical`).First(&snapshot).Error
 	return &snapshot, repository.NotFoundOr(err, "未找到本次送审快照")
 }
 

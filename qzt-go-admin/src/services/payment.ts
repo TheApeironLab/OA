@@ -63,7 +63,7 @@ const base = '/oa/payment-requests'
 export const listPayments = (params: { page: number; page_size: number; queue: string }) =>
   request.get<unknown, { list: PaymentRequest[]; total: number; cashier: boolean }>(base, { params })
 export const getPayment = (id: number) => request.get<unknown, PaymentDetail>(`${base}/${id}`)
-export type PaymentSubmission = PaymentDetail['submissions'][number]
+export type PaymentSubmission = PaymentDetail['submissions'][number] & { is_historical: boolean }
 export const getPaymentSubmission = (id: number, instance: number) =>
   request.get<unknown, PaymentSubmission>(`${base}/${id}/submissions/${instance}`)
 export const signPaymentEvidence = (id: number, instance: number, attachment: number) =>

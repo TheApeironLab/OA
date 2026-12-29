@@ -19,6 +19,7 @@ export const completeSeal = (id: number, actual_copies: number, version: number,
   request.post(`/oa/seal-applications/${id}/complete`, { actual_copies, version, sha256 })
 
 export interface SealSubmission {
+  application_no: string
   title: string
   seal_name: string
   reason: string

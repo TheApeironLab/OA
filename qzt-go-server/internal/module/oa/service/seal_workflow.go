@@ -217,8 +217,9 @@ func sealSubmissionAccess(db *gorm.DB, id, userID uint) *gorm.DB {
 
 type SealSubmissionView struct {
 	oamodel.SealSubmission
-	FileName string `json:"file_name"`
-	SHA256   string `json:"sha256" gorm:"column:sha256"`
+	ApplicationNo string `json:"application_no"`
+	FileName      string `json:"file_name"`
+	SHA256        string `json:"sha256" gorm:"column:sha256"`
 }
 
 func (s *SealApplicationService) Submission(ctx context.Context, id, instanceID, userID uint) (*SealSubmissionView, error) {
@@ -226,7 +227,7 @@ func (s *SealApplicationService) Submission(ctx context.Context, id, instanceID,
 		return nil, errors.New("申请、审批实例或账号无效")
 	}
 	var view SealSubmissionView
-	result := sealSubmissionAccess(repository.DBFrom(ctx), id, userID).Joins("JOIN oa_seal_document d ON d.application_id=sub.application_id AND d.version=sub.version").Where("sub.instance_id=?", instanceID).Select("sub.*, d.file_name, d.sha256").Scan(&view)
+	result := sealSubmissionAccess(repository.DBFrom(ctx), id, userID).Joins("JOIN oa_seal_document d ON d.application_id=sub.application_id AND d.version=sub.version").Where("sub.instance_id=?", instanceID).Select("sub.*, a.application_no, d.file_name, d.sha256").Scan(&view)
 	if result.Error != nil {
 		return nil, result.Error
 	}

@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Button, Col, Form, Input, Row, Space, Typography } from 'antd'
+import { Button, Col, Form, Input, Row, Space } from 'antd'
+import CopyableText from './CopyableText'
 import { EyeInvisibleOutlined, EyeOutlined } from '@ant-design/icons'
 import type { IReceivingAccount } from '../types/oa'
 
@@ -49,9 +50,9 @@ export function AccountNumber({ account }: { account: IReceivingAccount }) {
   const masked = '**** ' + account.account_no.slice(-4)
   return (
     <Space size={4} data-print-account={masked}>
-      <Typography.Text copyable={{ text: account.account_no, tooltips: ['复制完整卡号', '已复制'] }}>
+      <CopyableText text={account.account_no} tooltip="复制完整卡号">
         {isVisible ? account.account_no : masked}
-      </Typography.Text>
+      </CopyableText>
       <Button type="text" size="small" aria-label={isVisible ? '隐藏银行卡号' : '查看完整银行卡号'}
         icon={isVisible ? <EyeInvisibleOutlined /> : <EyeOutlined />} onClick={() => setIsVisible(!isVisible)} />
     </Space>

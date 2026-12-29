@@ -197,6 +197,9 @@ func TestPaymentApprovalAndExceptions(t *testing.T) {
 	if err := svc.MarkPaid(ctx, row.ID, cashier, receipt); err == nil {
 		t.Fatal("paid a returned parent")
 	}
+	if original, err := GetPaymentSubmission(ctx, row.ID, row.ID+100, owner); err != nil || !original.IsHistorical {
+		t.Fatalf("returned payment is not historical: %v", err)
+	}
 	evidence(child.ID, owner)
 	if err := submit(child.ID, owner, "PAYMENT", true); err == nil {
 		t.Fatal("re-approved uncorrected beneficiary")
@@ -219,7 +222,7 @@ func TestPaymentApprovalAndExceptions(t *testing.T) {
 		t.Fatalf("cashier detail: %v %v", check, err)
 	}
 	instance, err := GetPaymentSubmission(ctx, child.ID, child.ID+100, cashier)
-	if err != nil || instance.ExceptionData == nil {
+	if err != nil || instance.IsHistorical || instance.ExceptionData == nil {
 		t.Fatalf("missing linked instance snapshot: %+v %v", instance, err)
 	}
 	if _, err := GetPaymentSubmission(ctx, row.ID, child.ID+100, cashier); err == nil {
@@ -361,6 +364,9 @@ func TestPaymentReviewerReadsOnlyTheirVersion(t *testing.T) {
 		t.Fatal("signed another version's evidence")
 	}
 	bind(2, second)
+	if original, err := GetPaymentSubmission(ctx, row.ID, 1, first); err != nil || !original.IsHistorical {
+		t.Fatalf("superseded payment is not historical: %v", err)
+	}
 	if _, err := svc.Get(ctx, row.ID, first); err == nil {
 		t.Fatal("old reviewer read new submission")
 	}

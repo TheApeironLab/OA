@@ -1,3 +1,5 @@
+import { copyAmount, copyText } from '../detailFields'
+import { paymentAccountItems } from './accountItems'
 import PrintButton from '../PrintButton'
 import FilePreview from '../../../components/FilePreview'
 import { ApprovalDetailDrawer } from '../../../components/ResizableDrawer'
@@ -186,6 +188,9 @@ export default function PaymentPage() {
   }
 
   const editable = !!row && row.applicant_id === userID && canResubmitApproval(row.approval_status) && row.settlement_status === 'UNPAID'
+  // 账户变更草稿会沿用退回单的原收款资料，重新送审后再开放复制。
+  const isAccountCopyDisabled = row?.settlement_status === 'RETURNED' ||
+    (row?.kind === 'ACCOUNT_CHANGE' && canResubmitApproval(row.approval_status))
   const columns: ProColumns<PaymentRequest>[] = [
     { title: '请款单', dataIndex: 'request_no', render: (_, value) => <Button type="link" onClick={() => show(value.id)}>{value.request_no}</Button> },
     { title: '类型', render: (_, value) => kinds[value.kind] },
@@ -220,21 +225,17 @@ export default function PaymentPage() {
       {loadError && <Alert type="error" message="无法读取请款单，请检查访问权限或重试" />}
       {row && <Space direction="vertical" size="large" style={{ width: '100%' }}>
         <Descriptions bordered size="small" column={2} items={[
-          { key: 'no', label: '单号', children: row.request_no, span: 2 },
+          { key: 'no', label: '单号', children: copyText(row.request_no), span: 2 },
           { key: 'applicant', label: '申请人', children: row.applicant_name || '#' + row.applicant_id },
           { key: 'department', label: '申请部门', children: row.department_name || '未设置' },
           { key: 'time', label: row.submissions.length ? '申请时间' : '创建时间', children: dayjs(row.submissions.at(-1)?.created_at ?? row.created_at).format('YYYY-MM-DD HH:mm:ss'), span: 2 },
           { key: 'status', label: '审批', children: approvalTag(row.approval_status) },
           { key: 'paid', label: '付款', children: settlementText(row) },
           { key: 'cat', label: '请款类别', children: row.category === 'SERVICE' ? '购买服务' : categoryLabel },
-          { key: 'amount', label: '金额', children: '¥' + row.amount },
-          ...(row.category !== 'SALARY' || row.beneficiary || row.bank || row.account_no ? [
-            { key: 'name', label: '收款单位', children: row.beneficiary, span: 2 },
-            { key: 'bank', label: '开户行', children: row.bank, span: 2 },
-            { key: 'account', label: '收款账号', children: row.account_no, span: 2 },
-          ] : []),
-          { key: 'purpose', label: '用途', children: row.purpose, span: 2 },
-          { key: 'basis', label: '付款依据', children: row.basis, span: 2 },
+          { key: 'amount', label: '金额', children: copyAmount(row.amount) },
+          ...paymentAccountItems(row, isAccountCopyDisabled),
+          { key: 'purpose', label: '用途', children: copyText(row.purpose), span: 2 },
+          { key: 'basis', label: '付款依据', children: copyText(row.basis), span: 2 },
         ]} />
         {(row.parent_id || row.successor_id) ? <Space>{row.parent_id && <Button onClick={() => show(row.parent_id)}>查看原请款单</Button>}{!!row.successor_id && <Button onClick={() => show(row.successor_id)}>查看退回重办单</Button>}</Space> : null}
         <section><Typography.Title level={5}>付款依据附件</Typography.Title>
@@ -263,7 +264,12 @@ export default function PaymentPage() {
     <Modal open={!!edit} title={edit === 'new' ? '新建请款草稿' : '编辑请款草稿'} okText="保存草稿" onCancel={() => setEdit(null)} onOk={saveDraft} confirmLoading={busy} forceRender>
       <Form form={form} layout="vertical"><PaymentFields accountsOnly={edit === 'edit' && row?.kind === 'ACCOUNT_CHANGE'} /></Form>
     </Modal>
-    <Modal open={!!action} title={action === 'pay' ? '登记已付款' : '登记退回或账户错误'} okText="确认登记" onCancel={() => setAction(null)} onOk={saveAction} confirmLoading={busy} forceRender>
+    <Modal open={!!action} zIndex={1100} title={action === 'pay' ? '登记已付款' : '登记退回或账户错误'} okText="确认登记" onCancel={() => setAction(null)} onOk={saveAction} confirmLoading={busy} forceRender>
+      {action === 'pay' && row && <Descriptions size="small" column={1} style={{ marginBottom: 16 }} items={[
+        { key: 'no', label: '请款单号', children: copyText(row.request_no) },
+        { key: 'amount', label: '金额', children: copyAmount(row.amount) },
+        ...paymentAccountItems(row, isAccountCopyDisabled),
+      ]} />}
       <Form form={cashierForm} layout="vertical">
         <Form.Item label={action === 'pay' ? '实际付款日期' : '退回或发现日期'} name="date" rules={[{ required: true }]}><Input type="date" /></Form.Item>
         {action === 'pay' ? <Form.Item label="银行回单编号" name="receipt_no" rules={[{ required: true }]}><Input maxLength={100} /></Form.Item> : <>

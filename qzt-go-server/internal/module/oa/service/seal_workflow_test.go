@@ -121,7 +121,7 @@ func testSealReviewAndFulfillment(t *testing.T, scope string) {
 	submit(2)
 	prior, err := svc.Submission(ctx, id, 1, 41)
 	must(err)
-	if prior.Version != 1 || prior.SHA256 != doc.SHA256 || prior.Reason != a.Reason {
+	if prior.ApplicationNo != a.ApplicationNo || prior.Version != 1 || prior.SHA256 != doc.SHA256 || prior.Reason != a.Reason {
 		t.Fatal("review history lost the original submission")
 	}
 	_, err = svc.Submission(ctx, id, 2, 41)
