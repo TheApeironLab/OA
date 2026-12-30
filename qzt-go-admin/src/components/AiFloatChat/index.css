@@ -1,10 +1,15 @@
 /* 全局 AI 悬浮球(P34):球体 + 对话面板,挂载于 BasicLayout,登录后页面均可见 */
 
+/* 审批按钮在窄屏下可能换成两行。 */
+body:has(.approval-task-actions) {
+  --ai-float-offset: 72px;
+}
+
 /* ---------- 悬浮球 ---------- */
 .ai-float-ball {
   position: fixed;
   right: 24px;
-  bottom: 24px;
+  bottom: calc(24px + var(--ai-float-offset, 0px));
   z-index: 1100;
   width: 56px;
   height: 56px;
@@ -32,10 +37,10 @@
 .ai-float-panel {
   position: fixed;
   right: 24px;
-  bottom: 88px;
+  bottom: calc(88px + var(--ai-float-offset, 0px));
   z-index: 1100;
   width: min(400px, calc(100vw - 32px));
-  height: min(560px, calc(100vh - 112px));
+  height: min(560px, calc(100vh - 112px - var(--ai-float-offset, 0px)));
   border-radius: 12px;
   background: #fff;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16), 0 6px 12px rgba(0, 0, 0, 0.08);

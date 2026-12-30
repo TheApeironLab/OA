@@ -118,7 +118,7 @@ export default function ApprovalTodoPage() {
       return null
     }
     return (
-      <Space style={{ width: '100%', justifyContent: 'flex-end' }} wrap>
+      <Space className="approval-task-actions" style={{ width: '100%', justifyContent: 'flex-end' }} wrap>
         {isTransferAllowed && <Button onClick={() => openTransfer(task)}>转办</Button>}
         {isRejectAllowed && <Button danger onClick={() => openReject(task)}>驳回</Button>}
         {isApproveAllowed && (

@@ -2,8 +2,8 @@ apiVersion: v2
 name: qzt
 description: OA · Apeiron 办公审批
 type: application
-version: 0.6.15
-appVersion: "0.6.15"
+version: 0.6.16
+appVersion: "0.6.16"
 annotations:
   vasi.apeironlab.cn/display-name-zh: OA
   vasi.apeironlab.cn/display-name-en: OA
