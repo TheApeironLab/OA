@@ -11,7 +11,7 @@ import {
   type ProColumns,
 } from '@ant-design/pro-components'
 import dayjs from 'dayjs'
-import Auth from '../../../components/Auth'
+import { usePerm } from '../../../components/Auth'
 import AiSceneModal from '../../../components/ai/AiSceneModal'
 import { useAiEnabled } from '../../../components/ai/useAiEnabled'
 import { copyAmount, copyText, receivingAccountFields } from '../../oa/detailFields'
@@ -51,8 +51,11 @@ export default function ApprovalTodoPage() {
   const [expensePreview, setExpensePreview] = useState<ExpenseSnapshotPreview | null>(null)
   const [previewLoading, setPreviewLoading] = useState(false)
   const [previewError, setPreviewError] = useState('')
-  const [drawerOpen, setDrawerOpen] = useState(false)
-  const [drawerInstanceId, setDrawerInstanceId] = useState<number | null>(null)
+  const [drawerTask, setDrawerTask] = useState<ApprovalTask | null>(null)
+  const hasPerm = usePerm()
+  const isApproveAllowed = hasPerm('approval:todo:approve')
+  const isRejectAllowed = hasPerm('approval:todo:reject')
+  const isTransferAllowed = hasPerm('approval:todo:transfer')
   const [aiOpen, setAiOpen] = useState(false)
   const aiEnabled = useAiEnabled()
 
@@ -105,9 +108,26 @@ export default function ApprovalTodoPage() {
     setTransferOpen(true)
   }
 
-  const openDetail = (record: ApprovalTask) => {
-    setDrawerInstanceId(record.instance_id ?? null)
-    setDrawerOpen(true)
+  const onTaskSuccess = () => {
+    setDrawerTask(null)
+    actionRef.current?.reload()
+  }
+
+  const renderTaskActions = (task: ApprovalTask) => {
+    if (!isApproveAllowed && !isRejectAllowed && !isTransferAllowed) {
+      return null
+    }
+    return (
+      <Space style={{ width: '100%', justifyContent: 'flex-end' }} wrap>
+        {isTransferAllowed && <Button onClick={() => openTransfer(task)}>转办</Button>}
+        {isRejectAllowed && <Button danger onClick={() => openReject(task)}>驳回</Button>}
+        {isApproveAllowed && (
+          <Button type="primary" onClick={() => openApprove(task)}>
+            {task.require_expense_payment ? '付款并通过' : '通过'}
+          </Button>
+        )}
+      </Space>
+    )
   }
 
   const handleApprove = async (values: ApproveFormValues) => {
@@ -120,7 +140,7 @@ export default function ApprovalTodoPage() {
       : undefined
     await approveTask(current.id, values.comment || undefined, payment)
     message.success(current.require_expense_payment ? '已登记付款并通过' : '已通过')
-    actionRef.current?.reload()
+    onTaskSuccess()
     return true
   }
 
@@ -128,7 +148,7 @@ export default function ApprovalTodoPage() {
     if (!current) return false
     await rejectTask(current.id, values.comment || '')
     message.success('已驳回')
-    actionRef.current?.reload()
+    onTaskSuccess()
     return true
   }
 
@@ -148,7 +168,7 @@ export default function ApprovalTodoPage() {
       render: (_, record) => {
         const title = record.instance?.resource_title
         return title ? (
-          <Typography.Link onClick={() => openDetail(record)}>{title}</Typography.Link>
+          <Typography.Link onClick={() => setDrawerTask(record)}>{title}</Typography.Link>
         ) : (
           '-'
         )
@@ -177,22 +197,22 @@ export default function ApprovalTodoPage() {
       fixed: 'right',
       render: (_, record) => (
         <Space>
-          <Auth perm="approval:todo:approve">
+          {isApproveAllowed && (
             <Button type="link" size="small" onClick={() => openApprove(record)}>
               {record.require_expense_payment ? '付款并通过' : '通过'}
             </Button>
-          </Auth>
-          <Auth perm="approval:todo:reject">
+          )}
+          {isRejectAllowed && (
             <Button type="link" size="small" danger onClick={() => openReject(record)}>
               驳回
             </Button>
-          </Auth>
-          <Auth perm="approval:todo:transfer">
+          )}
+          {isTransferAllowed && (
             <Button type="link" size="small" onClick={() => openTransfer(record)}>
               转办
             </Button>
-          </Auth>
-          <Button type="link" size="small" onClick={() => openDetail(record)}>
+          )}
+          <Button type="link" size="small" onClick={() => setDrawerTask(record)}>
             详情
           </Button>
         </Space>
@@ -286,9 +306,11 @@ export default function ApprovalTodoPage() {
         />
       </ModalForm>
       <InstanceDrawer
-        instanceId={drawerInstanceId}
-        open={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
+        instanceId={drawerTask?.instance_id ?? null}
+        todoTaskId={drawerTask?.id}
+        renderTaskActions={renderTaskActions}
+        open={!!drawerTask}
+        onClose={() => setDrawerTask(null)}
         onChanged={() => actionRef.current?.reload()}
       />
       <TransferModal
@@ -297,7 +319,7 @@ export default function ApprovalTodoPage() {
         onClose={() => setTransferOpen(false)}
         onSuccess={() => {
           setTransferOpen(false)
-          actionRef.current?.reload()
+          onTaskSuccess()
         }}
       />
       <AiSceneModal

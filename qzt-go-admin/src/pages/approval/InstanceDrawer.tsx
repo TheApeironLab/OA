@@ -6,7 +6,7 @@ import SealApprovalDocument from '../oa/seal/SealApprovalDocument'
 import { PrinterOutlined } from '@ant-design/icons'
 import printApproval from './printApproval'
 import ApprovalRecords from './ApprovalRecords'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   App,
   Button,
@@ -46,12 +46,8 @@ interface InstanceDrawerProps {
   onClose: () => void
   /** 详情内操作(加签/退回/减签)成功后回调,供列表页刷新表格 */
   onChanged?: () => void
-}
-
-interface InstanceDrawerProps {
-  instanceId: number | null
-  open: boolean
-  onClose: () => void
+  todoTaskId?: number
+  renderTaskActions?: (task: ApprovalTask) => ReactNode
 }
 
 const STATUS_TAG: Record<string, { color: string; text: string }> = {
@@ -148,6 +144,8 @@ export default function InstanceDrawer({
   open,
   onClose,
   onChanged,
+  todoTaskId,
+  renderTaskActions,
 }: InstanceDrawerProps) {
   const { message } = App.useApp()
   const businessRef = useRef<HTMLDivElement>(null)
@@ -232,8 +230,12 @@ export default function InstanceDrawer({
     })
   }
 
-  // ── 操作区:当前登录人是某待办任务的审批人且实例在审批中时,显示加签/退回 ──
   const tasks = detail?.tasks || []
+  const todoTask = todoTaskId !== undefined && myId !== undefined && status === 'APPROVING'
+    ? tasks.find((task) => task.id === todoTaskId && task.approver_id === myId && task.status === 'APPROVING')
+    : null
+
+  // ── 操作区:当前登录人是某待办任务的审批人且实例在审批中时,显示加签/退回 ──
   const myPendingTask =
     detail && (status === 'PENDING' || status === 'APPROVING')
       ? tasks.find(
@@ -261,6 +263,11 @@ export default function InstanceDrawer({
       open={open}
       onClose={onClose}
       destroyOnHidden
+      footer={
+        detail && detail.id === instanceId && todoTask
+          ? renderTaskActions?.({ ...todoTask, instance: detail })
+          : null
+      }
       extra={<Button icon={<PrinterOutlined />} disabled={loading || detail?.id !== instanceId} onClick={onPrintApproval}>打印审批单</Button>}
     >
       <Spin spinning={loading}>
